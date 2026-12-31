@@ -210,7 +210,7 @@ export function App() {
       {dialog === 'help' && (
         <Dialog title="게임 방법" onClose={() => setDialog(null)}>
           <Steps />
-          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호 뒤 0.2초 안에 돌아보고, 단계가 오를수록 더 빨라져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요.</p>
+          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호 뒤 0.3초 안에 돌아보고, 단계가 오를수록 더 빨라져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요.</p>
           <button className="button button-primary dialog-confirm" onClick={() => setDialog(null)}>확인</button>
         </Dialog>
       )}

@@ -13,11 +13,11 @@ const poses = { idle, petting, warning, fake: warning, clear: turn, retry: turn,
 const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
 
 // 모찌는 단계가 오를수록 더 넓고 빠르게 좌우로 움직인다. 반환값은 거실 너비 대비 %.
-const catSpeed = (stage) => Math.min(2.6, 0.7 + stage * 0.16);
+const catSpeed = (stage) => Math.min(5, 1.4 + stage * 0.3);
 
 function catOffset(stage, t, room, cat) {
   const reach = Math.max(0, (room - cat) / 2 - 2) / room * 100;
-  const range = reach * Math.min(1, 0.35 + stage * 0.1);
+  const range = reach * Math.min(1, 0.5 + stage * 0.1);
   return range * (0.68 * Math.sin(t) + 0.32 * Math.sin(2.13 * t + 1.3));
 }
 
