@@ -54,3 +54,7 @@ DerivedDataCache/
 
 # Godot
 .godot/
+
+# 쓰담쓰담
+dist/
+data/
