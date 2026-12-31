@@ -25,9 +25,9 @@ npm start
 ## 게임 규칙
 
 - 각 단계는 모찌를 처음 누르면 시작합니다. 손을 떼도 타이머는 흐르고, 다시 누르면 쓰다듬은 시간이 합산됩니다.
-- 모찌는 좌우로 움직이며, 단계가 오를수록 더 넓고 빠르게 움직입니다. 누르고 있어도 손이 모찌에서 벗어나면 점수가 쌓이지 않고, 다시 모찌 위로 오면 이어서 쌓입니다.
+- 모찌는 좌우로 걸어 다니며 방향이 바뀌면 이동할 쪽으로 몸을 돌립니다. 단계가 오를수록 더 넓고 빠르게 걷습니다. 누르고 있어도 손이 모찌에서 벗어나면 점수가 쌓이지 않고, 다시 모찌 위로 오면 이어서 쌓입니다.
 - 평소에는 쓰다듬기 0.1초마다 1점, 실제 짜증 신호가 나온 뒤에는 0.1초마다 2점입니다. 3단계부터 가짜 신호가 나올 수 있습니다.
-- 짜증 신호(💢)부터 돌아보기까지는 1단계 0.2초에서 단계마다 0.01초씩 줄어 최소 0.1초입니다.
+- 짜증 신호(💢)부터 돌아보기까지는 1단계 1초이며, 단계가 올라갈 때마다 직전 단계보다 10% 짧아집니다. 2단계는 0.9초, 3단계는 0.81초입니다.
 - 모찌가 돌아보기 전에 손을 떼고 누적 1초 이상 쓰다듬었으면 다음 단계로 넘어갑니다.
 - 단계를 통과할 때 손을 뗀 순간부터 모찌가 돌아볼 때까지 남은 시간이 0.1초 이하면 40점, 0.2초 이하면 30점, 0.3초 이하면 20점의 아슬아슬 보너스를 얻습니다.
 - 손을 뗐지만 누적 1초를 채우지 못했다면 이번 시도의 점수와 시간만 초기화하고 같은 단계를 다시 합니다. 이미 통과한 단계의 점수는 유지합니다.
@@ -49,12 +49,13 @@ MySQL을 사용하려면 빈 데이터베이스를 먼저 만들고, `.env.examp
 | --- | --- |
 | `src/client/` | 플레이·결과·랭킹 화면과 애니메이션 |
 | `src/game/engine.js` | 쓰다듬기, 타이밍, 점수, 판정, 단계 상태 |
+| `src/game/walk.js` | 모찌의 좌우 이동, 방향 전환, 이동 거리에 따른 발동작 |
 | `src/server/` | Express API와 SQLite·MySQL 스키마 |
-| `src/assets/` | 배경(거실, 하얀 침실), 모찌 포즈 4종, 손등 커서와 쓰다듬기 이미지 |
+| `src/assets/` | 배경(거실, 하얀 침실), 모찌의 기본 포즈와 걷기 포즈, 손등 커서와 쓰다듬기 이미지 |
 
 ## 이미지
 
-거실, 모찌 포즈, 손등은 내장 ImageGen으로 생성했고, 하얀 침실은 3D 장면을 코드로 작성해 렌더링했습니다. 배경은 시작 화면에서 고르며 `src/client/backgrounds.js`에 추가할 수 있습니다. [브리티시 쇼트헤어 참고 글](https://m.blog.naver.com/roundbri/221587352998)의 둥근 체형을 모찌의 외형에 참고했습니다. 게임에서 모찌는 호흡, 흔들림, 경고, 돌아보기 애니메이션을 반복합니다. 모찌 위에서 커서는 손등으로 바뀌며, 누르면 손 이미지가 입력 위치를 따라 움직이면서 털을 쓸어 줍니다. 짜증 신호는 💢로 표시됩니다.
+거실, 모찌 포즈, 손등은 내장 ImageGen으로 생성했고, 하얀 침실은 3D 장면을 코드로 작성해 렌더링했습니다. 배경은 시작 화면에서 고르며 `src/client/backgrounds.js`에 추가할 수 있습니다. [브리티시 쇼트헤어 참고 글](https://m.blog.naver.com/roundbri/221587352998)의 둥근 체형을 모찌의 외형에 참고했습니다. 모찌는 걷는 동안 이동 거리에 맞춰 네 가지 발동작을 반복하고, 손을 뗐는지 살필 때는 기존 돌아보기 포즈를 사용합니다. 모찌 위에서 커서는 손등으로 바뀌며, 누르면 손 이미지가 입력 위치를 따라 움직이면서 털을 쓸어 줍니다. 짜증 신호는 💢로 표시됩니다.
 
 <details>
 <summary>이미지 생성 프롬프트</summary>
@@ -70,5 +71,9 @@ MySQL을 사용하려면 빈 데이터베이스를 먼저 만들고, `.env.examp
 **손등**
 
 > Edit the reference sprite into the DORSAL SIDE (back) of the same hand, suitable for gently petting a cat with the palm down. Keep the same warm peach, rounded stylized mobile game 3D clay look, compact geometry, frosted skin texture, and diagonal composition. The viewer sees the BACK OF THE HAND: small visible natural pale fingernails on the four fingers and thumbnail, softly rounded knuckles, no palm crease, palm completely facing away from camera. The fingers point up and slightly to the left, the wrist is at the bottom right; mirror the thumb side naturally when the hand is turned over. One single whole hand, four fingers and one thumb, short smooth wrist, softly lit from upper left, with exact transparent background outside the silhouette, ample clean transparent padding, use a proper alpha channel, no background color, no ground shadow, no lettering or other objects. Clearly readable as a back-of-hand cursor even at 48px.
+
+**모찌 걷기**
+
+> Use case: stylized-concept. Create a production 2×2 transparent sprite atlas with FOUR consecutive walking keyframes of the SAME original orange-and-cream British Shorthair kitten Mochi from the two reference images. Preserve the character's round substantial head, short ears, warm marmalade tabby fur markings, ivory bib and paws, short plush legs and thick ringed tail. All four kittens face EXACTLY SCREEN RIGHT in a strict eye-level side view, full-body standing locomotion, no perspective change. All four cells must use the identical camera, body proportions, light, orientation, body length, head height, tail silhouette, crop, scale and ground baseline, with blank margins between cells. Body centered and nearly rigid between frames; the only strong differences are the paw and lower leg placement. Tail softly angled rearward and up in all poses. TOP LEFT: right-facing walking long CONTACT stride, near forepaw plants forward and near hindpaw stretches back, far limbs offset. TOP RIGHT: near foreleg under chest, near hindpaw lifts and sweeps past far hindpaw, passing pose; body evenly balanced. BOTTOM LEFT: opposite long CONTACT stride, near forepaw back and near hindpaw forward, far limbs offset. BOTTOM RIGHT: opposite PASSING pose, near forepaw lifted and tucked as it steps forward, near hindpaw planted under body. Four anatomically plausible paws only, clear gap between near and far legs, cat WALKING gracefully, not sitting, not crouching, not running or flying. Camera sees the cute side cheek and one calm brown eye. Use the same softly lit plush 3D cartoon game material and honey fur color as the references, gentle warm light from top left. Ground line must be implied by the paws, NO actual ground, no shadows outside the silhouette, no logos, no guide lines or writing, no collars, no props, absolutely transparent between and around the four frames. 1:1 square output with exactly two rows and two columns.
 
 </details>

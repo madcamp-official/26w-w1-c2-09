@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { config } from 'dotenv';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { MAX_NEAR_MISS_BONUS } from '../game/engine.js';
+import { difficultyFor, MAX_NEAR_MISS_BONUS, TURN_HOLD_MS } from '../game/engine.js';
 import { openDatabase } from './database.js';
 
 const PLAYER_COOKIE = 'sseudam_player';
@@ -152,7 +152,8 @@ export async function createApi() {
     const elapsed = now - Date.parse(game.started_at.replace(' ', 'T') + 'Z') + 300;
     const completedStages = stage - 1;
     const maxScore = 2 * Math.floor(elapsed / 100) + completedStages * MAX_NEAR_MISS_BONUS;
-    if (elapsed < 0 || score > maxScore || completedStages > Math.floor(elapsed / 1_700)) {
+    const minStageTime = difficultyFor(stage).min + TURN_HOLD_MS;
+    if (elapsed < 0 || score > maxScore || completedStages > Math.floor(elapsed / minStageTime)) {
       return res.status(400).json({ message: '이 게임 시간에 가능한 기록을 확인해 주세요.' });
     }
 

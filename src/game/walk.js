@@ -1,0 +1,40 @@
+const FRAME_COUNT = 4;
+const TURN_MS = 150;
+
+export class CatWalk {
+  constructor() {
+    this.distance = 0;
+    this.range = 0;
+    this.phase = 0;
+    this.offset = 0;
+    this.direction = 1;
+    this.angle = 0;
+    this.frame = null;
+  }
+
+  advance(stage, elapsed, roomWidth, catWidth, moving) {
+    const reach = Math.max(0, (roomWidth - catWidth) / 2 - 2);
+    if (!moving || reach === 0) {
+      this.offset = Math.max(-reach, Math.min(reach, this.offset));
+      this.frame = null;
+      return;
+    }
+
+    const time = Math.max(0, Math.min(elapsed, 100));
+    const targetRange = reach * Math.min(1, 0.5 + stage * 0.1);
+    // 시작과 단계 전환 때 이동 범위를 서서히 바꿔 위치가 튀지 않게 한다.
+    this.range = Math.min(reach, this.range + (targetRange - this.range) * Math.min(1, time / 210));
+    this.phase += time / 1_000 * Math.min(5, 1.4 + stage * 0.3);
+    const nextOffset = this.range * (0.68 * Math.sin(this.phase) + 0.32 * Math.sin(2.13 * this.phase + 1.3));
+    const movement = nextOffset - this.offset;
+    this.offset = nextOffset;
+
+    if (Math.abs(movement) > 0.04) this.direction = Math.sign(movement);
+    const remainingAngle = (this.direction === 1 ? 0 : 180) - this.angle;
+    this.angle += Math.sign(remainingAngle) * Math.min(Math.abs(remainingAngle), 180 * time / TURN_MS);
+
+    const stride = Math.max(25, catWidth * 0.2);
+    this.distance = (this.distance + Math.abs(movement)) % stride;
+    this.frame = Math.floor(this.distance / stride * FRAME_COUNT);
+  }
+}
