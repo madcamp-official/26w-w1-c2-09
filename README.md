@@ -2,59 +2,212 @@
 
 > 모찌가 돌아보기 전에 손을 떼세요. 들키면 끝입니다.
 
-모찌를 오래 쓰다듬을수록 점수가 쌓이는 브라우저 게임입니다. 로그인 없이 닉네임만 입력하면 시작하고, 기록은 닉네임과 날짜·시간으로 남습니다. 마우스나 터치로 움직이는 모찌를 길게 누른 채 따라가세요.
+좌우로 걸어 다니는 모찌를 마우스나 터치로 눌러 따라가며 점수를 모으는 웹 게임입니다. 시작 화면에서 닉네임과 배경을 고르면 바로 플레이할 수 있고, 완료한 판은 모찌 랭킹에 기록됩니다.
 
-## 실행
+**구현 기준** · [PR #11 — 모찌 걷기와 난이도 조정](https://github.com/madcamp-official/26w-w1-c2-09/pull/11)
 
-Node.js 22.13 이상 또는 Node.js 24 LTS가 필요합니다.
+## 목차
 
-```sh
+1. [주요 기능과 목적](#1-주요-기능과-목적)
+2. [설치 및 실행 방법](#2-설치-및-실행-방법)
+3. [문제 해결 방법](#3-문제-해결-방법)
+4. [지원 창구](#4-지원-창구)
+5. [라이선스와 기술 스택](#5-라이선스와-기술-스택)
+6. [사용 예시](#6-사용-예시)
+7. [사전 요구사항](#7-사전-요구사항)
+8. [개발 문서](#8-개발-문서)
+
+---
+
+**MVP · 현재 구현**
+
+- 닉네임으로 게임 시작, 첫 판 안내, 결과 확인과 다시 하기
+- 모찌의 좌우 걷기와 방향 전환, 따라가며 쓰다듬기, 단계 통과·재시도·들킴 판정
+- 단계별 짜증 신호, 가짜 신호, 아슬아슬 보너스
+- 거실·하얀 침실 배경 선택, DB 기록 저장, 모찌 랭킹
+
+**부가 · 초기 기획**
+
+- 고양이 종류와 공간 추가, 고양이별 랭킹, 나비·어두운 조명 등의 방해요소
+- 소리와 진동, 마이페이지, 자동 일시정지, 결과 공유
+
+**확장 · 초기 기획**
+
+- 1:1 대결, 관전 모드, 빠른 대전, 오늘의 고양이
+- 간식 아이템, 도감과 칭호, 날씨 연동, 우리 집 고양이 등록
+
+## 1. 주요 기능과 목적
+
+### 목적
+
+설명 없이 바로 이해되고, 짧게 한 판 하고, “한 판만 더”를 누르게 되는 게임을 만든다. 캠프 공통과제 I로 기획부터 배포까지 웹 개발의 전체 흐름을 익힌다.
+
+### 주요 기능
+
+| 기능 | 설명 | 범위 |
+| --- | --- | --- |
+| 닉네임으로 시작 | 시작 화면에서 2~20자 닉네임을 입력한 뒤 플레이한다. | 현재 구현 |
+| 배경 선택 | 거실 또는 하얀 침실을 고른다. | 현재 구현 |
+| 움직이는 모찌 쓰다듬기 | 모찌가 발을 번갈아 디디며 이동하고, 방향이 바뀌면 몸을 돌린다. 모찌를 누른 채 따라간다. | 현재 구현 |
+| 단계 통과·재시도 | 돌아볼 때 손이 모찌에서 떨어져 있으면 누적 쓰다듬기 시간으로 다음 단계 또는 재시도를 결정한다. | 현재 구현 |
+| 난이도 상승 | 높은 단계에서 모찌의 이동 범위와 속도가 커지고, 짜증 신호 시간이 짧아진다. 3단계부터 가짜 신호가 등장할 수 있다. | 현재 구현 |
+| 아슬아슬 보너스 | 단계 통과 직전까지 쓰다듬을수록 20~40점의 보너스를 받을 수 있다. | 현재 구현 |
+| 결과·랭킹 | 플레이가 끝나면 점수를 저장한다. 시작 화면에는 상위 5판, 전체 랭킹에는 상위 20판을 표시한다. | 현재 구현 |
+| 다른 고양이와 방해요소 | 나비·밤이 같은 고양이와 추가 공간, 조명·나비 등 방해요소를 추가하는 구상이다. | 초기 부가 기획 |
+| 1:1 대결·관전 | 고양이와 집사 역할로 대결하고 큰 화면으로 관전하는 구상이다. | 초기 확장 기획 |
+
+### 게임 규칙
+
+1. 그 단계에서 처음 모찌를 쓰다듬는 순간 타이머가 시작된다. 손이 떨어져도 타이머는 계속 흐른다.
+2. 모찌를 길게 누른 채 이동을 따라간다. 손이 모찌 위에 있는 시간만 누적하며, 벗어났다가 다시 닿으면 이어서 쌓인다.
+3. 평소에는 0.1초마다 1점, 실제 짜증 신호(💢)가 나온 뒤에는 0.1초마다 2점을 얻는다.
+4. 모찌가 실제로 돌아보는 순간 손이 닿아 있는지와 이번 시도의 누적 쓰다듬기 시간으로 판정한다. 손을 떼는 시각과 돌아보는 시각이 같으면 들킨 것으로 판정한다.
+
+| 돌아보는 순간의 상태 | 결과 | 점수 처리 |
+| --- | --- | --- |
+| 손이 떨어져 있고 누적 1초 이상 쓰다듬음 | 다음 단계 | 이번 시도 점수를 확정하고 해당하면 보너스를 더한다. |
+| 손이 떨어져 있고 누적 1초 미만 쓰다듬음 | 같은 단계 재시도 | 이번 시도의 시간과 점수만 초기화한다. |
+| 손이 모찌에 닿아 있음 | 게임오버 | 확정 점수와 이번 시도 점수를 합산해 최종 기록에 저장한다. |
+
+재시도 시에는 짜증 신호가 나올 시간을 다시 뽑는다. 3단계부터 등장하는 가짜 신호는 모찌가 실제로 돌아보는 판정을 발생시키지 않는다.
+
+### 단계별 난이도
+
+짜증 신호가 시작된 뒤 돌아보기까지는 1단계에서 **1초**다. 단계가 오를 때마다 직전 단계의 90%가 된다. 2단계는 0.9초, 3단계는 0.81초다.
+
+| 단계 | 첫 쓰다듬기부터 실제 짜증 신호까지 | 가짜 신호 |
+| --- | --- | --- |
+| 1~2 | 3~6초 | 없음 |
+| 3~4 | 2~6초 | 발생할 수 있음 |
+| 5~6 | 2~5초 | 발생할 수 있음 |
+| 7 이상 | 1~5초 | 발생할 수 있음 |
+
+### 아슬아슬 보너스
+
+단계를 통과했을 때 마지막으로 손이 떨어진 시점과 실제로 돌아본 시점의 차이로 계산한다.
+
+| 손을 뗐을 때 돌아보기까지 남은 시간 | 추가 점수 |
+| --- | ---: |
+| 0.2초 초과~0.3초 이내 | +20점 |
+| 0.1초 초과~0.2초 이내 | +30점 |
+| 0초 초과~0.1초 이내 | +40점 |
+
+### 닉네임과 랭킹
+
+- 닉네임을 입력한 뒤 시작한다. 같은 브라우저에서 다시 접속하면 마지막으로 입력한 닉네임을 불러온다.
+- 결과 화면에는 이번 점수와 현재 브라우저에서 해당 닉네임으로 저장한 최고 점수를 표시한다.
+- 랭킹은 완료한 **판별** 점수와 날짜·시간을 표시한다. 점수가 같으면 먼저 끝난 판이 앞선다.
+
+### 확장 — 1:1 대결 초기 설계
+
+1. 한 명이 방을 만들고 6자리 코드를 상대에게 보낸다.
+2. **집사**는 60초 안에 모두 합쳐 20초를 쓰다듬으면 이긴다.
+3. **고양이**는 돌아보기 5번과 가짜 신호 3번을 원하는 때에 쓴다. 집사를 잡거나 60초를 버티면 이긴다.
+4. 고양이 화면에서 집사의 손 위치는 숨긴다.
+5. 고양이가 돌아보기를 누르면 집사에게 0.4~0.9초 동안 신호가 보인 뒤 돌아본다.
+6. 역할을 바꿔 한 판 더 한다. 1승 1패면 더 오래 쓰다듬은 사람이 이긴다.
+
+---
+
+## 2. 설치 및 실행 방법
+
+### 기본 실행 — SQLite
+
+[사전 요구사항](#7-사전-요구사항)을 확인한 뒤 프로젝트에서 실행한다.
+
+```bash
 npm install
 npm run dev
 ```
 
-브라우저에서 [http://127.0.0.1:5173](http://127.0.0.1:5173)을 엽니다. 같은 Wi-Fi의 휴대폰에서 확인하려면 `npm run dev -- --host 0.0.0.0`으로 실행하고 PC의 IP 주소로 접속합니다.
+브라우저에서 [http://127.0.0.1:5173](http://127.0.0.1:5173)을 연다. 첫 실행에서 SQLite DB `data/sseudam.sqlite`와 로컬 서명 키 `data/session-key`가 생성된다.
 
-```sh
+<details>
+<summary>저장소에서 PR #11 버전 받기</summary>
+
+새 작업 폴더에서 아래 명령으로 PR #11의 코드를 확인할 수 있다.
+
+```bash
+git clone https://github.com/madcamp-official/26w-w1-c2-09.git
+cd 26w-w1-c2-09
+git fetch origin refs/pull/11/head
+git switch --detach FETCH_HEAD
+```
+
+</details>
+
+### 같은 Wi-Fi에서 휴대폰으로 접속
+
+```bash
+npm run dev -- --host 0.0.0.0
+```
+
+휴대폰 브라우저에서 `http://<PC의 IP 주소>:5173`으로 접속한다.
+
+### MySQL 선택 사용
+
+빈 데이터베이스를 만들고 `.env.example`을 `.env`로 복사한 뒤 실제 접속 정보와 서명 키를 입력한다. 서버가 시작될 때 필요한 테이블을 생성한다.
+
+```bash
+cp .env.example .env
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sseudam CHARACTER SET utf8mb4"
+```
+
+### 배포용 실행
+
+```bash
 npm run build
 npm start
 ```
 
-배포용 Express 서버의 기본 주소는 [http://127.0.0.1:3000](http://127.0.0.1:3000)입니다. 외부에 바인딩하는 환경에서 `HOST=0.0.0.0`을 지정할 수 있습니다.
+Express가 빌드한 화면과 API를 함께 제공한다. 기본 주소는 [http://127.0.0.1:3000](http://127.0.0.1:3000)이다. 배포 환경에서 외부 접속이 필요하면 `HOST=0.0.0.0`을 설정하고, `NODE_ENV=production`으로 실행할 때는 `JWT_SECRET`을 지정한다.
 
-## 게임 규칙
+### 환경 변수
 
-- 각 단계는 모찌를 처음 누르면 시작합니다. 손을 떼도 타이머는 흐르고, 다시 누르면 쓰다듬은 시간이 합산됩니다.
-- 모찌는 좌우로 움직이며, 단계가 오를수록 더 넓고 빠르게 움직입니다. 누르고 있어도 손이 모찌에서 벗어나면 점수가 쌓이지 않고, 다시 모찌 위로 오면 이어서 쌓입니다.
-- 평소에는 쓰다듬기 0.1초마다 1점, 실제 짜증 신호가 나온 뒤에는 0.1초마다 2점입니다. 3단계부터 가짜 신호가 나올 수 있습니다.
-- 짜증 신호(💢)부터 돌아보기까지는 1단계 0.2초에서 단계마다 0.01초씩 줄어 최소 0.1초입니다.
-- 모찌가 돌아보기 전에 손을 떼고 누적 1초 이상 쓰다듬었으면 다음 단계로 넘어갑니다.
-- 단계를 통과할 때 손을 뗀 순간부터 모찌가 돌아볼 때까지 남은 시간이 0.1초 이하면 40점, 0.2초 이하면 30점, 0.3초 이하면 20점의 아슬아슬 보너스를 얻습니다.
-- 손을 뗐지만 누적 1초를 채우지 못했다면 이번 시도의 점수와 시간만 초기화하고 같은 단계를 다시 합니다. 이미 통과한 단계의 점수는 유지합니다.
-- 돌아보는 시각에 손이 모찌 위에 있으면 게임이 끝납니다. 이전 단계의 점수와 이번 시도에서 모은 점수를 합산합니다.
-- 닉네임을 입력하고 게임을 시작하면 완료한 판의 점수를 날짜·시간과 함께 DB에 저장합니다. 랭킹은 한 판씩 닉네임과 기록 날짜·시간을 보여 주며, 시작 화면에는 상위 5개, 전체 랭킹에는 상위 20개가 표시됩니다.
-- 같은 브라우저에서 다시 열면 마지막으로 사용한 닉네임이 입력됩니다.
+| 이름 | 설명 | 기본값 또는 예시 |
+| --- | --- | --- |
+| `PORT` | 배포용 Express 서버 포트 | `3000` |
+| `HOST` | 배포용 Express 서버의 바인딩 주소 | `127.0.0.1` |
+| `SQLITE_PATH` | SQLite 파일 경로 지정 | `data/sseudam.sqlite` |
+| `DB_HOST` | MySQL 접속 주소. 지정하면 MySQL을 사용한다. | `127.0.0.1` |
+| `DB_PORT` | MySQL 포트 | `3306` |
+| `DB_USER` | MySQL 사용자 | `sseudam` |
+| `DB_PASSWORD` | MySQL 비밀번호 | 직접 입력 |
+| `DB_NAME` | MySQL 데이터베이스 이름 | `sseudam` |
+| `JWT_SECRET` | 게임 저장 티켓과 플레이어 쿠키 서명 키. MySQL 또는 운영 환경에서 필요하다. | 32자 이상 무작위 값 |
+| `COOKIE_SECURE` | HTTPS용 Secure 쿠키 강제 | `true` |
+| `TRUST_PROXY` | Express 앞에 신뢰할 수 있는 프록시가 한 단계 있을 때 사용 | `1` |
 
-## 데이터베이스
+---
 
-기본 실행은 별도 DB 설치 없이 SQLite를 사용합니다. DB와 로컬 서명용 키는 기본적으로 `data/`에 처음 실행할 때 생성됩니다. 모든 플레이는 `nickname_games`에 닉네임, 점수, 시작·종료 시각으로 저장됩니다.
+## 3. 문제 해결 방법
 
-MySQL을 사용하려면 빈 데이터베이스를 먼저 만들고, `.env.example`을 복사한 `.env`에 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, 무작위 `JWT_SECRET`(32자 이상)을 설정합니다. 서버가 MVP에 필요한 테이블을 생성합니다. 운영 환경에서 HTTPS로 서비스할 때 `COOKIE_SECURE=true`를 사용할 수 있습니다.
-
-랭킹은 게임 저장 티켓과 가능한 점수 범위를 서버에서 확인합니다. 싱글 플레이는 브라우저의 판정 결과를 제출하는 구조입니다.
-
-## 소스
-
-| 경로 | 내용 |
+| 증상 | 확인할 내용 |
 | --- | --- |
-| `src/client/` | 플레이·결과·랭킹 화면과 애니메이션 |
-| `src/game/engine.js` | 쓰다듬기, 타이밍, 점수, 판정, 단계 상태 |
-| `src/server/` | Express API와 SQLite·MySQL 스키마 |
-| `src/assets/` | 배경(거실, 하얀 침실), 모찌 포즈 4종, 손등 커서와 쓰다듬기 이미지 |
+| 의존성을 찾지 못하거나 Node.js 버전 오류가 난다. | `node -v`를 확인한 뒤 프로젝트 폴더에서 `npm install`을 실행한다. |
+| 브라우저에서 개발 페이지가 열리지 않는다. | `npm run dev` 터미널에 표시된 주소와 포트로 접속한다. |
+| 배포용 서버에서 화면이 열리지 않는다. | `npm run build`로 `dist/`를 만든 뒤 `npm start`를 실행한다. |
+| 휴대폰에서 개발 페이지가 열리지 않는다. | PC와 휴대폰이 같은 Wi-Fi에 있는지 확인하고 `--host 0.0.0.0`으로 개발 서버를 연다. |
+| MySQL에 연결할 수 없다. | 서버 실행 상태와 `.env`의 접속 정보를 확인한다. |
+| 서명 키 오류로 시작되지 않는다. | MySQL 또는 운영 환경에서 32자 이상의 `JWT_SECRET`이 설정됐는지 확인한다. |
+| 결과 화면에서 점수를 저장하지 못했다. | 연결을 확인한 뒤 결과 화면의 **저장 다시 시도**를 누른다. |
 
-## 이미지
+---
 
-거실, 모찌 포즈, 손등은 내장 ImageGen으로 생성했고, 하얀 침실은 3D 장면을 코드로 작성해 렌더링했습니다. 배경은 시작 화면에서 고르며 `src/client/backgrounds.js`에 추가할 수 있습니다. [브리티시 쇼트헤어 참고 글](https://m.blog.naver.com/roundbri/221587352998)의 둥근 체형을 모찌의 외형에 참고했습니다. 게임에서 모찌는 호흡, 흔들림, 경고, 돌아보기 애니메이션을 반복합니다. 모찌 위에서 커서는 손등으로 바뀌며, 누르면 손 이미지가 입력 위치를 따라 움직이면서 털을 쓸어 줍니다. 짜증 신호는 💢로 표시됩니다.
+## 4. 지원 창구
+
+- 오류 신고와 기능 제안은 [GitHub Issues](https://github.com/madcamp-official/26w-w1-c2-09/issues)를 이용한다.
+- 담당 및 역할 분담은 [팀원](#팀원) 표를 참고한다.
+
+오류를 신고할 때는 기기와 브라우저, 오류가 난 화면이나 동작, 표시된 오류 문구를 함께 적는다.
+
+---
+
+## 5. 라이선스와 기술 스택
+
+### 라이선스
+
+초기 계획에서는 MIT License 적용을 예정했다. 거실·모찌·손등은 ImageGen으로 제작했고, 하얀 침실은 코드로 구성한 3D 장면을 렌더링했다. [모찌 외형 참고 자료](https://m.blog.naver.com/roundbri/221587352998)
 
 <details>
 <summary>이미지 생성 프롬프트</summary>
@@ -71,4 +224,228 @@ MySQL을 사용하려면 빈 데이터베이스를 먼저 만들고, `.env.examp
 
 > Edit the reference sprite into the DORSAL SIDE (back) of the same hand, suitable for gently petting a cat with the palm down. Keep the same warm peach, rounded stylized mobile game 3D clay look, compact geometry, frosted skin texture, and diagonal composition. The viewer sees the BACK OF THE HAND: small visible natural pale fingernails on the four fingers and thumbnail, softly rounded knuckles, no palm crease, palm completely facing away from camera. The fingers point up and slightly to the left, the wrist is at the bottom right; mirror the thumb side naturally when the hand is turned over. One single whole hand, four fingers and one thumb, short smooth wrist, softly lit from upper left, with exact transparent background outside the silhouette, ample clean transparent padding, use a proper alpha channel, no background color, no ground shadow, no lettering or other objects. Clearly readable as a back-of-hand cursor even at 48px.
 
+**모찌 걷기**
+
+> Use case: stylized-concept. Create a production 2×2 transparent sprite atlas with FOUR consecutive walking keyframes of the SAME original orange-and-cream British Shorthair kitten Mochi from the two reference images. Preserve the character's round substantial head, short ears, warm marmalade tabby fur markings, ivory bib and paws, short plush legs and thick ringed tail. All four kittens face EXACTLY SCREEN RIGHT in a strict eye-level side view, full-body standing locomotion, no perspective change. All four cells must use the identical camera, body proportions, light, orientation, body length, head height, tail silhouette, crop, scale and ground baseline, with blank margins between cells. Body centered and nearly rigid between frames; the only strong differences are the paw and lower leg placement. Tail softly angled rearward and up in all poses. TOP LEFT: right-facing walking long CONTACT stride, near forepaw plants forward and near hindpaw stretches back, far limbs offset. TOP RIGHT: near foreleg under chest, near hindpaw lifts and sweeps past far hindpaw, passing pose; body evenly balanced. BOTTOM LEFT: opposite long CONTACT stride, near forepaw back and near hindpaw forward, far limbs offset. BOTTOM RIGHT: opposite PASSING pose, near forepaw lifted and tucked as it steps forward, near hindpaw planted under body. Four anatomically plausible paws only, clear gap between near and far legs, cat WALKING gracefully, not sitting, not crouching, not running or flying. Camera sees the cute side cheek and one calm brown eye. Use the same softly lit plush 3D cartoon game material and honey fur color as the references, gentle warm light from top left. Ground line must be implied by the paws, NO actual ground, no shadows outside the silhouette, no logos, no guide lines or writing, no collars, no props, absolutely transparent between and around the four frames. 1:1 square output with exactly two rows and two columns.
+
 </details>
+
+### 기술 스택
+
+| 분류 | 사용 기술 | 역할 |
+| --- | --- | --- |
+| Frontend | JavaScript, React, Vite, CSS | 시작·게임·결과·랭킹 화면, 모바일 입력, 애니메이션 |
+| Backend | Node.js, Express | 게임 티켓, 닉네임 기록, 랭킹 API |
+| Database | SQLite 기본, MySQL 선택 | 한 판씩 점수와 시작·종료 시각 저장 |
+| Realtime | Socket.IO | 1:1 대결을 위한 초기 확장 구상 |
+| Deployment | Railway | 초기 배포 구상 |
+
+### 폴더 구조
+
+```text
+26w-w1-c2-09/
+├── src/
+│   ├── client/              # 화면, 배경 선택, 스타일
+│   ├── game/                # 게임 판정, 점수, 걷기와 방향 전환
+│   ├── assets/              # 배경, 모찌 포즈, 손등 커서
+│   └── server/              # Express API, SQLite·MySQL 스키마
+├── .env.example
+├── index.html
+├── package.json
+└── vite.config.js
+```
+
+---
+
+## 6. 사용 예시
+
+### 혼자 하기
+
+1. 닉네임을 입력하고 거실 또는 하얀 침실을 선택한다.
+2. 모찌를 누른 채 따라간다. 1단계에서 실제 짜증 신호가 3초에 나왔다면, 연속으로 쓰다듬은 3초 동안 30점을 얻는다.
+3. 신호가 나온 뒤 0.85초 더 쓰다듬어 16점을 얻고 손을 뗀다.
+4. 돌아보기 0.15초 전에 손을 뗐으므로 30점 보너스를 받는다. 합계 76점으로 2단계에 올라간다.
+5. 다음 단계에서 0.7초만 쓰다듬고 안전하게 손을 뗐다면 76점을 유지한 채 같은 단계를 다시 한다.
+6. 모찌가 돌아볼 때 손이 닿아 있으면 판이 끝난다. 결과 화면에서 이번 점수, 내 최고 기록, 저장 상태를 확인한다.
+
+### API 호출
+
+개발 서버에서 닉네임으로 게임을 시작하고, 브라우저에 해당하는 플레이어 기록과 랭킹을 조회하는 예시다.
+
+```bash
+base_url='http://127.0.0.1:5173'
+cookie_jar="$(mktemp)"
+
+curl -sS -c "$cookie_jar" -H 'Content-Type: application/json' \
+  -d '{"nickname":"모찌집사"}' "$base_url/api/nickname/games"
+curl -sS -b "$cookie_jar" "$base_url/api/nickname/me"
+curl -sS "$base_url/api/rankings?catId=1"
+
+rm "$cookie_jar"
+```
+
+---
+
+## 7. 사전 요구사항
+
+| 항목 | 버전 또는 조건 | 확인 방법 |
+| --- | --- | --- |
+| Node.js | 22.13 이상인 22.x 또는 24 이상 | `node -v` |
+| npm | Node.js와 함께 설치 | `npm -v` |
+| MySQL | MySQL로 실행할 때 준비 | `mysql --version` |
+| Git | 저장소를 내려받을 때 사용 | `git --version` |
+| 브라우저 | 마우스 또는 터치 입력을 지원하는 최신 브라우저 | — |
+
+## 8. 개발 문서
+
+### 팀원
+
+초기 역할 분담을 기록한다.
+
+| 이름 | 학교 | GitHub | 역할 |
+| --- | --- | --- | --- |
+| 박영훈 | 서울대학교 | zerohoon123 | 프론트엔드: 게임 화면, 애니메이션, 소리 |
+| 김채민 | 부산대학교 | chaemin0327 | 백엔드: 로그인, DB, API, 랭킹 |
+
+규칙과 난이도 조정, 테스트, 배포는 함께 한다.
+
+### 예상 사용자
+
+쉬는 시간에 가볍게 웃고 싶은 캠프 참가자와 대학생, 고양이를 좋아하지만 키우지는 못하는 사람
+
+### 개발 일정
+
+프로젝트 시작 시 세운 7일 계획이다.
+
+| 날짜 | 목표 |
+| --- | --- |
+| Day 1 | 규칙 확정, 모찌·거실에서 한 판짜리 시제품 제작, 빈 프로젝트 배포 |
+| Day 2 | 쓰다듬기·신호·들킴 판정, 단계 통과·재시도 구현 / 로그인과 DB 테이블 생성 |
+| Day 3 | 단계별 난이도와 가짜 신호, 첫 판 안내, 브라우저 최고 기록 / 게임 시작·종료와 랭킹 조회 API |
+| Day 4 | 화면과 API 연결, 비로그인 시작·결과·다시 하기와 로그인 후 시작한 판의 기록 저장·모찌 랭킹까지 검증하여 MVP 완성 |
+| Day 5 | 부가 기능으로 고양이 3마리·공간 3곳의 선택 화면, 고양이별 랭킹 탭, 방해요소 추가 |
+| Day 6 | 5명 이상 테스트, 모바일 조작과 난이도 조정, 여유가 있으면 1:1 대결 |
+| Day 7 | 보안과 모바일 점검, 최종 배포, 시연 준비, 회고 작성 |
+
+### 서비스 구조 (IA)
+
+```mermaid
+flowchart TD
+  A["시작 화면 · 닉네임 입력과 배경 선택"] -->|게임 시작| G["게임 · 모찌 쓰다듬기"]
+  A --> R["전체 랭킹"]
+  A --> H["게임 방법"]
+  G -->|단계 통과 또는 재시도| G
+  G -->|들킴| E["결과 · 점수 저장과 최고 기록"]
+  E -->|다시 하기| G
+  E -->|시작 화면| A
+  E -->|랭킹 보기| R
+  R --> A
+```
+
+### 페이지별 화면 설계
+
+| 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
+| --- | --- | --- | --- |
+| 시작 화면 | 제목, 모찌, 닉네임, 배경 선택, 상위 5판 | 닉네임을 입력해 시작하거나 룰과 랭킹을 확인한다. | 거실·하얀 침실 |
+| 게임 | 걷는 모찌, 손등 커서, 단계·점수, 💢, **보너스!** | 모찌를 누른 채 따라가고 돌아보기 전에 손을 뗀다. | 포인터가 모찌에서 벗어나면 득점이 멈춘다. |
+| 결과 | 이번 점수, 내 최고 기록, 저장 상태 | 다시 하거나 시작 화면·랭킹으로 돌아간다. | 저장 실패 시 재시도 가능 |
+| 랭킹 | 닉네임, 날짜·시간, 점수 | 상위 20판을 조회한다. | 기록은 판 단위로 표시한다. |
+
+### DB 스키마
+
+```mermaid
+erDiagram
+  nickname_games {
+    int id PK
+    string player_id
+    string nickname
+    int score
+    int stage
+    datetime started_at
+    datetime ended_at
+  }
+  cats {
+    int id PK
+    string name
+  }
+  spaces {
+    int id PK
+    string name
+    string image_key
+  }
+```
+
+| 테이블 | 설명 |
+| --- | --- |
+| `nickname_games` | 판 ID, 플레이어 ID, 닉네임, 점수, 도달 단계, 시작·종료 시각 |
+| `cats` | 모찌 기본 데이터 |
+| `spaces` | 기본 공간 데이터 |
+
+랭킹은 `nickname_games`에서 종료 시각이 있는 판을 조회한다. 시작 화면의 배경 선택은 [`src/client/backgrounds.js`](src/client/backgrounds.js)에서 관리한다.
+
+전체 테이블 정의는 [SQLite 스키마](src/server/schema.sqlite.sql)와 [MySQL 스키마](src/server/schema.mysql.sql)를 참고한다.
+
+### API 문서
+
+| Method | Endpoint | 설명 | 요청 | 응답 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/nickname/me` | 브라우저의 최근 닉네임과 최고 기록 | 플레이어 쿠키 | `{ nickname, bestScore }` 또는 `204` |
+| POST | `/api/nickname/games` | 게임 시작 | `{ nickname }` | `201`, `{ gameId, ticket, nickname, bestScore }`와 플레이어 쿠키 |
+| PUT | `/api/nickname/games/:id` | 게임 종료와 점수 저장 | `{ score, stage, ticket }` | `{ score, stage, bestScore }` |
+| GET | `/api/rankings?catId=1` | 모찌 상위 20판 조회 | `catId=1` 선택 | `[{ id, rank, nickname, score, endedAt }]` |
+| GET | `/api/cats` | 모찌 기본 정보 | — | 고양이 정보 배열 |
+| GET | `/api/spaces` | 기본 공간 정보 | — | 공간 정보 배열 |
+
+- `400`은 입력 형식이나 점수 범위 오류다.
+- `403`은 유효하지 않은 저장 티켓이나 요청 출처를 뜻한다.
+- `404`는 요청한 주소나 게임을 찾을 수 없는 경우다.
+- `409`는 이미 확정된 게임에 다른 점수나 단계를 제출한 경우다.
+
+### 1:1 대결 실시간 이벤트 (초기 확장 설계)
+
+초기 1:1 대결 기획에서 정한 이벤트 형식이다.
+
+| 이벤트 | 방향 | 내용 |
+| --- | --- | --- |
+| `round:start` | 서버 → 둘 다 | 역할과 시작 시각 |
+| `butler:touch` | 집사 → 서버 | 손을 댐 또는 뗌 |
+| `cat:turn`, `cat:fake` | 고양이 → 서버 | 돌아보기 또는 가짜 신호 |
+| `cat:signal` | 서버 → 집사 | 짜증 신호 표시. 진짜인지는 알리지 않음 |
+| `round:end` | 서버 → 둘 다 | 들켰는지, 쓰다듬은 시간, 승자 |
+
+들켰는지는 서버가 판정한다. 통신 지연을 고려해 돌아본 뒤 0.15초 안에 도착한 손 떼기는 인정한다.
+
+### 보안
+
+- 플레이어 식별 쿠키에는 `HttpOnly`와 `SameSite=Lax`가 적용된다.
+- 서버는 게임 저장 티켓의 판 ID와 플레이어 ID를 확인하고, 게임 소유자와 제출된 점수·단계의 범위를 검증한다.
+- SQL 요청 값은 자리표시자를 사용해 전달한다.
+- 싱글 플레이는 브라우저에서 판정한 결과를 제출하며, 서버는 경과 시간을 기준으로 가능한 기록의 범위를 확인한다.
+- 실제 환경 변수 값과 로컬 DB는 저장소의 제외 설정으로 관리한다.
+
+### 배포 결과물
+
+- **서비스 URL** · 배포 후 기록
+- **시연 영상** · 선택
+
+### 회고 (KPT)
+
+> KPT 방법론 참고
+>
+
+**Keep — 잘 된 점, 다음에도 유지할 것**
+
+-
+
+**Problem — 아쉬웠던 점, 개선이 필요한 것**
+
+-
+
+**Try — 다음번에 시도해볼 것**
+
+-
+
+**팀원별 소감**
+
+- 박영훈:
+- 김채민:

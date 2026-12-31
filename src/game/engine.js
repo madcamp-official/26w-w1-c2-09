@@ -8,9 +8,9 @@ const NEAR_MISS_TIERS = [
 ];
 export const MAX_NEAR_MISS_BONUS = NEAR_MISS_TIERS[0].points;
 
-// 짜증 신호부터 돌아보기까지는 0.2초에서 시작해 단계마다 0.01초씩 줄어 0.1초까지 짧아진다.
+// 짜증 신호부터 돌아보기까지는 1초에서 시작해 단계마다 직전 단계의 90%가 된다.
 export function warningFor(stage) {
-  return Math.max(100, 200 - (stage - 1) * 10);
+  return 1_000 * 0.9 ** (stage - 1);
 }
 
 export function difficultyFor(stage) {

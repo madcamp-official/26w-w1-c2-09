@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
+import { CatWalk } from '../game/walk.js';
 import idle from '../assets/mochi-idle.webp';
 import petting from '../assets/mochi-petting.webp';
 import warning from '../assets/mochi-warning.webp';
 import turn from '../assets/mochi-turn.webp';
+import walk1 from '../assets/mochi-walk-1.webp';
+import walk2 from '../assets/mochi-walk-2.webp';
+import walk3 from '../assets/mochi-walk-3.webp';
+import walk4 from '../assets/mochi-walk-4.webp';
 import handBack from '../assets/hand-back.webp';
 
 export const mochiPortrait = turn;
 const poses = { idle, petting, warning, fake: warning, clear: turn, retry: turn, caught: turn };
+const walkFrames = [walk1, walk2, walk3, walk4];
 const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
-
-// 모찌는 단계가 오를수록 더 넓고 빠르게 좌우로 움직인다. 반환값은 배경 너비 대비 %.
-const catSpeed = (stage) => Math.min(2.6, 0.7 + stage * 0.16);
-
-function catOffset(stage, t, room, cat) {
-  const reach = Math.max(0, (room - cat) / 2 - 2) / room * 100;
-  const range = reach * Math.min(1, 0.35 + stage * 0.1);
-  return range * (0.68 * Math.sin(t) + 0.32 * Math.sin(2.13 * t + 1.3));
-}
 
 // 모찌 버튼 안쪽 타원에 손이 있는지 확인한다.
 function onCat(target, x, y) {
@@ -28,7 +25,7 @@ function onCat(target, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
-function Cat({ phase, holding }) {
+function Cat({ phase, holding, walkingSprite }) {
   return (
     <span className={`cat cat--${phase}`} aria-hidden="true">
       <span className="cat-shadow" />
@@ -36,6 +33,11 @@ function Cat({ phase, holding }) {
         <img key={name} src={asset} alt="" draggable="false"
           className={`cat-pose ${poses[phase] === asset ? 'cat-pose--visible' : ''}`} />
       ))}
+      <span className="cat-walk" ref={walkingSprite}>
+        {walkFrames.map((asset, frame) => (
+          <img key={asset} src={asset} alt="" draggable="false" data-frame={frame} />
+        ))}
+      </span>
       {holding && phase === 'petting' && (
         <span className="pet-hearts"><Heart size={19} /><Heart size={14} /><Heart size={11} /></span>
       )}
@@ -97,12 +99,14 @@ function positionHand(target, x, y) {
 
 export function LiveGame({ background, onFinish, children }) {
   const [engine] = useState(() => new PetGame());
+  const [walk] = useState(() => new CatWalk());
   const [state, setState] = useState(empty);
   const current = useRef(empty);
   const finishRef = useRef(onFinish);
   // 누르고 있는 포인터. touching은 손이 모찌 위에 있어 실제로 쓰다듬는 중인지 나타낸다.
   const pointer = useRef(null);
   const target = useRef(null);
+  const walkingSprite = useRef(null);
   finishRef.current = onFinish;
 
   // 모찌가 움직이거나 손이 움직일 때마다 손이 모찌 위에 있는지 다시 판정한다.
@@ -121,18 +125,27 @@ export function LiveGame({ background, onFinish, children }) {
 
   useEffect(() => {
     let frame;
-    let wander = 0;
     let lastFrame = performance.now();
 
     function render(now) {
       const cat = target.current;
-      if (cat && !engine.result) {
-        wander += Math.min(now - lastFrame, 100) / 1_000 * catSpeed(engine.stage);
-        cat.style.setProperty('--cat-x', `${catOffset(engine.stage, wander, cat.parentElement.clientWidth, cat.offsetWidth)}%`);
+      if (cat) {
+        const lookingBack = engine.transition && now < engine.transition.until;
+        walk.advance(engine.stage, now - lastFrame, cat.parentElement.clientWidth, cat.offsetWidth,
+          !engine.result && !lookingBack);
+        cat.style.setProperty('--cat-x', `${walk.offset}px`);
       }
       lastFrame = now;
       track(now);
       const latest = { ...engine.snapshot(now), missing: Boolean(pointer.current && !pointer.current.touching) };
+      if (cat) {
+        const walking = walk.frame !== null && !['clear', 'retry', 'caught'].includes(latest.phase);
+        cat.classList.toggle('cat-target--walking', walking);
+        if (walking && walkingSprite.current) {
+          walkingSprite.current.dataset.step = walk.frame;
+          walkingSprite.current.style.setProperty('--walk-angle', `${walk.angle}deg`);
+        }
+      }
       const previous = current.current;
       if (Object.keys(latest).some((key) => latest[key] !== previous[key])) {
         current.current = latest;
@@ -153,7 +166,7 @@ export function LiveGame({ background, onFinish, children }) {
       document.removeEventListener('visibilitychange', releaseInput);
       window.removeEventListener('blur', releaseInput);
     };
-  }, [engine]);
+  }, [engine, walk]);
 
   function end(id) {
     if (pointer.current?.id !== id) return;
@@ -190,7 +203,7 @@ export function LiveGame({ background, onFinish, children }) {
         onPointerCancel={(event) => end(event.pointerId)}
         onLostPointerCapture={(event) => end(event.pointerId)}
       >
-        <Cat phase={state.phase} holding={state.holding} />
+        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} />
         <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>
         {(state.phase === 'warning' || state.phase === 'fake') && <span className="cat-alert" aria-hidden="true">💢</span>}
       </button>
