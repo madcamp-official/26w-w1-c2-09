@@ -5,16 +5,19 @@ import { CatWalk } from '../game/walk.js';
 import idle from '../assets/mochi-idle.webp';
 import petting from '../assets/mochi-petting.webp';
 import warning from '../assets/mochi-warning.webp';
-import turn from '../assets/mochi-turn.webp';
+import turnBody from '../assets/mochi-turn-body.webp';
+import scratchBody from '../assets/mochi-scratch-body.webp';
+import scratchPaw from '../assets/mochi-scratch-paw.webp';
 import walk1 from '../assets/mochi-walk-1.webp';
 import walk2 from '../assets/mochi-walk-2.webp';
 import walk3 from '../assets/mochi-walk-3.webp';
 import walk4 from '../assets/mochi-walk-4.webp';
 import handBack from '../assets/hand-back.webp';
 
-export const mochiPortrait = turn;
-const poses = { idle, petting, warning, fake: warning, clear: turn, retry: turn, caught: turn };
+const poses = { idle, petting, warning, fake: warning, clear: turnBody, retry: turnBody, caught: scratchBody };
 const walkFrames = [walk1, walk2, walk3, walk4];
+const TAIL_FRAMES = 24;
+const TAIL_SWING_MS = 1_500;
 const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
 
 // 모찌 버튼 안쪽 타원에 손이 있는지 확인한다.
@@ -25,15 +28,41 @@ function onCat(target, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
+// 시작 화면과 기록 카드에 쓰는, 꼬리를 움직이는 모찌.
+export function MochiPortrait({ className = '' }) {
+  return (
+    <span className={`mochi-portrait ${className}`} aria-hidden="true">
+      <img src={turnBody} alt="" draggable="false" />
+      <span className="cat-tail cat-tail--turn" />
+    </span>
+  );
+}
+
+// 들켰을 때 화면에 남는 할퀸 자국. 오른쪽 위에서 왼쪽 아래로 긋는다.
+function ScratchMarks() {
+  return (
+    <svg className="scratch-marks" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {[[0, 12], [14, 4], [28, 2], [42, 8]].map(([x, y]) => (
+        <path key={x} d={`M${80 + x} ${y} Q${70 + x} ${47 + y} ${38 + x} ${84 + y / 2} Q${65.5 + x} ${44.5 + y} ${80 + x} ${y}Z`} />
+      ))}
+    </svg>
+  );
+}
+
 function Cat({ phase, holding, walkingSprite }) {
   return (
     <span className={`cat cat--${phase}`} aria-hidden="true">
       <span className="cat-shadow" />
-      {Object.entries({ idle, petting, warning, turn }).map(([name, asset]) => (
+      {Object.entries({ idle, petting, warning, turn: turnBody, scratch: scratchBody }).map(([name, asset]) => (
         <img key={name} src={asset} alt="" draggable="false"
           className={`cat-pose ${poses[phase] === asset ? 'cat-pose--visible' : ''}`} />
       ))}
+      <span className={`cat-pose ${[turnBody, scratchBody].includes(poses[phase]) ? 'cat-pose--visible' : ''}`}>
+        <span className="cat-tail cat-tail--turn" />
+      </span>
+      <img src={scratchPaw} alt="" draggable="false" className={`cat-paw ${phase === 'caught' ? 'cat-paw--swipe' : ''}`} />
       <span className="cat-walk" ref={walkingSprite}>
+        <span className="cat-tail cat-tail--walk" />
         {walkFrames.map((asset, frame) => (
           <img key={asset} src={asset} alt="" draggable="false" data-frame={frame} />
         ))}
@@ -63,6 +92,7 @@ function Scene({ state, background, children }) {
         <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
+        {state.phase === 'caught' && <ScratchMarks />}
         {state.nearMissBonus > 0 && (
           <div className="bonus-pop" role="status">
             <span className="bonus-label"><Sparkles size={14} aria-hidden="true" /> 보너스!</span>
@@ -126,12 +156,14 @@ export function LiveGame({ background, onFinish, children }) {
   useEffect(() => {
     let frame;
     let lastFrame = performance.now();
+    let tailSwing = 0;
 
     function render(now) {
       const cat = target.current;
+      const elapsed = now - lastFrame;
       if (cat) {
         const lookingBack = engine.transition && now < engine.transition.until;
-        walk.advance(engine.stage, now - lastFrame, cat.parentElement.clientWidth, cat.offsetWidth,
+        walk.advance(engine.stage, elapsed, cat.parentElement.clientWidth, cat.offsetWidth,
           !engine.result && !lookingBack);
         cat.style.setProperty('--cat-x', `${walk.offset}px`);
       }
@@ -144,6 +176,10 @@ export function LiveGame({ background, onFinish, children }) {
         if (walking && walkingSprite.current) {
           walkingSprite.current.dataset.step = walk.frame;
           walkingSprite.current.style.setProperty('--walk-angle', `${walk.angle}deg`);
+          // 짜증 신호가 나오면 꼬리를 세 배 빠르게 흔든다.
+          const annoyed = latest.phase === 'warning' || latest.phase === 'fake';
+          tailSwing = (tailSwing + elapsed / TAIL_SWING_MS * (annoyed ? 3 : 1)) % 1;
+          walkingSprite.current.style.setProperty('--tail-frame', Math.floor(tailSwing * TAIL_FRAMES));
         }
       }
       const previous = current.current;
