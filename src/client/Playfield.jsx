@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlert, Hand, Heart, Keyboard, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
+import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
 import room from '../assets/living-room.webp';
 import idle from '../assets/mochi-idle.webp';
@@ -10,7 +10,24 @@ import handBack from '../assets/hand-back.webp';
 
 export const mochiPortrait = turn;
 const poses = { idle, petting, warning, fake: warning, clear: turn, retry: turn, caught: turn };
-const empty = { phase: 'idle', holding: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
+const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
+
+// 모찌는 단계가 오를수록 더 넓고 빠르게 좌우로 움직인다. 반환값은 거실 너비 대비 %.
+const catSpeed = (stage) => Math.min(2.6, 0.7 + stage * 0.16);
+
+function catOffset(stage, t, room, cat) {
+  const reach = Math.max(0, (room - cat) / 2 - 2) / room * 100;
+  const range = reach * Math.min(1, 0.35 + stage * 0.1);
+  return range * (0.68 * Math.sin(t) + 0.32 * Math.sin(2.13 * t + 1.3));
+}
+
+// 모찌 버튼 안쪽 타원에 손이 있는지 확인한다.
+function onCat(target, x, y) {
+  const { left, top, width, height } = target.getBoundingClientRect();
+  const dx = (x - (left + width / 2)) / (width * 0.42);
+  const dy = (y - (top + height * 0.55)) / (height * 0.42);
+  return dx * dx + dy * dy <= 1;
+}
 
 function Cat({ phase, holding }) {
   return (
@@ -52,7 +69,6 @@ function Scene({ state, children }) {
           </div>
         )}
       </div>
-      <div className="control-note"><Keyboard size={16} /> 길게 클릭하거나 터치하세요. 키보드는 <kbd>Space</kbd></div>
     </section>
   );
 }
@@ -65,19 +81,19 @@ function hintFor(state) {
     case 'warning':
     case 'fake': return { Icon: Zap, text: '앗, 모찌가 눈치챘을지도!' };
     default:
-      if (!state.started) return { Icon: Hand, text: '모찌를 길게 눌러 쓰다듬으세요.' };
+      if (state.missing) return { Icon: Hand, text: '모찌를 놓쳤어요! 따라가며 쓰다듬으세요.' };
+      if (!state.started) return { Icon: Hand, text: '움직이는 모찌를 길게 눌러 쓰다듬으세요.' };
       return state.reachedMinimum
         ? { Icon: PawPrint, text: '1초 달성! 돌아보기 전에 손을 떼세요.' }
         : { Icon: Hand, text: '누적 1초를 채워 다음 단계에 도전하세요.' };
   }
 }
 
-function positionHand(event) {
-  const target = event.currentTarget;
+function positionHand(target, x, y) {
   const bounds = target.getBoundingClientRect();
   const relativePosition = (value, start, size) => Math.max(0, Math.min(100, (value - start) / size * 100));
-  target.style.setProperty('--hand-x', `${relativePosition(event.clientX, bounds.left, bounds.width)}%`);
-  target.style.setProperty('--hand-y', `${relativePosition(event.clientY, bounds.top, bounds.height)}%`);
+  target.style.setProperty('--hand-x', `${relativePosition(x, bounds.left, bounds.width)}%`);
+  target.style.setProperty('--hand-y', `${relativePosition(y, bounds.top, bounds.height)}%`);
 }
 
 export function LiveGame({ onFinish, children }) {
@@ -85,15 +101,39 @@ export function LiveGame({ onFinish, children }) {
   const [state, setState] = useState(empty);
   const current = useRef(empty);
   const finishRef = useRef(onFinish);
-  const input = useRef(null);
+  // 누르고 있는 포인터. touching은 손이 모찌 위에 있어 실제로 쓰다듬는 중인지 나타낸다.
+  const pointer = useRef(null);
   const target = useRef(null);
   finishRef.current = onFinish;
 
+  // 모찌가 움직이거나 손이 움직일 때마다 손이 모찌 위에 있는지 다시 판정한다.
+  function track(now) {
+    const held = pointer.current;
+    const cat = target.current;
+    if (!held || !cat) return;
+    const inside = onCat(cat, held.x, held.y);
+    if (inside && !held.touching) held.touching = engine.press(now);
+    else if (!inside && held.touching) {
+      engine.release(now);
+      held.touching = false;
+    }
+    if (held.touching) positionHand(cat, held.x, held.y);
+  }
+
   useEffect(() => {
-    target.current?.focus({ preventScroll: true });
     let frame;
+    let wander = 0;
+    let lastFrame = performance.now();
+
     function render(now) {
-      const latest = engine.snapshot(now);
+      const cat = target.current;
+      if (cat && !engine.result) {
+        wander += Math.min(now - lastFrame, 100) / 1_000 * catSpeed(engine.stage);
+        cat.style.setProperty('--cat-x', `${catOffset(engine.stage, wander, cat.parentElement.clientWidth, cat.offsetWidth)}%`);
+      }
+      lastFrame = now;
+      track(now);
+      const latest = { ...engine.snapshot(now), missing: Boolean(pointer.current && !pointer.current.touching) };
       const previous = current.current;
       if (Object.keys(latest).some((key) => latest[key] !== previous[key])) {
         current.current = latest;
@@ -104,10 +144,8 @@ export function LiveGame({ onFinish, children }) {
     }
     frame = requestAnimationFrame(render);
     function releaseInput() {
-      if (input.current !== null) {
-        engine.release(performance.now());
-        input.current = null;
-      }
+      if (pointer.current?.touching) engine.release(performance.now());
+      pointer.current = null;
     }
     document.addEventListener('visibilitychange', releaseInput);
     window.addEventListener('blur', releaseInput);
@@ -119,9 +157,9 @@ export function LiveGame({ onFinish, children }) {
   }, [engine]);
 
   function end(id) {
-    if (input.current !== id) return;
-    engine.release(performance.now());
-    input.current = null;
+    if (pointer.current?.id !== id) return;
+    if (pointer.current.touching) engine.release(performance.now());
+    pointer.current = null;
   }
 
   const { Icon, text } = hintFor(state);
@@ -131,39 +169,27 @@ export function LiveGame({ onFinish, children }) {
         type="button"
         className="cat-target"
         ref={target}
-        aria-label="모찌 쓰다듬기. 누르고 있다가 돌아보기 전에 손을 떼세요."
+        tabIndex={-1}
+        aria-label="모찌 쓰다듬기. 움직이는 모찌를 누른 채 따라가다가 돌아보기 전에 손을 떼세요."
         aria-pressed={state.holding}
         disabled={Boolean(state.result)}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
-          if (event.button !== 0 || input.current !== null) return;
+          if (event.button !== 0 || pointer.current !== null) return;
           event.preventDefault();
-          if (!engine.press(performance.now())) return;
-          input.current = event.pointerId;
-          positionHand(event);
+          pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, touching: false };
           event.currentTarget.setPointerCapture(event.pointerId);
+          track(performance.now());
         }}
         onPointerMove={(event) => {
-          if (input.current === event.pointerId) positionHand(event);
+          if (pointer.current?.id !== event.pointerId) return;
+          pointer.current.x = event.clientX;
+          pointer.current.y = event.clientY;
+          track(performance.now());
         }}
         onPointerUp={(event) => end(event.pointerId)}
         onPointerCancel={(event) => end(event.pointerId)}
         onLostPointerCapture={(event) => end(event.pointerId)}
-        onKeyDown={(event) => {
-          if (![' ', 'Enter'].includes(event.key)) return;
-          event.preventDefault();
-          if (!event.repeat && input.current === null && engine.press(performance.now())) {
-            input.current = 'keyboard';
-            event.currentTarget.style.removeProperty('--hand-x');
-            event.currentTarget.style.removeProperty('--hand-y');
-          }
-        }}
-        onKeyUp={(event) => {
-          if (![' ', 'Enter'].includes(event.key)) return;
-          event.preventDefault();
-          end('keyboard');
-        }}
-        onBlur={() => end('keyboard')}
       >
         <Cat phase={state.phase} holding={state.holding} />
         <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>

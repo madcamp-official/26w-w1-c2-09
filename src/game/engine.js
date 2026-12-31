@@ -1,8 +1,6 @@
 // 모든 시간은 플레이 화면의 단조 증가 시계(performance.now)를 사용한다.
 export const MIN_PET_MS = 1_000;
 export const TURN_HOLD_MS = 660;
-const MOCHI_SIGNAL_OFFSET = 200;
-const FAKE_LENGTH_MS = 320;
 const NEAR_MISS_TIERS = [
   { maxMs: 100, points: 40 },
   { maxMs: 200, points: 30 },
@@ -10,11 +8,17 @@ const NEAR_MISS_TIERS = [
 ];
 export const MAX_NEAR_MISS_BONUS = NEAR_MISS_TIERS[0].points;
 
+// 짜증 신호부터 돌아보기까지는 0.2초에서 시작해 단계마다 0.01초씩 줄어 0.1초까지 짧아진다.
+export function warningFor(stage) {
+  return Math.max(100, 200 - (stage - 1) * 10);
+}
+
 export function difficultyFor(stage) {
-  if (stage <= 2) return { min: 3_000, max: 6_000, warning: 1_200 };
-  if (stage <= 4) return { min: 2_000, max: 6_000, warning: 1_000 };
-  if (stage <= 6) return { min: 2_000, max: 5_000, warning: 800 };
-  return { min: 1_000, max: 5_000, warning: 600 };
+  const warning = warningFor(stage);
+  if (stage <= 2) return { min: 3_000, max: 6_000, warning };
+  if (stage <= 4) return { min: 2_000, max: 6_000, warning };
+  if (stage <= 6) return { min: 2_000, max: 5_000, warning };
+  return { min: 1_000, max: 5_000, warning };
 }
 
 export class PetGame {
@@ -43,7 +47,8 @@ export class PetGame {
 
       this.attempt = {
         signalAt,
-        turnAt: signalAt + warning + MOCHI_SIGNAL_OFFSET,
+        turnAt: signalAt + warning,
+        fakeLength: warning,
         fakeAt,
         heldSince: null,
         lastReleasedAt: null,
@@ -129,7 +134,7 @@ export class PetGame {
 
     if (this.transition) phase = this.transition.kind;
     else if (attempt && now >= attempt.signalAt) phase = 'warning';
-    else if (attempt && now >= attempt.fakeAt && now < attempt.fakeAt + FAKE_LENGTH_MS) phase = 'fake';
+    else if (attempt && now >= attempt.fakeAt && now < attempt.fakeAt + attempt.fakeLength) phase = 'fake';
 
     return {
       phase,

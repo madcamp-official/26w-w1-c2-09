@@ -118,17 +118,29 @@ h1, h2, p { margin: 0; }
 }
 .button-primary:hover:not(:disabled) { color: #fff; background: var(--accent-dark); border-color: transparent; }
 
-.account-button { justify-self: end; align-self: center; min-width: 91px; color: #554234; font-size: 14px; }
-.account-button span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-
 .page { padding: 38px 0 35px; }
 .app--arcade { background: #f8f8ed; }
-.page--arcade { width: min(100% - 76px, 1060px); padding-top: 38px; }
-.page--game { padding-top: 28px; }
+.page--arcade { padding-top: 28px; }
+.page--game { padding-top: 22px; }
+
+/* 기록·랭킹은 위, 시작 화면과 게임 화면은 그 아래 가운데 */
+.stack { display: grid; justify-items: center; gap: 18px; }
+.top-records {
+  width: min(100%, 760px);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 13px;
+  align-items: stretch;
+}
+.top-records .side-card { border: 2px solid #a4b88f; box-shadow: 0 4px 0 #9ab28555; }
+.top-records .ranking-preview { padding: 15px 17px 0; }
+.top-records .side-card-heading { margin-bottom: 9px; }
+.top-records .side-card h2, .top-records .side-card h2 svg { color: #315a3c; }
 
 .arcade-board {
+  width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.52fr) minmax(248px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(18px, 3.1vw, 42px);
   align-items: center;
   padding: clamp(20px, 3.6vw, 44px);
@@ -191,26 +203,17 @@ h1, h2, p { margin: 0; }
 .arcade-paw--left { left: 6%; bottom: 31%; transform: rotate(-17deg); }
 .arcade-paw--right { right: 6%; top: 28%; transform: rotate(17deg) scale(.76); }
 .arcade-help { margin-top: 9px; font-size: 13px; }
-.arcade-records { display: grid; gap: 13px; }
-.arcade-records .side-card { border: 2px solid #a4b88f; box-shadow: 0 4px 0 #9ab28555; }
-.arcade-records .ranking-preview { padding: 17px 17px 0; }
-.arcade-records .side-card-heading { margin-bottom: 11px; }
-.arcade-records .side-card h2, .arcade-records .side-card h2 svg { color: #315a3c; }
 
 h1 { font-weight: 900; font-size: clamp(32px, 4.5vw, 58px); line-height: 1.12; letter-spacing: -.07em; }
 h1 em { color: var(--accent); font-style: normal; }
 .ranking-page-head p { color: var(--muted); margin-top: 11px; font-size: 15px; line-height: 1.5; }
 
-.arcade-board--game {
-  grid-template-columns: minmax(0, 1fr) clamp(222px, 24%, 274px);
-  gap: 16px;
-  align-items: start;
-  padding: clamp(12px, 1.8vw, 22px);
-}
+.arcade-board--start { width: min(100%, 520px); }
+.arcade-board--game { width: min(100%, 960px); padding: clamp(12px, 1.8vw, 22px); }
 
 .game-cabinet {
   min-width: 0;
-  padding: 0 11px;
+  padding: 0 11px 11px;
   border: 2px solid #6f9463;
   border-radius: 21px;
   background: #fffaf0;
@@ -353,7 +356,7 @@ h1 em { color: var(--accent); font-style: normal; }
   min-width: 237px;
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: calc(50% + var(--cat-x, 0%));
   bottom: 11.5%;
   translate: -50% 0;
   aspect-ratio: 1;
@@ -508,23 +511,6 @@ h1 em { color: var(--accent); font-style: normal; }
 .scene--warning .game-hint, .scene--fake .game-hint { background: #96391f; }
 .scene--clear .game-hint { background: #3d6650; }
 
-.control-note {
-  margin: 9px 2px 11px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #6f6257;
-  font-size: 12.5px;
-}
-kbd {
-  border: 1px solid #e1d4c3;
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: #fffaf3;
-  font: 600 11px/1.3 ui-monospace, monospace;
-  padding: 0 4px;
-}
-
 .side-card {
   min-width: 0;
   background: var(--paper);
@@ -607,36 +593,18 @@ kbd {
 .rank-position--1 { color: #85430d; background: #ffebbf; }
 .rank-position--2 { color: #4e5d68; background: #e9eef0; }
 .rank-position--3 { color: #7c4933; background: #f3e2d6; }
+.rank-entry { min-width: 0; display: grid; line-height: 1.25; }
 .rank-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rank-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .rank-me { display: inline-block; color: #3e5f46; background: #dae8da; border-radius: 4px; padding: 1px 5px; margin-left: 5px; font-size: 11px; }
 .rank-list li strong { font-variant-numeric: tabular-nums; }
 .rank-list li strong span { margin-left: 3px; color: var(--muted); font-size: 11px; }
 
-.tutorial-preview { padding: 12px 15px 13px; }
-.tutorial-heading {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  border: 0;
-  padding: 3px 0 6px;
-  color: var(--green);
-  background: transparent;
-  font-size: 14px;
-  font-weight: 850;
-}
-.tutorial-heading span { display: inline-flex; align-items: center; gap: 7px; }
-.tutorial-heading:hover { color: var(--accent); }
 .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .steps li { display: flex; gap: 9px; align-items: flex-start; }
 .step-icon { color: var(--green); background: var(--soft-green); width: 31px; height: 31px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto; }
 .steps li strong { display: block; font-size: 14px; font-weight: 810; }
 .steps li span span { display: block; color: var(--muted); font-size: 13px; line-height: 1.48; margin-top: 3px; }
-.steps--compact { gap: 5px; }
-.steps--compact li { align-items: center; gap: 7px; }
-.steps--compact .step-icon { width: 24px; height: 24px; border-radius: 7px; }
-.steps--compact .step-icon svg { width: 13px; height: 13px; }
-.steps--compact li strong { font-size: 12px; color: #5b4a3b; }
 
 .dialog {
   border: 1px solid var(--line);
@@ -667,33 +635,7 @@ kbd {
 .dialog-close { position: absolute; top: 16px; right: 16px; }
 .dialog-confirm { width: 100%; margin-top: 17px; }
 .help-note { color: var(--muted); margin-top: 16px; padding: 9px 12px; background: #f6eadb; border-radius: 10px; font-size: 13px; line-height: 1.5; }
-
-.auth-tabs {
-  display: flex;
-  padding: 4px;
-  background: #f5ede1;
-  border-radius: 12px;
-  margin-bottom: 13px;
-}
-.auth-tabs button {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  border-radius: 9px;
-  padding: 8px;
-  font-weight: 790;
-  color: var(--muted);
-}
-.auth-tabs button.selected { color: var(--green); background: #fffdfa; box-shadow: 0 1px 4px #3f302025; }
-.auth-form { display: grid; gap: 11px; }
-.auth-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 800; }
-.auth-form input { width: 100%; min-width: 0; min-height: 43px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fffdfa; font-size: 16px; color: var(--ink); }
-.auth-form input:focus-visible { outline-offset: 1px; }
-.auth-form button { margin-top: 4px; }
 .form-error { font-size: 13px; color: var(--accent-dark); line-height: 1.45; }
-.account-content { color: var(--muted); display: grid; justify-items: start; gap: 9px; }
-.account-score { font-size: 32px; color: var(--ink); font-weight: 900; margin-bottom: 6px; }
-.account-score small { font-size: 14px; color: var(--muted); }
 
 .result-overlay {
   position: absolute;
@@ -757,7 +699,6 @@ kbd {
 @media (max-width: 1040px) {
   .header-inner, .page { width: calc(100% - 44px); }
   .page { padding-top: 31px; }
-  .arcade-board--game { gap: 13px; }
   .scene { min-height: 405px; }
   .cat-target { min-width: 250px; width: 57%; }
 }
@@ -766,16 +707,12 @@ kbd {
   .header-inner, .page { width: calc(100% - 32px); }
   .header-inner { height: 62px; }
   .page { padding-top: 26px; }
-  .arcade-board--game { grid-template-columns: minmax(0, 1fr); }
-  .game-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tutorial-preview { grid-column: 1 / -1; }
-  .steps--compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .scene { min-height: 390px; aspect-ratio: 1.4; }
+    .scene { min-height: 390px; aspect-ratio: 1.4; }
   .cat-target { width: min(55%, 365px); }
 }
 
 @media (max-width: 690px) {
-  .arcade-board { grid-template-columns: minmax(0, 1fr); padding: 15px; gap: 15px; }
+  .arcade-board { padding: 15px; }
   .arcade-play { padding-top: 21px; }
   .arcade-portrait { height: 168px; }
   .arcade-portrait img { width: 164px; height: 164px; }
@@ -793,9 +730,6 @@ kbd {
   .site-nav { gap: 1px; padding: 2px; }
   .site-nav button { font-size: 12px; padding: 7px 9px; gap: 4px; }
   .site-nav button svg { width: 14px; height: 14px; }
-  .account-button { min-width: 0; min-height: 34px; font-size: 12px; padding: 5px 8px; gap: 5px; }
-  .account-button svg { width: 14px; height: 14px; }
-  .account-button span { max-width: 48px; }
   .page { padding-top: 20px; }
   h1 { font-size: clamp(29px, 8vw, 38px); }
   .game-cabinet { border-radius: 15px; padding-inline: 6px; }
@@ -819,18 +753,14 @@ kbd {
   .arcade-play { border-radius: 19px; padding-bottom: 13px; }
   .arcade-description { font-size: 13px; }
   .start-button { min-height: 48px; }
-  .control-note { font-size: 11px; }
-  .game-records { gap: 9px; }
   .side-card { border-radius: 15px; }
   .personal, .ranking-preview { padding-inline: 11px; }
   .personal-mochi { right: -22px; width: 110px; height: 110px; bottom: -21px; }
   .personal-caption, .rank-empty { font-size: 11px; }
+  .top-records { gap: 9px; }
   .ranking-preview h2 { font-size: 15px; }
   .ranking-preview h2 svg { width: 15px; }
-  .tutorial-preview { padding: 10px; }
-  .steps--compact li { gap: 4px; }
-  .steps--compact li strong { font-size: 11px; }
-  .ranking-page-head { align-items: flex-start; }
+      .ranking-page-head { align-items: flex-start; }
   .ranking-page-head h1 { gap: 7px; }
   .ranking-page-head h1 svg { width: 27px; }
   .ranking-page-head p { font-size: 13px; }

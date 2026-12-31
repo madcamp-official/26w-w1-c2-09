@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Gamepad2, LogIn, PawPrint, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeft, Gamepad2, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { StartScreen } from './StartScreen.jsx';
-import { AuthForm, Dialog, PersonalBest, RankingPreview, Rankings, ResultCard, Steps } from './ui.jsx';
+import { Dialog, PersonalBest, RankingPreview, Rankings, ResultCard, Steps } from './ui.jsx';
 
 const emptyRanking = { list: [], loading: true, error: '' };
 
@@ -30,7 +30,6 @@ async function request(path, options = {}) {
 export function App() {
   const [screen, setScreen] = useState('play');
   const [dialog, setDialog] = useState(null);
-  const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
   const [nicknameProfile, setNicknameProfile] = useState(null);
@@ -56,13 +55,10 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([request('/users/me'), request('/nickname/me')]).then(([account, player]) => {
+    request('/nickname/me').catch(() => null).then((playerProfile) => {
       if (!active) return;
-      const accountProfile = account.status === 'fulfilled' ? account.value : null;
-      const playerProfile = player.status === 'fulfilled' ? player.value : null;
-      setUser(accountProfile);
       setNicknameProfile(playerProfile);
-      setNickname(accountProfile?.nickname || playerProfile?.nickname || '');
+      setNickname(playerProfile?.nickname || '');
       setChecking(false);
     });
     reloadRankings();
@@ -102,23 +98,14 @@ export function App() {
     startingRef.current = true;
     setStarting(true);
     try {
-      const useAccount = user?.nickname === name;
-      const game = useAccount
-        ? await request('/games', { method: 'POST', body: { catId: 1, spaceId: 1 } })
-        : await request('/nickname/games', { method: 'POST', body: { nickname: name } });
-      const best = useAccount ? user.bestScore : game.bestScore;
-      if (!useAccount) setNicknameProfile({ nickname: name, bestScore: best });
+      const game = await request('/nickname/games', { method: 'POST', body: { nickname: name } });
+      setNicknameProfile({ nickname: name, bestScore: game.bestScore });
       setNickname(name);
       setRecord(null);
-      setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket,
-        userId: useAccount ? user.id : null, nickname: name, best });
+      setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore });
       setScreen('play');
     } catch (error) {
-      setStartError(error.status === 401 ? '로그인 상태를 확인한 뒤 다시 시도해 주세요.' : error.message);
-      if (error.status === 401) {
-        setUser(null);
-        setDialog('account');
-      }
+      setStartError(error.message);
     } finally {
       startingRef.current = false;
       setStarting(false);
@@ -129,20 +116,14 @@ export function App() {
     setRecord((current) => current?.key === result.key
       ? { ...current, save: 'saving', error: '' } : current);
     try {
-      const endpoint = result.ticket ? '/nickname/games/' : '/games/';
-      const { bestScore } = await request(endpoint + result.gameId, {
+      const { bestScore } = await request('/nickname/games/' + result.gameId, {
         method: 'PUT',
         body: { score: result.score, stage: result.stage, ticket: result.ticket },
       });
       setRecord((current) => current?.key === result.key
         ? { ...current, best: bestScore, save: 'saved' } : current);
-      if (result.ticket) {
-        setNicknameProfile((current) => current?.nickname === result.nickname
-          ? { ...current, bestScore: Math.max(current.bestScore ?? 0, bestScore ?? 0) } : current);
-      } else {
-        setUser((current) => current?.id === result.userId
-          ? { ...current, bestScore: Math.max(current.bestScore ?? 0, bestScore ?? 0) } : current);
-      }
+      setNicknameProfile((current) => current?.nickname === result.nickname
+        ? { ...current, bestScore: Math.max(current.bestScore ?? 0, bestScore ?? 0) } : current);
       reloadRankings();
     } catch (error) {
       setRecord((current) => current?.key === result.key
@@ -156,28 +137,10 @@ export function App() {
     saveRanking(result);
   }
 
-  async function submitAuth(signup, body) {
-    const profile = await request(signup ? '/auth/signup' : '/auth/login', { method: 'POST', body });
-    setUser(profile);
-    setNickname(profile.nickname);
-    setDialog(null);
-    setStartError('');
-  }
-
-  async function logout() {
-    await request('/auth/logout', { method: 'POST' });
-    setUser(null);
-    setRun(null);
-    setRecord(null);
-    setDialog(null);
-  }
-
   const rankingsProps = { ...ranking, onRetry: reloadRankings };
   const activeNickname = run?.nickname || nickname.normalize('NFKC').trim();
-  const accountRecord = run ? Boolean(run.userId) : activeNickname === user?.nickname;
-  const profile = accountRecord ? user : nicknameProfile;
-  const personalBest = profile?.nickname === activeNickname ? profile.bestScore : run?.best;
-  const rankingNickname = run?.nickname || (accountRecord ? user?.nickname : nicknameProfile?.nickname);
+  const personalBest = nicknameProfile?.nickname === activeNickname ? nicknameProfile.bestScore : run?.best;
+  const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const showingStart = playing && !run;
   const pageClass = showingStart ? 'page page--arcade' : playing ? 'page page--game' : 'page';
@@ -185,22 +148,18 @@ export function App() {
     <div className={playing ? 'app app--arcade' : 'app'}>
       <header className="site-header">
         <div className="header-inner">
-          <button className="wordmark" onClick={() => openScreen('play')} aria-label="쓰담쓰담 플레이">
+          <button className="wordmark" onClick={returnToLobby} aria-label="쓰담쓰담 시작 화면으로">
             <span className="brand-icon"><PawPrint size={22} strokeWidth={2.4} /></span>
             <span>쓰담쓰담</span>
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
-            <button aria-current={screen === 'play' ? 'page' : undefined} onClick={() => openScreen('play')}>
+            <button aria-current={screen === 'play' ? 'page' : undefined} onClick={returnToLobby}>
               <Gamepad2 size={17} /> 플레이
             </button>
             <button aria-current={screen === 'ranking' ? 'page' : undefined} onClick={() => openScreen('ranking')}>
               <Trophy size={16} /> 랭킹
             </button>
           </nav>
-          <button className="button account-button" onClick={() => setDialog('account')} disabled={checking}>
-            {user ? <UserRound size={16} /> : <LogIn size={16} />}
-            <span>{user?.nickname || '로그인'}</span>
-          </button>
         </div>
       </header>
 
@@ -213,23 +172,19 @@ export function App() {
             {personalBest != null && <PersonalBest nickname={activeNickname} best={personalBest} />}
           </StartScreen>
         ) : playing ? (
-          <div className="arcade-board arcade-board--game">
-            <LiveGame key={run.key} onFinish={finishGame}>
-              {record && <ResultCard record={record} onRetry={() => startGame(record.nickname)} busy={starting}
-                onRank={() => openScreen('ranking')} onLobby={returnToLobby}
-                onSave={() => saveRanking(record)} startError={startError} />}
-            </LiveGame>
-            <aside className="arcade-records game-records" aria-label="기록과 게임 안내">
-              <PersonalBest nickname={activeNickname} best={personalBest} />
+          <div className="stack">
+            <aside className="top-records" aria-label="랭킹과 내 기록">
               <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={3}
                 onOpen={() => openScreen('ranking')} />
-              <section className="side-card tutorial-preview">
-                <button className="tutorial-heading" onClick={() => setDialog('help')}>
-                  <span><PawPrint size={17} /> 쓰다듬는 법</span><ChevronRight size={17} />
-                </button>
-                <Steps compact />
-              </section>
+              <PersonalBest nickname={activeNickname} best={personalBest} />
             </aside>
+            <div className="arcade-board arcade-board--game">
+              <LiveGame key={run.key} onFinish={finishGame}>
+                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname)} busy={starting}
+                  onRank={() => openScreen('ranking')} onLobby={returnToLobby}
+                  onSave={() => saveRanking(record)} startError={startError} />}
+              </LiveGame>
+            </div>
           </div>
         ) : (
           <section className="ranking-page">
@@ -237,7 +192,7 @@ export function App() {
             <div className="ranking-page-head">
               <div>
                 <h1><Trophy size={38} /> 모찌 랭킹</h1>
-                <p>닉네임별 최고 점수 20개를 보여줘요.</p>
+                <p>가장 높은 기록 20개를 닉네임과 날짜·시간으로 보여줘요.</p>
               </div>
               <button className="button button-primary" onClick={returnToLobby} disabled={starting || checking}>
                 <PawPrint size={18} /> 랭킹 도전
@@ -245,7 +200,7 @@ export function App() {
             </div>
             {startError && <p className="form-error" role="alert">{startError}</p>}
             <div className="ranking-panel">
-              <div className="ranking-panel-heading"><span>순위 · 닉네임</span><span>최고 점수</span></div>
+              <div className="ranking-panel-heading"><span>순위 · 닉네임 · 날짜</span><span>점수</span></div>
               <Rankings {...rankingsProps} limit={20} nickname={rankingNickname} />
             </div>
           </section>
@@ -255,13 +210,8 @@ export function App() {
       {dialog === 'help' && (
         <Dialog title="게임 방법" onClose={() => setDialog(null)}>
           <Steps />
-          <p className="help-note">누적 1초 전에 손을 떼고 살아남으면 같은 단계를 다시 해요. 1초를 채우고 모찌가 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요.</p>
+          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호 뒤 0.2초 안에 돌아보고, 단계가 오를수록 더 빨라져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요.</p>
           <button className="button button-primary dialog-confirm" onClick={() => setDialog(null)}>확인</button>
-        </Dialog>
-      )}
-      {dialog === 'account' && (
-        <Dialog title={user ? '내 계정' : '계정으로 플레이'} onClose={() => setDialog(null)}>
-          <AuthForm user={user} onSubmit={submitAuth} onLogout={logout} />
         </Dialog>
       )}
     </div>
