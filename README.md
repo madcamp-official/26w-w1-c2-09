@@ -1,183 +1,72 @@
-# 26w-w1-c2-09
+# 쓰담쓰담
 
-## 공통과제 I : 웹 기반 프로젝트 (2인 1팀)
+> 모찌가 돌아보기 전에 손을 떼세요. 들키면 끝입니다.
 
-**목적:** 공통 과제를 함께 수행하며 웹 개발의 전체 흐름을 빠르게 익히고 협업에 적응하기
+모찌를 오래 쓰다듬을수록 점수가 쌓이는 브라우저 게임입니다. 시작 화면에서 닉네임을 입력하고 랭킹을 확인할 수 있습니다. 마우스나 터치로 모찌를 길게 누르거나, 모찌에 포커스를 두고 Space 키를 사용하세요.
 
-**결과물:** 기획부터 배포까지 완료된 웹 서비스와 관련 문서 일체
+## 실행
 
----
+Node.js 22.13 이상 또는 Node.js 24 LTS가 필요합니다.
 
-## 팀원
-
-| 이름 | 학교 | GitHub | 역할 |
-|---|---|---|---|
-|박영훈|서울대학교|zerohoon123|팀원1
-|김채민|부산대학교|chaemin0327|팀원2
-
----
-
-## 기획안
-
-- **주제:**
-- **목적:**
-- **핵심 기능:**
-  -
-  -
-  -
-- **예상 사용자:**
-- **팀원별 역할:**
-
-
-### 개발 일정
-
-| 날짜 | 목표 |
-|---|---|
-| Day 1 |  |
-| Day 2 |  |
-| Day 3 |  |
-| Day 4 |  |
-| Day 5 |  |
-| Day 6 |  |
-| Day 7 |  |
-
----
-
-## 기능 명세서
-
-| 기능 | 설명 | 우선순위 |
-|---|---|---|
-|  |  | 필수 |
-|  |  | 필수 |
-|  |  | 선택 |
-|  |  | 선택 |
-
----
-
-## IA 및 화면 설계서
-
-### 서비스 구조 (IA)
-
-<!-- Figma 링크 또는 이미지 첨부 -->
-
-### 페이지별 화면 설계
-
-| 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
-|---|---|---|---|
-| 메인 |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
-
----
-
-## DB 스키마
-
-<!-- ERD 이미지 또는 테이블 정의 -->
-
-### 테이블 목록
-
-| 테이블명 | 설명 |
-|---|---|
-|  |  |
-|  |  |
-
-### 주요 테이블 스키마
-
-```sql
--- 예시
-CREATE TABLE users (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  ...
-);
-```
-
----
-
-## API 문서
-
-| Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
-|---|---|---|---|---|---|
-| GET |  |  |  |  |  |
-| POST |  |  |  |  |  |
-| PUT |  |  |  |  |  |
-| DELETE |  |  |  |  |  |
-
----
-
-## 배포 결과물
-
-- **서비스 URL:**
-- **시연 영상:** (선택)
-
-### 실행 방법
-
-```bash
-# 환경 설정
-cp .env.example .env
-
-# 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
-
-# 실행
+```sh
+npm install
 npm run dev
 ```
 
-### 기술 스택
+브라우저에서 [http://127.0.0.1:5173](http://127.0.0.1:5173)을 엽니다. 같은 Wi-Fi의 휴대폰에서 확인하려면 `npm run dev -- --host 0.0.0.0`으로 실행하고 PC의 IP 주소로 접속합니다.
 
-| 분류 | 사용 기술 |
-|---|---|
-| Frontend |  |
-| Backend |  |
-| Database |  |
-| Deployment |  |
-| 기타 |  |
+```sh
+npm run build
+npm start
+```
 
----
+배포용 Express 서버의 기본 주소는 [http://127.0.0.1:3000](http://127.0.0.1:3000)입니다. 외부에 바인딩하는 환경에서 `HOST=0.0.0.0`을 지정할 수 있습니다.
 
-## 회고 문서
+## 게임 규칙
 
-> [KPT 방법론 참고](https://velog.io/@habwa/%EB%8B%A8%EA%B8%B0-%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8-%ED%9A%8C%EA%B3%A0-KPT-%EB%B0%A9%EB%B2%95%EB%A1%A0)
+- 각 단계는 모찌를 처음 누르면 시작합니다. 손을 떼도 타이머는 흐르고, 다시 누르면 쓰다듬은 시간이 합산됩니다.
+- 평소에는 쓰다듬기 0.1초마다 1점, 실제 짜증 신호가 나온 뒤에는 0.1초마다 2점입니다. 3단계부터 가짜 신호가 나올 수 있습니다.
+- 모찌가 돌아보기 전에 손을 떼고 누적 1초 이상 쓰다듬었으면 다음 단계로 넘어갑니다.
+- 단계를 통과할 때 손을 뗀 순간부터 모찌가 돌아볼 때까지 남은 시간이 0.1초 이하면 40점, 0.2초 이하면 30점, 0.3초 이하면 20점의 아슬아슬 보너스를 얻습니다.
+- 손을 뗐지만 누적 1초를 채우지 못했다면 이번 시도의 점수와 시간만 초기화하고 같은 단계를 다시 합니다. 이미 통과한 단계의 점수는 유지합니다.
+- 돌아보는 시각까지 누르고 있으면 게임이 끝납니다. 이전 단계의 점수와 이번 시도에서 모은 점수를 합산합니다.
+- 닉네임을 입력하고 게임을 시작하면 완료한 판의 점수를 DB에 저장합니다. 시작 화면에는 상위 5명, 전체 랭킹에는 닉네임별 최고 점수 20개가 표시됩니다.
+- 같은 브라우저에서 다시 열면 마지막으로 사용한 닉네임이 입력됩니다. 로그인하고 계정 닉네임으로 시작한 게임은 계정 기록에도 저장됩니다.
 
-### Keep — 잘 된 점, 다음에도 유지할 것
+## 데이터베이스
 
--
--
--
+기본 실행은 별도 DB 설치 없이 SQLite를 사용합니다. DB와 로컬 세션 서명용 키는 기본적으로 `data/`에 처음 실행할 때 생성됩니다. 닉네임 플레이는 `nickname_games`에, 계정 플레이는 `games`에 저장되며 랭킹에서 두 기록을 함께 조회합니다.
 
-### Problem — 아쉬웠던 점, 개선이 필요한 것
+MySQL을 사용하려면 빈 데이터베이스를 먼저 만들고, `.env.example`을 복사한 `.env`에 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, 무작위 `JWT_SECRET`(32자 이상)을 설정합니다. 서버가 MVP에 필요한 테이블을 생성합니다. 운영 환경에서 HTTPS로 서비스할 때 `COOKIE_SECURE=true`를 사용할 수 있습니다.
 
--
--
--
+랭킹은 게임 소유권과 가능한 점수 범위를 서버에서 확인합니다. 싱글 플레이는 브라우저의 판정 결과를 제출하는 구조입니다.
 
-### Try — 다음번에 시도해볼 것
+## 소스
 
--
--
--
+| 경로 | 내용 |
+| --- | --- |
+| `src/client/` | 플레이·결과·계정·랭킹 화면과 애니메이션 |
+| `src/game/engine.js` | 쓰다듬기, 타이밍, 점수, 판정, 단계 상태 |
+| `src/server/` | Express API와 SQLite·MySQL 스키마 |
+| `src/assets/` | 거실, 모찌 포즈 4종, 손등 커서와 쓰다듬기 이미지 |
 
-### 팀원별 소감
+## 이미지
 
-**팀원 1:**
+거실, 모찌 포즈, 손등은 내장 ImageGen으로 생성했습니다. [브리티시 쇼트헤어 참고 글](https://m.blog.naver.com/roundbri/221587352998)의 둥근 체형을 모찌의 외형에 참고했습니다. 게임에서 모찌는 호흡, 흔들림, 경고, 돌아보기 애니메이션을 반복합니다. 모찌 위에서 커서는 손등으로 바뀌며, 누르면 손 이미지가 입력 위치를 따라 움직이면서 털을 쓸어 줍니다. 짜증 신호는 💢로 표시됩니다.
 
-> 
+<details>
+<summary>이미지 생성 프롬프트</summary>
 
-**팀원 2:**
+**거실**
 
-> 
+> Use case: stylized-concept. Create an original 16:10 landscape background plate for the cozy Korean browser game 쓰담쓰담, pure environment artwork. A beautifully detailed 3D cartoon living room for a virtual pet, like a tactile hand-crafted animated playset with soft bevels, honey oak, and cloth textures. Eye-level camera from across the room, roomy wide lens, gentle perspective. Lower 40% is uncluttered honey-oak floor with a large woven round light buttercream rug centered, on which a cat will later be composited. Upper left big rounded window with warm late-afternoon sun filtering through apricot curtains onto furniture, soft mint-green wall with simple painted trim, rounded sage fabric sofa anchored along the upper right, one muted coral cushion, plants, a wall shelf with a few books, small peach cat paw print picture. Rich warm natural lighting, radiant cream reflections, soft ambient shadows at contact points, visually legible well-balanced composition, premium 3D game art. Softer and cozier than a plastic render, colors teal-sage, pale warm yellow, honey wood and apricot. Maintain generous clear center and foreground for the character and HUD. Whole canvas is the room, no external frame, no cat, no people, no letters, no UI, no trademarks, no watermarks. This is a newly designed room.
 
----
+**모찌**
 
-## 참고 자료
+> An actual transparent PNG 2x2 sprite atlas for an original adorable 3D orange-and-cream kitten called Mochi. Read precisely: exactly FOUR separate full-body poses of the SAME chubby short-legged kawaii marmalade kitten, one centered in each exactly equal quadrant. Each pose has same body scale, same ground baseline relative to its quadrant, ample transparent padding on all sides, clearly empty transparent gutters. Four poses must be contained entirely within their respective quadrants, nothing may cross a center line. Coat smooth warm honey-orange with darker subtle tabby stripes, cream underside and paws, large soft rounded head, small triangular ears, chunky curved tail, round black-brown eyes when visible. Art style is refined mobile-game 3D, round sculpted forms, gentle diffused warm light from upper left, no outlines. Top-left: sitting relaxed, back to camera in cute three-quarter rear view looking away to upper right, with both ears visible and tail curled on floor toward left, FACE HIDDEN. Top-right: rear-facing with body nestled lower as if being stroked, ears relaxed and head leaning blissfully, tail curved a little upward, face almost fully hidden. Bottom-left: rear-facing on alert, ears folded somewhat backwards, head angled preparatory over shoulder and upright bent tail, still NOT facing directly forward. Bottom-right: full face toward camera with large adorably surprised dark-brown eyes, puffed cheeks and perked ears, same seated body width, tail to left. No props, no external ground shadow, no floor, no lettering or labels, no grid lines, no frame, transparent outside of each cat, no other objects. Four centered assets consistently designed for compositing on a warm pastel 3D living room backdrop.
 
-- [SDD(스펙 주도 개발) 이해하기](https://news.hada.io/topic?id=21338)
-- [Software Design Document Best Practices](https://www.atlassian.com/work-management/project-management/design-document)
-- [IA 정보구조도 작성 방법](https://brunch.co.kr/@nyonyo/7)
-- [기획자 화면설계서 작성법](https://brunch.co.kr/@soup/10)
-- [Figma 와이어프레임 가이드](https://www.figma.com/ko-kr/resource-library/what-is-wireframing/)
-- [무료 Figma 와이어프레임 키트](https://www.figma.com/ko-kr/templates/wireframe-kits/)
-- [와이어프레임 실전](https://www.elancer.co.kr/blog/view?seq=164)
-- [ERD/DB 설계 총정리](https://inpa.tistory.com/entry/DB-%F0%9F%93%9A-%EB%8D%B0%EC%9D%B4%ED%84%B0-%EB%AA%A8%EB%8D%B8%EB%A7%81-%EA%B0%9C%EB%85%90-ERD-%EB%8B%A4%EC%9D%B4%EC%96%B4%EA%B7%B8%EB%9E%A8)
-- [API 명세서 작성 가이드라인](https://velog.io/@sebinChu/BackEnd-API-%EB%AA%85%EC%84%B8%EC%84%9C-%EC%9E%91%EC%84%B1-%EA%B0%80%EC%9D%B4%EB%93%9C-%EB%9D%BC%EC%9D%B8)
-- [좋은 README 작성하는 방법](https://velog.io/@sabo/good-readme)
-- [단기 프로젝트 회고 KPT 방법론](https://velog.io/@habwa/%EB%8B%A8%EA%B8%B0-%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8-%ED%9A%8C%EA%B3%A0-KPT-%EB%B0%A9%EB%B2%95%EB%A1%A0)
+**손등**
+
+> Edit the reference sprite into the DORSAL SIDE (back) of the same hand, suitable for gently petting a cat with the palm down. Keep the same warm peach, rounded stylized mobile game 3D clay look, compact geometry, frosted skin texture, and diagonal composition. The viewer sees the BACK OF THE HAND: small visible natural pale fingernails on the four fingers and thumbnail, softly rounded knuckles, no palm crease, palm completely facing away from camera. The fingers point up and slightly to the left, the wrist is at the bottom right; mirror the thumb side naturally when the hand is turned over. One single whole hand, four fingers and one thumb, short smooth wrist, softly lit from upper left, with exact transparent background outside the silhouette, ample clean transparent padding, use a proper alpha channel, no background color, no ground shadow, no lettering or other objects. Clearly readable as a back-of-hand cursor even at 48px.
+
+</details>
