@@ -1,6 +1,6 @@
 import { CircleHelp, PawPrint, Play } from 'lucide-react';
 import { backgrounds } from './backgrounds.js';
-import { mochiPortrait } from './Playfield.jsx';
+import { MochiPortrait } from './Playfield.jsx';
 
 export function StartScreen({
   nickname, onNicknameChange, backgroundId, onBackgroundChange, onStart, onHelp, busy, error, children,
@@ -14,7 +14,7 @@ export function StartScreen({
           <p className="arcade-description">모찌가 돌아보기 전에 손을 떼세요!</p>
           <div className="arcade-portrait" aria-hidden="true">
             <PawPrint className="arcade-paw arcade-paw--left" />
-            <img src={mochiPortrait} alt="" draggable="false" />
+            <MochiPortrait />
             <PawPrint className="arcade-paw arcade-paw--right" />
           </div>
           <form className="lobby-form" onSubmit={(event) => { event.preventDefault(); onStart(); }}>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
-import { mochiPortrait } from './Playfield.jsx';
+import { MochiPortrait } from './Playfield.jsx';
 
 const format = (value) => value.toLocaleString('ko-KR');
 const pad = (value) => String(value).padStart(2, '0');
@@ -58,7 +58,7 @@ export function PersonalBest({ nickname, best }) {
         <div className="personal-score">{best == null ? '—' : <>{format(best)}<span>점</span></>}</div>
         <div className="personal-caption">{nickname}님의 기록</div>
       </div>
-      <img src={mochiPortrait} alt="" className="personal-mochi" />
+      <MochiPortrait className="personal-mochi" />
     </section>
   );
 }
