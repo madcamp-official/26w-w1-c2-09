@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
-import room from '../assets/living-room.webp';
 import idle from '../assets/mochi-idle.webp';
 import petting from '../assets/mochi-petting.webp';
 import warning from '../assets/mochi-warning.webp';
@@ -12,7 +11,7 @@ export const mochiPortrait = turn;
 const poses = { idle, petting, warning, fake: warning, clear: turn, retry: turn, caught: turn };
 const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
 
-// 모찌는 단계가 오를수록 더 넓고 빠르게 좌우로 움직인다. 반환값은 거실 너비 대비 %.
+// 모찌는 단계가 오를수록 더 넓고 빠르게 좌우로 움직인다. 반환값은 배경 너비 대비 %.
 const catSpeed = (stage) => Math.min(2.6, 0.7 + stage * 0.16);
 
 function catOffset(stage, t, room, cat) {
@@ -44,12 +43,12 @@ function Cat({ phase, holding }) {
   );
 }
 
-function Scene({ state, children }) {
+function Scene({ state, background, children }) {
   return (
     <section className="game-cabinet" aria-labelledby="game-location">
       <header className="game-toolbar">
         <h1 id="game-location" className="game-location">
-          <span><MapPin size={16} aria-hidden="true" /></span> 모찌의 거실
+          <span><MapPin size={16} aria-hidden="true" /></span> 모찌의 {background.name}
         </h1>
         <dl className="game-stats" aria-label="게임 현황">
           <div className="game-stat"><dt>단계</dt><dd>{state.stage}</dd></div>
@@ -58,8 +57,8 @@ function Scene({ state, children }) {
           </div>
         </dl>
       </header>
-      <div className={`scene scene--${state.phase}`}>
-        <img src={room} alt="" className="scene-background" draggable="false" fetchPriority="high" />
+      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''}`}>
+        <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
         {state.nearMissBonus > 0 && (
@@ -96,7 +95,7 @@ function positionHand(target, x, y) {
   target.style.setProperty('--hand-y', `${relativePosition(y, bounds.top, bounds.height)}%`);
 }
 
-export function LiveGame({ onFinish, children }) {
+export function LiveGame({ background, onFinish, children }) {
   const [engine] = useState(() => new PetGame());
   const [state, setState] = useState(empty);
   const current = useRef(empty);
@@ -164,7 +163,7 @@ export function LiveGame({ onFinish, children }) {
 
   const { Icon, text } = hintFor(state);
   return (
-    <Scene state={state}>
+    <Scene state={state} background={background}>
       <button
         type="button"
         className="cat-target"
