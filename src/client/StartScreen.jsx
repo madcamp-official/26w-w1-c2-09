@@ -1,7 +1,10 @@
 import { CircleHelp, PawPrint, Play } from 'lucide-react';
+import { backgrounds } from './backgrounds.js';
 import { mochiPortrait } from './Playfield.jsx';
 
-export function StartScreen({ nickname, onNicknameChange, onStart, onHelp, busy, error, children }) {
+export function StartScreen({
+  nickname, onNicknameChange, backgroundId, onBackgroundChange, onStart, onHelp, busy, error, children,
+}) {
   return (
     <section className="stack" aria-labelledby="start-title">
       <aside className="top-records" aria-label="모찌 랭킹과 내 기록">{children}</aside>
@@ -21,6 +24,17 @@ export function StartScreen({ nickname, onNicknameChange, onStart, onHelp, busy,
               placeholder="예: 모찌집사" minLength={2} maxLength={20}
               aria-describedby={error ? 'start-error' : undefined} required disabled={busy} />
             {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
+            <fieldset className="background-picker" disabled={busy}>
+              <legend>배경</legend>
+              {backgrounds.map(({ id, name, image }) => (
+                <label key={id} className="background-option">
+                  <input type="radio" name="background" value={id} checked={id === backgroundId}
+                    onChange={() => onBackgroundChange(id)} />
+                  <img src={image} alt="" draggable="false" />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </fieldset>
             <button className="button button-primary start-button" disabled={busy}>
               <Play size={20} fill="currentColor" /> {busy ? '준비 중…' : '게임 시작'}
             </button>

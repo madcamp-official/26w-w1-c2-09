@@ -312,6 +312,9 @@ h1 em { color: var(--accent); font-style: normal; }
   box-shadow: inset 0 0 64px #69402126;
 }
 
+/* 밝은 배경은 위아래 그늘을 약하게 한다. */
+.scene--bright .scene-vignette { background: linear-gradient(180deg, #21130a12, transparent 22%, transparent 78%, #3f26141f); }
+
 .scene--warning .scene-vignette, .scene--fake .scene-vignette {
   box-shadow: inset 0 0 0 3px #efba69, inset 0 0 110px #e66b2d6b;
   animation: warm-flash .36s ease-in-out infinite alternate;
@@ -482,6 +485,30 @@ h1 em { color: var(--accent); font-style: normal; }
 .lobby-form input::placeholder { color: #83705e; }
 .lobby-form input:focus-visible { outline-offset: 1px; }
 .lobby-form .form-error { margin: 1px 3px; }
+.background-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  min-width: 0;
+  margin: 4px 0 6px;
+  padding: 0;
+  border: 0;
+}
+.background-picker legend { margin-bottom: 6px; padding-left: 2px; font-size: 13px; font-weight: 850; color: #5d4532; }
+.lobby-form .background-option { position: relative; display: block; padding: 0; text-align: center; cursor: pointer; }
+.lobby-form .background-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.background-option img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.6;
+  margin-bottom: 4px;
+  object-fit: cover;
+  border: 2px solid #d5c3a8;
+  border-radius: 11px;
+}
+.background-option input:checked ~ img { border-color: #315a3c; box-shadow: 0 0 0 2px #315a3c; }
+.background-option input:checked ~ span { color: #315a3c; }
+.background-option input:focus-visible ~ img { outline: 3px solid var(--accent); outline-offset: 3px; }
 .start-button {
   min-height: 53px;
   width: 100%;

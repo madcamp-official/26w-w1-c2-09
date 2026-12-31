@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Gamepad2, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
+import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Dialog, PersonalBest, RankingPreview, Rankings, ResultCard, Steps } from './ui.jsx';
 
@@ -38,6 +39,7 @@ export function App() {
   const [record, setRecord] = useState(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
+  const [backgroundId, setBackgroundId] = useState(loadBackground);
   const runCounter = useRef(0);
   const rankingsRequest = useRef(0);
   const startingRef = useRef(false);
@@ -165,7 +167,9 @@ export function App() {
 
       <main className={pageClass}>
         {showingStart ? (
-          <StartScreen nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
+          <StartScreen backgroundId={backgroundId}
+            onBackgroundChange={(id) => { setBackgroundId(id); saveBackground(id); }}
+            nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             onStart={startGame} onHelp={() => setDialog('help')} busy={starting || checking} error={startError}>
             <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
               onOpen={() => openScreen('ranking')} />
@@ -179,7 +183,7 @@ export function App() {
               <PersonalBest nickname={activeNickname} best={personalBest} />
             </aside>
             <div className="arcade-board arcade-board--game">
-              <LiveGame key={run.key} onFinish={finishGame}>
+              <LiveGame key={run.key} background={findBackground(backgroundId)} onFinish={finishGame}>
                 {record && <ResultCard record={record} onRetry={() => startGame(record.nickname)} busy={starting}
                   onRank={() => openScreen('ranking')} onLobby={returnToLobby}
                   onSave={() => saveRanking(record)} startError={startError} />}
