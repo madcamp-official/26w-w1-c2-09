@@ -113,28 +113,16 @@
 
 ### 기본 실행 — SQLite
 
-[사전 요구사항](#7-사전-요구사항)을 확인한 뒤 프로젝트에서 실행한다.
+[사전 요구사항](#7-사전-요구사항)을 확인한 뒤 저장소를 받아 실행한다.
 
 ```bash
+git clone https://github.com/madcamp-official/26w-w1-c2-09.git
+cd 26w-w1-c2-09
 npm install
 npm run dev
 ```
 
 브라우저에서 [http://127.0.0.1:5173](http://127.0.0.1:5173)을 연다. 첫 실행에서 SQLite DB `data/sseudam.sqlite`와 로컬 서명 키 `data/session-key`가 생성된다.
-
-<details>
-<summary>저장소에서 PR #11 버전 받기</summary>
-
-새 작업 폴더에서 아래 명령으로 PR #11의 코드를 확인할 수 있다.
-
-```bash
-git clone https://github.com/madcamp-official/26w-w1-c2-09.git
-cd 26w-w1-c2-09
-git fetch origin refs/pull/11/head
-git switch --detach FETCH_HEAD
-```
-
-</details>
 
 ### 같은 Wi-Fi에서 휴대폰으로 접속
 
