@@ -6,6 +6,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { difficultyFor, MAX_NEAR_MISS_BONUS, TURN_HOLD_MS } from '../game/engine.js';
 import { openDatabase } from './database.js';
+import { installRooms } from './rooms.js';
 
 const PLAYER_COOKIE = 'sseudam_player';
 const PLAYER_AGE_MS = 365 * 24 * 60 * 60 * 1_000;
@@ -197,6 +198,8 @@ export async function createApi() {
       rank: index + 1,
     })));
   });
+
+  installRooms(api, normalizedNickname);
 
   api.use('/api', (_req, res) => res.status(404).json({ message: '요청한 주소가 없어요.' }));
   api.use((error, _req, res, next) => {

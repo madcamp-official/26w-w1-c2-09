@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
-import { mochiPortrait } from './Playfield.jsx';
+import { mochiPortrait } from './characters.js';
 
 const format = (value) => value.toLocaleString('ko-KR');
 const pad = (value) => String(value).padStart(2, '0');
@@ -105,16 +105,21 @@ export function RankingPreview({ ranking, nickname, onOpen, limit }) {
 }
 
 export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, startError }) {
+  const title = record.reason === 'time' ? '30초가 끝났어요!'
+    : record.reason === 'tiger' ? '호랑이에게 닿았어요!'
+      : record.reason === 'clear' ? '5단계 통과!' : `${record.character.name}한테 들켰어요!`;
   return (
     <div className="result-overlay">
       <section className="result-card" aria-label="게임 결과">
         <span className="result-paw"><PawPrint size={24} /></span>
-        <h2>모찌한테 들켰어요!</h2>
+        <h2>{title}</h2>
         <p>{record.nickname}님은 {record.stage}단계까지 도전했어요.</p>
         <dl className="result-scores">
           <div><dt>이번 점수</dt><dd>{format(record.score)}<span>점</span></dd></div>
-          <div><dt>내 최고 기록</dt>
-            <dd>{record.best == null ? '—' : <>{format(record.best)}<span>점</span></>}</dd></div>
+          {record.ranked && <div><dt>내 최고 기록</dt>
+            <dd>{record.best == null ? '—' : <>{format(record.best)}<span>점</span></>}</dd></div>}
+          {record.mode.targetStage && <div><dt>걸린 시간</dt><dd>{(record.elapsed / 1_000).toFixed(2)}<span>초</span></dd></div>}
+          {record.mode.id === 'treat' && <div><dt>주운 츄르</dt><dd>{record.treats}<span>개</span></dd></div>}
         </dl>
         {record.save === 'saving' && <p role="status" className="result-status">점수를 저장하고 있어요…</p>}
         {record.save === 'saved' && <p role="status" className="result-status">점수를 저장했어요.</p>}
@@ -125,7 +130,7 @@ export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, sta
         </button>
         <div className="result-links">
           <button className="text-button result-link" onClick={onLobby}>시작 화면</button>
-          <button className="text-button result-link" onClick={onRank}>랭킹 보기 <ArrowRight size={15} /></button>
+          {record.ranked && <button className="text-button result-link" onClick={onRank}>랭킹 보기 <ArrowRight size={15} /></button>}
         </div>
       </section>
     </div>

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Gamepad2, PawPrint, Trophy } from 'lucide-react';
+import { ArrowLeft, Gamepad2, PawPrint, Trophy, Users } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
+import { Party } from './Party.jsx';
+import { inviteCode } from './partyClient.js';
+import { findCharacter } from './characters.js';
+import { PARTY_MODES, findSoloMode } from '../game/modes.js';
 import { Dialog, PersonalBest, RankingPreview, Rankings, ResultCard, Steps } from './ui.jsx';
 
 const emptyRanking = { list: [], loading: true, error: '' };
@@ -29,7 +33,7 @@ async function request(path, options = {}) {
 }
 
 export function App() {
-  const [screen, setScreen] = useState('play');
+  const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
   const [dialog, setDialog] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
@@ -39,6 +43,8 @@ export function App() {
   const [record, setRecord] = useState(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
+  const [characterId, setCharacterId] = useState('mochi');
+  const [modeId, setModeId] = useState('classic');
   const [backgroundId, setBackgroundId] = useState(loadBackground);
   const runCounter = useRef(0);
   const rankingsRequest = useRef(0);
@@ -60,7 +66,7 @@ export function App() {
     request('/nickname/me').catch(() => null).then((playerProfile) => {
       if (!active) return;
       setNicknameProfile(playerProfile);
-      setNickname(playerProfile?.nickname || '');
+      if (playerProfile?.nickname) setNickname((current) => current || playerProfile.nickname);
       setChecking(false);
     });
     reloadRankings();
@@ -89,12 +95,21 @@ export function App() {
     window.scrollTo({ top: 0 });
   }
 
-  async function startGame(value = nickname) {
+  async function startGame(value = nickname, selectedMode = modeId, selectedCat = characterId) {
     if (startingRef.current || checking) return;
     const name = value.normalize('NFKC').trim();
     setStartError('');
     if (name.length < 2 || name.length > 20) {
       setStartError('닉네임은 2~20자로 입력해 주세요.');
+      return;
+    }
+    const settings = { mode: findSoloMode(selectedMode), character: findCharacter(selectedCat) };
+    const ranked = settings.mode.id === 'classic' && settings.character.id === 'mochi';
+    if (!ranked) {
+      setNickname(name);
+      setRecord(null);
+      setRun({ key: ++runCounter.current, nickname: name, ...settings, ranked });
+      setScreen('play');
       return;
     }
     startingRef.current = true;
@@ -104,7 +119,7 @@ export function App() {
       setNicknameProfile({ nickname: name, bestScore: game.bestScore });
       setNickname(name);
       setRecord(null);
-      setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore });
+      setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore, ...settings, ranked });
       setScreen('play');
     } catch (error) {
       setStartError(error.message);
@@ -134,9 +149,9 @@ export function App() {
   }
 
   function finishGame(score) {
-    const result = { ...run, ...score, save: 'saving' };
+    const result = { ...run, ...score, save: run.ranked ? 'saving' : null };
     setRecord(result);
-    saveRanking(result);
+    if (run.ranked) saveRanking(result);
   }
 
   const rankingsProps = { ...ranking, onRetry: reloadRankings };
@@ -144,10 +159,11 @@ export function App() {
   const personalBest = nicknameProfile?.nickname === activeNickname ? nicknameProfile.bestScore : run?.best;
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
+  const party = screen === 'party';
   const showingStart = playing && !run;
-  const pageClass = showingStart ? 'page page--arcade' : playing ? 'page page--game' : 'page';
+  const pageClass = (showingStart || party) ? 'page page--arcade' : playing ? 'page page--game' : 'page';
   return (
-    <div className={playing ? 'app app--arcade' : 'app'}>
+    <div className={playing || party ? 'app app--arcade' : 'app'}>
       <header className="site-header">
         <div className="header-inner">
           <button className="wordmark" onClick={returnToLobby} aria-label="쓰담쓰담 시작 화면으로">
@@ -158,6 +174,9 @@ export function App() {
             <button aria-current={screen === 'play' ? 'page' : undefined} onClick={returnToLobby}>
               <Gamepad2 size={17} /> 플레이
             </button>
+            {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => openScreen('party')}>
+              <Users size={17} /> 함께하기
+            </button>}
             <button aria-current={screen === 'ranking' ? 'page' : undefined} onClick={() => openScreen('ranking')}>
               <Trophy size={16} /> 랭킹
             </button>
@@ -166,9 +185,14 @@ export function App() {
       </header>
 
       <main className={pageClass}>
-        {showingStart ? (
+        {party ? (
+          <Party nickname={nickname} onNickname={setNickname} character={characterId}
+            background={backgroundId} onBack={returnToLobby} />
+        ) : showingStart ? (
           <StartScreen backgroundId={backgroundId}
             onBackgroundChange={(id) => { setBackgroundId(id); saveBackground(id); }}
+            characterId={characterId} onCharacterChange={setCharacterId}
+            mode={findSoloMode(modeId)} onModeChange={setModeId} onParty={PARTY_MODES.length > 0 ? () => openScreen('party') : null}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             onStart={startGame} onHelp={() => setDialog('help')} busy={starting || checking} error={startError}>
             <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
@@ -177,14 +201,17 @@ export function App() {
           </StartScreen>
         ) : playing ? (
           <div className="stack">
-            <aside className="top-records" aria-label="랭킹과 내 기록">
+            {run.ranked ? <aside className="top-records" aria-label="랭킹과 내 기록">
               <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={3}
                 onOpen={() => openScreen('ranking')} />
               <PersonalBest nickname={activeNickname} best={personalBest} />
-            </aside>
+            </aside> : <div className="practice-heading">
+              <button className="text-button" onClick={returnToLobby}><ArrowLeft size={17} /> 시작 화면</button>
+              <strong>{run.mode.name}{run.mode.id === 'classic' ? ' · 비랭킹' : ''}</strong>
+            </div>}
             <div className="arcade-board arcade-board--game">
-              <LiveGame key={run.key} background={findBackground(backgroundId)} onFinish={finishGame}>
-                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname)} busy={starting}
+              <LiveGame key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode} onFinish={finishGame}>
+                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id, record.character.id)} busy={starting}
                   onRank={() => openScreen('ranking')} onLobby={returnToLobby}
                   onSave={() => saveRanking(record)} startError={startError} />}
               </LiveGame>
@@ -198,7 +225,7 @@ export function App() {
                 <h1><Trophy size={38} /> 모찌 랭킹</h1>
                 <p>가장 높은 기록 20개를 닉네임과 날짜·시간으로 보여줘요.</p>
               </div>
-              <button className="button button-primary" onClick={returnToLobby} disabled={starting || checking}>
+              <button className="button button-primary" onClick={() => { setModeId('classic'); setCharacterId('mochi'); returnToLobby(); }} disabled={starting || checking}>
                 <PawPrint size={18} /> 랭킹 도전
               </button>
             </div>
@@ -214,7 +241,7 @@ export function App() {
       {dialog === 'help' && (
         <Dialog title="게임 방법" onClose={() => setDialog(null)}>
           <Steps />
-          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호부터 돌아보기까지는 1단계 1초이고, 다음 단계마다 직전보다 10% 짧아져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요.</p>
+          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호부터 돌아보기까지는 1단계 1초이고, 다음 단계마다 직전보다 10% 짧아져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요. 공식 랭킹에는 모찌의 클래식 기록이 올라가요.</p>
           <button className="button button-primary dialog-confirm" onClick={() => setDialog(null)}>확인</button>
         </Dialog>
       )}
