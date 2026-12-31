@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight, CircleAlert, Hand, LogIn, LogOut, PawPrint, RotateCcw, Timer, Trophy, X,
-} from 'lucide-react';
+import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
 import { mochiPortrait } from './Playfield.jsx';
 
 const format = (value) => value.toLocaleString('ko-KR');
+const pad = (value) => String(value).padStart(2, '0');
+
+function formatPlayedAt(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 export function Dialog({ title, onClose, children, kind }) {
   const ref = useRef(null);
@@ -26,78 +31,22 @@ export function Dialog({ title, onClose, children, kind }) {
   );
 }
 
-export function Steps({ compact = false }) {
+export function Steps() {
   const steps = [
     [Hand, '길게 누르기', '모찌를 쓰다듬으면 점수가 올라가요.'],
-    [CircleAlert, '눈치 보고 손 떼기', '귀와 꼬리를 살펴요. 돌아볼 때 손이 닿아 있으면 끝!'],
+    [Move, '모찌 따라가기', '모찌가 움직여요. 손이 벗어나면 점수가 오르지 않아요.'],
+    [CircleAlert, '눈치 보고 손 떼기', '💢가 뜨면 곧 돌아봐요. 돌아볼 때 손이 닿아 있으면 끝!'],
     [Timer, '누적 1초 채우기', '안전하게 1초를 채우면 다음 단계로 넘어가요.'],
   ];
   return (
-    <ol className={`steps ${compact ? 'steps--compact' : ''}`}>
+    <ol className="steps">
       {steps.map(([Icon, title, detail]) => (
         <li key={title}>
           <span className="step-icon"><Icon size={17} /></span>
-          <span><strong>{title}</strong>{!compact && <span>{detail}</span>}</span>
+          <span><strong>{title}</strong><span>{detail}</span></span>
         </li>
       ))}
     </ol>
-  );
-}
-
-export function AuthForm({ user, onSubmit, onLogout }) {
-  const [signup, setSignup] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function submit(event) {
-    event.preventDefault();
-    const form = Object.fromEntries(new FormData(event.currentTarget));
-    setError('');
-    setBusy(true);
-    try {
-      await onSubmit(signup, form);
-    } catch (problem) {
-      setError(problem.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (user) {
-    return (
-      <div className="account-content">
-        <p><strong>{user.nickname}</strong>님의 모찌 최고 기록</p>
-        <div className="account-score">{user.bestScore == null ? '—' : format(user.bestScore)}<small> 점</small></div>
-        <button className="button button-secondary" onClick={async () => {
-          setBusy(true);
-          setError('');
-          try { await onLogout(); } catch (problem) { setError(problem.message); }
-          finally { setBusy(false); }
-        }} disabled={busy}><LogOut size={17} />로그아웃</button>
-        {error && <p className="form-error" role="alert">{error}</p>}
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <p className="dialog-description">계정 닉네임으로 시작하면 점수를 계정에 모아 볼 수 있어요.</p>
-      <div className="auth-tabs" aria-label="계정 메뉴">
-        <button type="button" className={!signup ? 'selected' : ''} aria-pressed={!signup}
-          onClick={() => { setSignup(false); setError(''); }} disabled={busy}>로그인</button>
-        <button type="button" className={signup ? 'selected' : ''} aria-pressed={signup}
-          onClick={() => { setSignup(true); setError(''); }} disabled={busy}>회원가입</button>
-      </div>
-      <form className="auth-form" onSubmit={submit}>
-        {signup && <label>닉네임<input name="nickname" autoComplete="nickname" placeholder="모찌집사" required minLength={2} maxLength={20} /></label>}
-        <label>이메일<input name="email" type="email" autoComplete="email" placeholder="mochi@example.com" required maxLength={254} /></label>
-        <label>비밀번호<input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
-          placeholder="8자 이상" minLength={8} required /></label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button button-primary" disabled={busy}><LogIn size={17} />
-          {busy ? '잠시만요…' : signup ? '가입하고 로그인' : '로그인'}</button>
-      </form>
-    </>
   );
 }
 
@@ -131,9 +80,12 @@ export function Rankings({ list, loading, error, onRetry, limit, nickname }) {
       {list.slice(0, limit).map((item) => {
         const mine = item.nickname.toLowerCase() === nickname?.toLowerCase();
         return (
-          <li key={item.nickname} className={mine ? 'rank-own' : ''}>
+          <li key={item.id} className={mine ? 'rank-own' : ''}>
             <span className={`rank-position rank-position--${item.rank}`}>{item.rank}</span>
-            <span className="rank-name">{item.nickname}{mine && <span className="rank-me">나</span>}</span>
+            <span className="rank-entry">
+              <span className="rank-name">{item.nickname}{mine && <span className="rank-me">나</span>}</span>
+              <time className="rank-time" dateTime={item.endedAt}>{formatPlayedAt(item.endedAt)}</time>
+            </span>
             <strong>{format(item.score)}<span>점</span></strong>
           </li>
         );
