@@ -1,4 +1,5 @@
 import { TREATS } from './churu.js';
+import { WATER_STAGE_MS, WATER_ZIGZAG_STAGE } from './water.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 
@@ -38,6 +39,12 @@ export const MODE_GUIDE = {
     '바닥을 누르면 *고양이가 바로 그곳으로 와요*. 누른 채 끌거나 방향키로 움직일 수도 있어요.',
     `*츄르는 ${TREATS.churu.points}점, 물고기는 ${TREATS.fish.points}점*이에요. 간식을 받을 때마다 다음 간식이 더 빨리 떨어져요.`,
     '*!하나라도 바닥에 닿으면 끝나요*. 이 게임에는 💢 신호가 없어요.',
+  ],
+  water: [
+    '*방향키*로 고양이를 움직여요. 휴대폰에서는 화면 아래 방향 버튼을 눌러요.',
+    '물방울이 *사방에서* 날아와요. 가장자리에 물결이 보이면 곧 그 자리에서 나와요.',
+    `${WATER_STAGE_MS / 1_000}초마다 단계가 올라 더 많이, 더 빨리 와요. *${WATER_ZIGZAG_STAGE}단계부터는 지그재그*로 와요.`,
+    '*!물에 한 번이라도 맞으면 끝나요*. 1초 버틸 때마다 10점을 받아요.',
   ],
   timed: [
     `*${timed.seconds}초 동안* 기본 규칙으로 점수를 모아요.`,
@@ -106,6 +113,11 @@ export const MODE_SUMMARY = {
     '고양이를 끌어서 옮겨요',
     `츄르 ${TREATS.churu.points}점, 물고기 ${TREATS.fish.points}점`,
     '하나라도 놓치면 끝!',
+  ],
+  water: [
+    '방향키로 움직여요',
+    '물은 사방에서 와요',
+    '한 번이라도 맞으면 끝!',
   ],
   timed: [
     `${timed.seconds}초 동안 점수 모으기`,
