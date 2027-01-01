@@ -8,7 +8,7 @@ export function StartScreen({
   mode, onModeChange, onStart, onHelp, busy, error, children,
 }) {
   return (
-    <GameCatalog title="혼자 하기" id="solo-catalog" modes={SOLO_MODES} selected={mode.id}
+    <GameCatalog title="혼자 하기" id="solo-catalog" modes={SOLO_MODES} featuredModeId="chase" selected={mode.id}
       onSelect={onModeChange} busy={busy}
       action={<button type="button" className="button catalog-secondary" onClick={onHelp}>
         <CircleHelp size={17} /> 게임 방법
