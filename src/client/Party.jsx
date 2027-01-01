@@ -481,25 +481,45 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   );
 }
 
+function ChaseResult({ room, me, command, connected, leave }) {
+  const { heat, rounds, complete, winnerId, replayReady, replayCount } = room.chaseMatch;
+  const { reason, winner } = room.result;
+  const playerName = (id) => room.players.find((player) => player.id === id)?.name;
+  const everyoneConnected = connected && room.players.every((player) => player.connected);
+  const roundWinner = rounds.at(-1).winnerId;
+
+  return (
+    <div className="party-result">
+      <span className="result-paw"><PawPrint size={26} /></span>
+      <h2>{complete ? '술래잡기 최종 결과' : `${heat}라운드 결과`}</h2>
+      {reason === 'left' && <p>한 명이 나가서 경기가 종료됐어요.</p>}
+      {reason === 'load-timeout' && <p>두 사람의 게임 화면이 제시간에 준비되지 않았어요.</p>}
+      {complete ? <p className="party-winner">{winnerId ? `최종 승리 · ${playerName(winnerId)}` : '무승부'}</p>
+        : roundWinner && <p className="party-winner">{winner === 'cat' ? '고양이 승리' : '집사 승리'} · {playerName(roundWinner)}</p>}
+      {rounds.map(({ sitterId, caughtMs, winnerId: roundWinnerId }, index) => (
+        <p className="party-last" key={index}>
+          {index + 1}라운드 집사 {playerName(sitterId)} · {caughtMs !== null ? `${(caughtMs / 1_000).toFixed(3)}초 만에 잡음`
+            : roundWinnerId ? '60초 동안 잡지 못함' : '경기 중단'}
+        </p>
+      ))}
+      <PlayerList players={room.players} me={me} hostId={room.hostId} />
+      <div className="party-result-actions">
+        {complete && <button className="button button-primary" disabled={!everyoneConnected || replayReady}
+          onClick={() => command('chase-replay')}><RotateCcw size={16} /> 재대결 ({replayCount}/2)</button>}
+        {!complete && roundWinner && <button className="button button-primary" disabled={!everyoneConnected}
+          onClick={() => command('chase-next')}><RotateCcw size={16} /> 역할 바꿔 2라운드 시작</button>}
+        {room.hostId === me && (complete || !roundWinner || !everyoneConnected) && <button className="button" disabled={!connected}
+          onClick={() => command('rematch')}>다시 대기실</button>}
+        <button className="button" onClick={leave}>방 나가기</button>
+      </div>
+      {replayReady && <p role="status" className="party-setup">상대가 재대결을 선택하면 시작해요.</p>}
+    </div>
+  );
+}
+
 function PartyResult({ room, me, command, connected, leave, onRank }) {
   if (room.mode === CHASE_VERSUS) {
-    const { reason, winner } = room.result;
-    const winningPlayer = room.players.find(({ role }) => role === winner);
-    return (
-      <div className="party-result">
-        <span className="result-paw"><PawPrint size={26} /></span>
-        <h2>술래잡기 결과</h2>
-        {reason === 'left' && <p>한 명이 나가서 경기가 종료됐어요.</p>}
-        {reason === 'load-timeout' && <p>두 사람의 게임 화면이 제시간에 준비되지 않았어요.</p>}
-        {winningPlayer && <p className="party-winner">{winner === 'cat' ? '고양이 승리' : '집사 승리'} · {winningPlayer.name}</p>}
-        <PlayerList players={room.players} me={me} hostId={room.hostId} />
-        <div className="party-result-actions">
-          {room.hostId === me && <button className="button button-primary" disabled={!connected}
-            onClick={() => command('rematch')}><RotateCcw size={16} /> 다시 대기실</button>}
-          <button className="button" onClick={leave}>방 나가기</button>
-        </div>
-      </div>
-    );
+    return <ChaseResult room={room} me={me} command={command} connected={connected} leave={leave} />;
   }
   const ordered = [...room.players].sort((a, b) => Number(a.role === 'cat') - Number(b.role === 'cat') || b.score - a.score);
   const names = (ids) => ids.map((id) => room.players.find((player) => player.id === id)?.name).filter(Boolean).join(', ');

@@ -1,7 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { BACKGROUND_IDS, CHASE_VERSUS, HAND_COLORS, findPartyMode } from '../game/modes.js';
 import { applyRoundInput, clearRoundInput, createRound, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
-import { applyChaseInput, chasePhase, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound } from '../game/partyChase.js';
+import {
+  applyChaseInput, chaseMatchWinner, chasePhase, chaseRoundResult, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound,
+} from '../game/partyChase.js';
 import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
 import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
 
@@ -43,6 +45,20 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     return { heat: first ? 2 : 1, first, winners };
   }
 
+  function chaseMatchState(room, viewer) {
+    const first = room.firstHeat;
+    const last = room.round.result && chaseRoundResult(room.round);
+    const complete = Boolean(first && last?.winnerId);
+    return {
+      heat: first ? 2 : 1,
+      rounds: [first, last].filter(Boolean),
+      complete,
+      winnerId: complete ? chaseMatchWinner(first, last) : null,
+      replayReady: room.chaseReplay.has(viewer.id),
+      replayCount: room.chaseReplay.size,
+    };
+  }
+
   function coopState(round, now) {
     if (!round?.coop) return null;
     const coop = round.coop;
@@ -73,7 +89,10 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       remainingMs: round?.deadline != null ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
       cooldownMs: round?.cooldownUntil != null ? Math.max(0, round.cooldownUntil - now) : 0,
       cat: round?.cat ?? null, result: round?.result ?? null, rankingSave: round?.rankingSave ?? null,
-      ...(chase && round ? { chase: { ...chaseSnapshot(round), ready: round.ready.has(viewer.id) } } : {}),
+      ...(chase && round ? {
+        chase: { ...chaseSnapshot(round), ready: round.ready.has(viewer.id) },
+        chaseMatch: chaseMatchState(room, viewer),
+      } : {}),
       turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
       coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
       audience: audienceState(round, viewer.id, now),
@@ -128,6 +147,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     }));
     room.round = room.mode === CHASE_VERSUS ? createChaseRound(findPartyMode(room.mode), players, now)
       : createRound(room.mode, players, now);
+    if (room.mode === CHASE_VERSUS) room.chaseReplay = new Set();
     room.round.rankingId = randomUUID();
     for (const member of members) member.seq = -1;
   }
@@ -318,6 +338,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
         state.connected = false;
         if (room.mode === CHASE_VERSUS) {
           state.chaseInput = null;
+          room.chaseReplay.delete(player.id);
           if (room.round.startedAt === null) room.round.ready.delete(player.id);
         } else clearRoundInput(room.round, state);
       }
@@ -360,6 +381,24 @@ export function installRooms(api, normalizeNickname, saveRanking) {
         && room.round && !room.round.result) {
       tickRoom(room, now);
       if (!room.round.result) readyChasePlayer(room.round, player.id, now);
+    } else if ((action === 'chase-next' || action === 'chase-replay') && room.mode === CHASE_VERSUS && player.stream) {
+      if (roundId !== room.roundId) return res.status(204).end();
+      if (!room.round?.result?.winner || Boolean(room.firstHeat) !== (action === 'chase-replay')) {
+        return fail(res, 409, '지금은 다음 경기를 시작할 수 없어요.');
+      }
+      const members = Array.from(room.players.values()).filter(({ stream, left }) => stream && !left);
+      if (members.length !== 2) return fail(res, 409, '두 사람이 모두 접속해야 다음 경기를 시작할 수 있어요.');
+      const result = chaseRoundResult(room.round);
+      if (action === 'chase-next') {
+        room.firstHeat = result;
+        beginRound(room, members, result.sitterId, now);
+      } else {
+        room.chaseReplay.add(player.id);
+        if (members.every(({ id }) => room.chaseReplay.has(id))) {
+          room.firstHeat = null;
+          beginRound(room, members, result.catId, now);
+        }
+      }
     } else if (action === 'next' && host && room.round?.result && room.round.rules.targetPetMs && !room.firstHeat) {
       const connected = Array.from(room.players.values()).filter((member) => member.stream && !member.left);
       if (connected.length !== 2) return fail(res, 409, '두 명이 모두 접속해야 역할을 교대할 수 있어요.');
