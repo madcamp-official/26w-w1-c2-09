@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Fish, PawPrint, Sparkles } from 'lucide-react';
 import { CHURU_FLOOR, CHURU_HEIGHT, CHURU_POINTS, ChuruCat, ChuruGame } from '../game/churu.js';
 import packetAsset from '../assets/churu-packet.webp';
+import { WalkingSprites } from './CatSprites.jsx';
 
 const position = ({ x, y }) => ({ left: `${x * 100}%`, top: `${y * 100}%` });
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -83,11 +84,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
           aria-hidden="true" style={{ ...position(actor), '--walk-angle': `${actor.angle}deg` }}>
           <span className="cat-shadow" />
           <img className="cat-pose cat-pose--visible churu-cat-idle" src={character.idle} alt="" draggable="false" />
-          <span className="cat-walk" data-step={actor.frame ?? undefined}>
-            {character.walk.map((asset, frame) => (
-              <img key={frame} src={asset} alt="" draggable="false" data-frame={frame} />
-            ))}
-          </span>
+          <WalkingSprites character={character} step={actor.frame ?? undefined} />
         </span>
         {state.bonus && !state.result && <span className="churu-bonus" role="status" style={position(state.bonus)}>
           <Sparkles size={15} aria-hidden="true" /> 보너스! +{CHURU_POINTS}

@@ -24,4 +24,3 @@ export const characters = [
 ];
 
 export const findCharacter = (id) => characters.find((character) => character.id === id) ?? characters[0];
-export const mochiPortrait = turn;

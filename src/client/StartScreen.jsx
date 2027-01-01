@@ -2,6 +2,7 @@ import { CircleHelp, PawPrint, Play, Users } from 'lucide-react';
 import { SOLO_MODES } from '../game/modes.js';
 import { backgrounds } from './backgrounds.js';
 import { characters, findCharacter } from './characters.js';
+import { MochiPortrait } from './CatSprites.jsx';
 
 export function StartScreen({
   nickname, onNicknameChange, backgroundId, onBackgroundChange, characterId, onCharacterChange,
@@ -17,7 +18,7 @@ export function StartScreen({
           <p className="arcade-description">{character.name}가 돌아보기 전에 손을 떼세요!</p>
           <div className="arcade-portrait" aria-hidden="true">
             <PawPrint className="arcade-paw arcade-paw--left" />
-            <img src={character.turn} alt="" draggable="false" />
+            {character.id === 'mochi' ? <MochiPortrait /> : <img src={character.turn} alt="" draggable="false" />}
             <PawPrint className="arcade-paw arcade-paw--right" />
           </div>
           <form className="lobby-form" onSubmit={(event) => { event.preventDefault(); onStart(); }}>

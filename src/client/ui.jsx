@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
-import { mochiPortrait } from './characters.js';
+import { MochiPortrait } from './CatSprites.jsx';
 import { formatRankScore, rankingUnit } from '../game/rankings.js';
 
 const format = (value) => value.toLocaleString('ko-KR');
@@ -59,7 +59,7 @@ export function PersonalBest({ nickname, best, mode }) {
         <div className="personal-score">{best == null ? '—' : <>{formatRankScore(best, mode)}<span>{rankingUnit(mode)}</span></>}</div>
         <div className="personal-caption">{nickname}님의 기록</div>
       </div>
-      <img src={mochiPortrait} alt="" className="personal-mochi" />
+      <MochiPortrait className="personal-mochi" />
     </section>
   );
 }

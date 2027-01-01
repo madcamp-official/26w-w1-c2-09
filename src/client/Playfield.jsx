@@ -4,11 +4,17 @@ import { PetGame } from '../game/engine.js';
 import { CatWalk } from '../game/walk.js';
 import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
+import { WalkingSprites } from './CatSprites.jsx';
+import turnBody from '../assets/mochi-turn-body.webp';
+import scratchBody from '../assets/mochi-scratch-body.webp';
+import scratchPaw from '../assets/mochi-scratch-paw.webp';
 import tiger1 from '../assets/tiger-walk-1.webp';
 import tiger2 from '../assets/tiger-walk-2.webp';
 import handBack from '../assets/hand-back.webp';
 
 const tigerWalk = [tiger1, tiger2];
+const TAIL_FRAMES = 24;
+const TAIL_SWING_MS = 1_500;
 const stoppedPoses = ['clear', 'retry', 'recover', 'caught'];
 const poseFor = { idle: 'idle', petting: 'petting', warning: 'warning', fake: 'warning', clear: 'turn', retry: 'turn', recover: 'turn', caught: 'turn' };
 const empty = { phase: 'idle', holding: false, missing: false, score: 0, nearMissBonus: 0, stage: 1, started: false, reachedMinimum: false };
@@ -21,20 +27,35 @@ function onCat(target, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
-function Cat({ phase, holding, walkingSprite, character }) {
-  const poses = { idle: character.idle, petting: character.petting, warning: character.warning, turn: character.turn };
+function ScratchMarks() {
+  return (
+    <svg className="scratch-marks" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {[[0, 12], [14, 4], [28, 2], [42, 8]].map(([x, y]) => (
+        <path key={x} d={`M${80 + x} ${y} Q${70 + x} ${47 + y} ${38 + x} ${84 + y / 2} Q${65.5 + x} ${44.5 + y} ${80 + x} ${y}Z`} />
+      ))}
+    </svg>
+  );
+}
+
+function Cat({ phase, holding, walkingSprite, character, scratching }) {
+  const mochi = character.id === 'mochi';
+  const pose = scratching ? 'scratch' : poseFor[phase];
+  const poses = {
+    idle: character.idle, petting: character.petting, warning: character.warning,
+    turn: mochi ? turnBody : character.turn, ...(mochi ? { scratch: scratchBody } : {}),
+  };
   return (
     <span className={`cat cat--${phase}`} aria-hidden="true">
       <span className="cat-shadow" />
       {Object.entries(poses).map(([name, asset]) => (
         <img key={name} src={asset} alt="" draggable="false"
-          className={`cat-pose ${poseFor[phase] === name ? 'cat-pose--visible' : ''}`} />
+          className={`cat-pose ${pose === name ? 'cat-pose--visible' : ''}`} />
       ))}
-      <span className="cat-walk" ref={walkingSprite}>
-        {character.walk.map((asset, frame) => (
-          <img key={frame} src={asset} alt="" draggable="false" data-frame={frame} />
-        ))}
-      </span>
+      {mochi && (pose === 'turn' || pose === 'scratch') && <span className="cat-pose cat-pose--visible">
+        <span className="cat-tail cat-tail--turn" />
+      </span>}
+      {scratching && <img src={scratchPaw} alt="" draggable="false" className="cat-paw cat-paw--swipe" />}
+      <WalkingSprites character={character} spriteRef={walkingSprite} />
       {holding && phase === 'petting' && (
         <span className="pet-hearts"><Heart size={19} /><Heart size={14} /><Heart size={11} /></span>
       )}
@@ -42,7 +63,7 @@ function Cat({ phase, holding, walkingSprite, character }) {
   );
 }
 
-function Scene({ state, background, character, mode, children }) {
+function Scene({ state, background, character, mode, scratching, children }) {
   return (
     <section className="game-cabinet" aria-labelledby="game-location">
       <header className="game-toolbar">
@@ -60,10 +81,11 @@ function Scene({ state, background, character, mode, children }) {
           </div>
         </dl>
       </header>
-      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''}`}>
+      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''} ${scratching ? 'scene--scratch' : ''}`}>
         <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
+        {scratching && <ScratchMarks />}
         {state.nearMissBonus > 0 && (
           <div className="bonus-pop" role="status">
             <span className="bonus-label"><Sparkles size={14} aria-hidden="true" /> 보너스!</span>
@@ -132,15 +154,17 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   useEffect(() => {
     let frame;
     let lastFrame = performance.now();
+    let tailSwing = 0;
 
     function render(now) {
       const elapsed = now - startedAt;
+      const frameTime = now - lastFrame;
       const timeLeft = mode.seconds ? Math.max(0, mode.seconds * 1_000 - elapsed) : null;
       const tiger = mode.id === 'tiger' ? tigerAt(elapsed) : null;
       const cat = target.current;
       if (cat) {
         const lookingBack = engine.transition && now < engine.transition.until;
-        walk.advance(engine.stage, now - lastFrame, cat.parentElement.clientWidth, cat.offsetWidth,
+        walk.advance(engine.stage, frameTime, cat.parentElement.clientWidth, cat.offsetWidth,
           !engine.result && !lookingBack);
         cat.style.setProperty('--cat-x', `${walk.offset}px`);
       }
@@ -168,6 +192,9 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         if (walking && walkingSprite.current) {
           walkingSprite.current.dataset.step = walk.frame;
           walkingSprite.current.style.setProperty('--walk-angle', `${walk.angle}deg`);
+          const annoyed = latest.phase === 'warning' || latest.phase === 'fake';
+          tailSwing = (tailSwing + frameTime / TAIL_SWING_MS * (annoyed ? 3 : 1)) % 1;
+          walkingSprite.current.style.setProperty('--tail-frame', Math.floor(tailSwing * TAIL_FRAMES));
         }
       }
       const previous = current.current;
@@ -200,8 +227,9 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   }
 
   const { Icon, text } = hintFor(state, character.name);
+  const scratching = character.id === 'mochi' && state.result?.reason === 'caught';
   return (
-    <Scene state={state} background={background} character={character} mode={mode}>
+    <Scene state={state} background={background} character={character} mode={mode} scratching={scratching}>
       <button
         type="button"
         className="cat-target"
@@ -228,7 +256,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         onPointerCancel={(event) => end(event.pointerId)}
         onLostPointerCapture={(event) => end(event.pointerId)}
       >
-        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} />
+        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} scratching={scratching} />
         <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>
         {(state.phase === 'warning' || state.phase === 'fake') && <span className="cat-alert" aria-hidden="true">💢</span>}
       </button>

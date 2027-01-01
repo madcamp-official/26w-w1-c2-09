@@ -191,11 +191,13 @@ h1, h2, p { margin: 0; }
   background: #fae9bf;
   border: 2px solid #f3d998;
 }
-.arcade-portrait img {
+.mochi-portrait { position: relative; display: block; }
+.mochi-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.arcade-portrait > img, .arcade-portrait .mochi-portrait {
   position: relative;
+  object-fit: contain;
   height: 202px;
   width: 202px;
-  object-fit: contain;
   transform-origin: 50% 90%;
   animation: breathe 3s ease-in-out infinite;
 }
@@ -407,7 +409,7 @@ h1 em { color: var(--accent); font-style: normal; }
   opacity: 0;
   transition: opacity .12s linear;
 }
-.cat-pose--visible { opacity: 1; }
+.cat-pose--visible { opacity: 1; transition: none; }
 .cat-walk, .cat-walk img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cat-walk {
   visibility: hidden;
@@ -419,6 +421,63 @@ h1 em { color: var(--accent); font-style: normal; }
 .cat-walk[data-step="1"] [data-frame="1"],
 .cat-walk[data-step="2"] [data-frame="2"],
 .cat-walk[data-step="3"] [data-frame="3"] { opacity: 1; }
+/* 꼬리는 24장을 가로로 이어 붙인 이미지에서 한 장씩 보여준다. */
+.cat-tail {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: 2400% 100%;
+  background-position: calc(var(--tail-frame, 0) * 100% / 23) 0;
+}
+.cat-tail--walk {
+  left: -4.785%;
+  top: 23.923%;
+  width: 36.683%;
+  height: 38.278%;
+  background-image: url('../assets/mochi-walk-tail.webp');
+}
+.cat-tail--turn {
+  left: 14.354%;
+  top: 66.986%;
+  width: 20.734%;
+  height: 24.721%;
+  background-image: url('../assets/mochi-turn-tail.webp');
+  animation: tail-tap 1.3s steps(24, jump-none) infinite;
+}
+/* 들켰을 때 앞발을 들었다가 화면 쪽으로 휘두른다. 기준점은 어깨다. */
+.cat-paw {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 73.7% 68.3%;
+  transform: rotate(-24deg);
+  opacity: 0;
+}
+.cat-paw--swipe { opacity: 1; animation: scratch-swipe 1s both; }
+.scratch-marks {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px #2a120880);
+}
+.scratch-marks path {
+  fill: #4b2416;
+  stroke: #fff3dc;
+  stroke-width: .5;
+  stroke-linejoin: round;
+  animation: scratch-mark .13s .53s ease-out both;
+}
+.scratch-marks path:nth-child(2) { animation-delay: .55s; }
+.scratch-marks path:nth-child(3) { animation-delay: .57s; }
+.scratch-marks path:nth-child(4) { animation-delay: .59s; }
+.scene--scratch { animation: scene-shake .32s .56s ease-out; }
+/* 걷는 발에 맞춰 몸이 오르내리는 만큼 꼬리도 옮긴다. */
+.cat-walk[data-step="1"] .cat-tail { translate: 0 -1.1%; }
+.cat-walk[data-step="2"] .cat-tail { translate: 0 -2.4%; }
+.cat-walk[data-step="3"] .cat-tail { translate: 0 -1.9%; }
 .cat-target--walking .cat { animation: none; }
 .cat-target--walking .cat-pose { opacity: 0; transition: none; }
 .cat-target--walking .cat-walk { visibility: visible; }
@@ -458,6 +517,22 @@ h1 em { color: var(--accent); font-style: normal; }
 .pet-hearts svg:nth-child(2) { left: 71%; top: 20%; animation-delay: .24s; }
 .pet-hearts svg:nth-child(3) { left: 58%; top: 18%; animation-delay: .46s; }
 
+@keyframes scratch-swipe {
+  0%, 20% { transform: rotate(-24deg); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  41%, 48% { transform: rotate(-130deg) scale(1.12); animation-timing-function: ease-in; }
+  55% { transform: translate(-7%, -12%) rotate(-50deg) scale(1.5); animation-timing-function: linear; }
+  62% { transform: translate(-15%, -12%) rotate(48deg) scale(1.6); animation-timing-function: ease-out; }
+  72% { transform: translate(-14%, -9%) rotate(56deg) scale(1.5); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(-24deg); }
+}
+@keyframes scratch-mark { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes scene-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -9px 7px; }
+  45% { translate: 7px -5px; }
+  70% { translate: -4px 3px; }
+}
+@keyframes tail-tap { from { background-position: 0 0; } to { background-position: 100% 0; } }
 @keyframes breathe { 0%, 100% { transform: scale(1, 1) rotate(-.6deg); } 50% { transform: scale(1.022, 1.037) translateY(-2px) rotate(.7deg); } }
 @keyframes wiggle { 0%, 100% { transform: rotate(-2.1deg) scaleY(.97); } 50% { transform: rotate(1.8deg) scaleY(1.05) translateY(-4px); } }
 @keyframes stroke-hand {
@@ -575,7 +650,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .personal-score { font-size: 36px; line-height: 1.12; margin-top: 4px; font-weight: 900; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
 .personal-score span { font-size: 14px; margin-left: 4px; font-weight: 720; color: var(--muted); }
 .personal-caption { font-size: 12px; color: var(--muted); margin-top: 6px; }
-.personal-mochi { position: absolute; width: 134px; height: 134px; object-fit: contain; right: -9px; bottom: -27px; pointer-events: none; }
+.personal-mochi { position: absolute; width: 134px; height: 134px; right: -9px; bottom: -27px; pointer-events: none; }
 
 .ranking-preview { padding: 15px 15px 0; }
 .side-card-heading { margin: 0 0 8px; display: flex; justify-content: space-between; }
@@ -692,6 +767,7 @@ h1 em { color: var(--accent); font-style: normal; }
   background: #33211872;
   animation: reveal .22s .55s both;
 }
+.scene--scratch .result-overlay { animation-delay: 1.2s; }
 .result-card {
   width: min(100%, 350px);
   padding: 17px 20px 15px;
@@ -758,7 +834,7 @@ h1 em { color: var(--accent); font-style: normal; }
   .arcade-board { padding: 15px; }
   .arcade-play { padding-top: 21px; }
   .arcade-portrait { height: 168px; }
-  .arcade-portrait img { width: 164px; height: 164px; }
+  .arcade-portrait > img, .arcade-portrait .mochi-portrait { width: 164px; height: 164px; }
   .arcade-portrait::before { width: 128px; }
   .arcade-paw--left { left: 10%; }
   .arcade-paw--right { right: 10%; }
@@ -812,5 +888,7 @@ h1 em { color: var(--accent); font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  .result-overlay { animation-delay: 0s; }
+  .result-overlay, .scene--scratch .result-overlay { animation-delay: 0s; }
+  .cat-tail { animation: none; background-position: 0 0; }
+  .cat-paw--swipe, .scratch-marks path, .scene--scratch { animation: none; }
 }

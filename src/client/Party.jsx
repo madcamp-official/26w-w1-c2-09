@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, Hand, PawPrint, Play, RotateCcw, Users, Zap } f
 import { AUDIENCE_EFFECTS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
+import { WalkingSprites } from './CatSprites.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
 import handAsset from '../assets/hand-back.webp';
 
@@ -289,9 +290,9 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   const warning = room.phase === 'warning';
   const looking = room.phase === 'looking';
   const cat = room.cat;
-  const pose = looking || warning ? character.turn
-    : cat.walking ? character.walk[Math.floor(room.remainingMs / 125) % character.walk.length]
-      : character.idle;
+  const walkStep = Math.floor(room.remainingMs / 125) % character.walk.length;
+  const walking = cat.walking && !looking && !warning;
+  const pose = looking || warning ? character.turn : character.idle;
   const send = useRef(sendInput);
   send.current = sendInput;
 
@@ -387,9 +388,11 @@ function PartyArena({ room, me, sendInput, command, connected }) {
         onContextMenu={(event) => event.preventDefault()}>
         <img src={background.image} className="scene-background" alt="" draggable="false" />
         <div className="scene-vignette" />
-        <div className={`party-cat ${cat.walking && !looking ? 'party-cat--walking' : ''}`}
+        <div className={`party-cat ${walking ? 'party-cat--walking' : ''}`}
           style={{ left: `${cat.x * 100}%`, top: `${cat.y * 100}%`, '--direction': cat.direction }}>
-          <img src={pose} alt={character.name} draggable="false" />
+          {walking ? <span className="party-walk" role="img" aria-label={character.name}>
+            <span className="party-walk-square"><WalkingSprites character={character} step={walkStep} /></span>
+          </span> : <img src={pose} alt={character.name} draggable="false" />}
           {warning && <span className="party-warning" role="status">💢</span>}
         </div>
         {rescue?.mark && <div className="rescue-mark" aria-label="구출 발자국"
