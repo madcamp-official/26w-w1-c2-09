@@ -1,9 +1,17 @@
 import livingRoom from '../assets/living-room.webp';
 import whiteBedroom from '../assets/white-bedroom.webp';
+import woods from '../assets/catalog/backgrounds/woods.webp';
+import cafe from '../assets/catalog/backgrounds/cafe.webp';
+import sunroom from '../assets/catalog/backgrounds/sunroom.webp';
+import moonroom from '../assets/catalog/backgrounds/moonroom.webp';
 
 export const backgrounds = [
   { id: 'living-room', name: '거실', image: livingRoom },
   { id: 'white-bedroom', name: '하얀 침실', image: whiteBedroom, bright: true },
+  { id: 'woods', name: '숲', image: woods },
+  { id: 'cafe', name: '카페', image: cafe },
+  { id: 'sunroom', name: '선룸', image: sunroom },
+  { id: 'moonroom', name: '달빛 방', image: moonroom },
 ];
 
 const STORAGE_KEY = 'sseudam-background';

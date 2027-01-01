@@ -26,7 +26,7 @@ export const PARTY_MODES = [
 ];
 
 export const CAT_IDS = ['mochi', 'siamese', 'gray'];
-export const BACKGROUND_IDS = ['living-room', 'white-bedroom'];
+export const BACKGROUND_IDS = ['living-room', 'white-bedroom', 'woods', 'cafe', 'sunroom', 'moonroom'];
 export const findSoloMode = (id) => SOLO_MODES.find((mode) => mode.id === id) ?? SOLO_MODES[0];
 export const findPartyMode = (id) => PARTY_MODES.find((mode) => mode.id === id);
 
