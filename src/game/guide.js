@@ -1,7 +1,7 @@
 import { TREATS } from './churu.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { LULLABY_MS } from './lullaby.js';
-import { findPartyMode, findSoloMode } from './modes.js';
+import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 
 const { timed, hearts, sprint } = Object.fromEntries(['timed', 'hearts', 'sprint'].map((id) => [id, findSoloMode(id)]));
 const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
@@ -10,6 +10,12 @@ const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
 
 // 게임 방법 창에 모드별로 보여줄 규칙. 모드를 추가하면 여기에도 같은 id로 적는다.
 export const MODE_GUIDE = {
+  [CHASE_VERSUS]: [
+    '두 사람이 모이면 시작해요. 방장이 고양이를 맡고, 대기실에서 상대에게 고양이 역할을 넘길 수 있어요.',
+    '고양이와 집사 모두 방향키로 이동해요. 우클릭 드래그나 트랙패드 두 손가락으로 내 시점을 돌려요.',
+    '집사는 모찌 가까이에서 멈추고 Space를 눌러 한 번 잡으면 바로 이겨요.',
+    '고양이는 60초 동안 한 번도 잡히지 않으면 이겨요.',
+  ],
   chase: [
     '방향키로 이동해요. 우클릭 드래그나 트랙패드 두 손가락으로 시점을 바꿀 수 있어요.',
     '모찌가 화면 밖에 있으면 화살표를 따라가세요. 노란 표시는 모찌가 숨을 고르는 위치예요.',

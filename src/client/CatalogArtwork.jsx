@@ -188,7 +188,7 @@ const covers = {
 };
 
 export function CatalogArtwork({ modeId }) {
-  const { color, accent = color, scene, sprites } = covers[modeId] ?? covers.classic;
+  const { color, accent = color, scene, sprites } = covers[modeId === 'chase-versus' ? 'chase' : modeId] ?? covers.classic;
   return (
     <span className="catalog-artwork" aria-hidden="true" style={{ '--cover-color': color, '--cover-accent': accent }}>
       <img className="catalog-artwork-backdrop" src={scene} alt="" draggable="false" loading="lazy" />

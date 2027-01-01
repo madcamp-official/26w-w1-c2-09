@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { BACKGROUND_IDS, CAT_IDS, HAND_COLORS, findPartyMode } from '../game/modes.js';
+import { BACKGROUND_IDS, CAT_IDS, CHASE_VERSUS, HAND_COLORS, findPartyMode } from '../game/modes.js';
 import { applyRoundInput, clearRoundInput, createRound, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
+import { applyChaseInput, chasePhase, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound } from '../game/partyChase.js';
 import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
 import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
 
@@ -62,15 +63,17 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     const round = room.round;
     const catViewer = round?.players.some(({ role, id }) => role === 'cat' && id === viewer.id);
     const hideHands = catViewer && round.rules.targetPetMs;
-    const phase = round ? roundPhase(round, now) : 'waiting';
+    const chase = room.mode === CHASE_VERSUS;
+    const phase = round ? (chase ? chasePhase(round, now) : roundPhase(round, now)) : 'waiting';
     const rules = findPartyMode(room.mode);
     return {
       code: room.code, mode: room.mode, character: room.character, background: room.background,
       hostId: room.hostId, phase, roundId: room.roundId,
       startedInMs: phase === 'countdown' ? Math.max(0, round.startedAt - now) : 0,
-      remainingMs: round ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
-      cooldownMs: round ? Math.max(0, round.cooldownUntil - now) : 0,
+      remainingMs: round?.deadline != null ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
+      cooldownMs: round?.cooldownUntil != null ? Math.max(0, round.cooldownUntil - now) : 0,
       cat: round?.cat ?? null, result: round?.result ?? null, rankingSave: round?.rankingSave ?? null,
+      ...(chase && round ? { chase: { ...chaseSnapshot(round), ready: round.ready.has(viewer.id) } } : {}),
       turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
       coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
       audience: audienceState(round, viewer.id, now),
@@ -120,9 +123,11 @@ export function installRooms(api, normalizeNickname, saveRanking) {
 
   function beginRound(room, members, catId, now) {
     room.roundId += 1;
-    room.round = createRound(room.mode, members.filter(({ spectator }) => !spectator).map(({ id }, index) => ({
+    const players = members.filter(({ spectator }) => !spectator).map(({ id }, index) => ({
       id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
-    })), now);
+    }));
+    room.round = room.mode === CHASE_VERSUS ? createChaseRound(findPartyMode(room.mode), players, now)
+      : createRound(room.mode, players, now);
     room.round.rankingId = randomUUID();
     for (const member of members) member.seq = -1;
   }
@@ -193,15 +198,18 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       if (host?.left || (!host?.stream && now - host?.lastSeen > DISCONNECT_MS)) electActiveHost(room);
       return;
     }
+    const chase = room.mode === CHASE_VERSUS;
     for (const state of room.round.players) {
       const member = room.players.get(state.id);
       if (member.left || (!member.stream && now - member.lastSeen > DISCONNECT_MS)) {
-        stopPlayer(room.round, state, now, 'left');
+        if (chase) state.survived = false;
+        else stopPlayer(room.round, state, now, 'left');
       }
     }
-    stepRound(room.round, now);
+    if (chase) stepChaseRound(room.round, now);
+    else stepRound(room.round, now);
     if (room.round.result) {
-      persistRanking(room, room.round);
+      if (!chase) persistRanking(room, room.round);
       if (room.players.get(room.hostId)?.left) electActiveHost(room);
     }
   }
@@ -308,7 +316,10 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       const state = room.round?.players.find(({ id }) => id === player.id);
       if (state) {
         state.connected = false;
-        clearRoundInput(room.round, state);
+        if (room.mode === CHASE_VERSUS) {
+          state.chaseInput = null;
+          if (room.round.startedAt === null) room.round.ready.delete(player.id);
+        } else clearRoundInput(room.round, state);
       }
       broadcast(room);
     });
@@ -325,7 +336,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       player.stream?.end();
       if (!room.round || player.spectator) dropWaitingPlayer(room, player);
       else tickRoom(room, now);
-    } else if (action === 'color' && !room.round && !player.spectator) {
+    } else if (action === 'color' && !room.round && !player.spectator && room.mode !== CHASE_VERSUS) {
       if (!HAND_COLORS[color] || !Number.isInteger(color)
           || Array.from(room.players.values()).some((member) => member !== player && member.color === color)) {
         return fail(res, 409, '다른 손 색을 골라 주세요.');
@@ -341,9 +352,14 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       const spectatorCount = connected.filter(({ spectator }) => spectator).length;
       if (connected.length - spectatorCount < rules.min || spectatorCount < (rules.spectatorMin ?? 0)
           || connected.length !== room.players.size) {
-        return fail(res, 409, '시작하려면 필요한 집사와 관객이 모두 접속해야 해요.');
+        return fail(res, 409, room.mode === CHASE_VERSUS ? '고양이와 집사가 모두 접속해야 시작할 수 있어요.'
+          : '시작하려면 필요한 집사와 관객이 모두 접속해야 해요.');
       }
       beginRound(room, connected, rules.hasCatPlayer ? room.hostId : null, now);
+    } else if (action === 'chase-ready' && room.mode === CHASE_VERSUS && roundId === room.roundId && player.stream
+        && room.round && !room.round.result) {
+      tickRoom(room, now);
+      if (!room.round.result) readyChasePlayer(room.round, player.id, now);
     } else if (action === 'next' && host && room.round?.result && room.round.rules.targetPetMs && !room.firstHeat) {
       const connected = Array.from(room.players.values()).filter((member) => member.stream && !member.left);
       if (connected.length !== 2) return fail(res, 409, '두 명이 모두 접속해야 역할을 교대할 수 있어요.');
@@ -366,7 +382,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       if (!passRelay(room.round, state, now)) {
         return fail(res, 409, '내 차례에 1초 이상 쓰다듬고 손을 뗀 뒤 넘겨 주세요.');
       }
-    } else if ((action === 'warn' || action === 'fake') && roundId === room.roundId
+    } else if ((action === 'warn' || action === 'fake') && room.mode !== CHASE_VERSUS && roundId === room.roundId
         && room.round?.players.some(({ id, role }) => role === 'cat' && id === player.id)) {
       tickRoom(room, now);
       if (!warnCat(room.round, now, action === 'fake')) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
@@ -379,20 +395,28 @@ export function installRooms(api, normalizeNickname, saveRanking) {
 
   api.post('/api/rooms/:code/input', roomAuth, (req, res) => {
     const { room, player } = res.locals;
-    const { x, y, seq, down, roundId } = req.body ?? {};
-    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1
+    const { x, y, z, seq, down, roundId } = req.body ?? {};
+    const chase = room.mode === CHASE_VERSUS;
+    const validPoint = chase ? Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= 1 && Math.abs(z) <= 1
+      : Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    if (!validPoint
         || !Number.isSafeInteger(seq) || seq < 0 || typeof down !== 'boolean') {
-      return fail(res, 400, '손 위치를 확인해 주세요.');
+      return fail(res, 400, chase ? '이동 입력을 확인해 주세요.' : '손 위치를 확인해 주세요.');
     }
     const now = performance.now();
     const round = room.round;
-    if (round && !round.result && now >= round.startedAt && roundId === room.roundId && seq > player.seq && player.stream) {
+    if (round && !round.result && round.startedAt !== null && now >= round.startedAt
+        && roundId === room.roundId && seq > player.seq && player.stream) {
       tickRoom(room, now);
       if (round.result) broadcast(room, now);
       player.seq = seq;
       const state = round.players.find(({ id }) => id === player.id);
       if (state?.survived && !round.result) {
-        applyRoundInput(round, state, { x, y }, down, now);
+        if (chase) {
+          applyChaseInput(round, state, { x, z, down }, now);
+          if (round.result) broadcast(room, now);
+        }
+        else applyRoundInput(round, state, { x, y }, down, now);
       }
     }
     res.status(204).end();
