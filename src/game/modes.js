@@ -3,6 +3,7 @@
 export const SOLO_MODES = [
   { id: 'classic', name: '쓰다듬기', tab: '기본', cat: 'mochi', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.', signals: { warningScale: 0.9 } },
   { id: 'treat', name: '츄르 먹기', cat: 'gray', detail: '누른 곳으로 고양이가 바로 오고, 누른 채 끌면 따라와요. 츄르는 25점, 물고기는 30점! 받을 때마다 다음 간식이 더 빨라져요.' },
+  { id: 'water', name: '물 피하기', cat: 'siamese', detail: '방향키로 움직여 사방에서 오는 물방울을 피해요.' },
   { id: 'timed', name: '30초 타임어택', tab: '30초', cat: 'gray', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
   { id: 'tiger', name: '호랑이 출몰', tab: '호랑이', cat: 'siamese', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
   { id: 'hearts', name: '세 목숨', tab: '세 목숨', cat: 'siamese', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },

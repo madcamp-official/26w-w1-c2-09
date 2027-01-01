@@ -7,6 +7,7 @@ import track from '../assets/catalog/backgrounds/track.webp';
 import woods from '../assets/catalog/backgrounds/woods.webp';
 import hand from '../assets/hand-back.webp';
 import churu from '../assets/churu-packet.webp';
+import water from '../assets/water-drop.webp';
 import tiger from '../assets/tiger-walk-1.webp';
 import { findCharacter } from './characters.js';
 
@@ -49,6 +50,17 @@ const covers = {
       prop('fish', 82, 30, 28, { angle: 12 }),
       sprite(gray.turn, 54, 57, 56),
       sprite(churu, 31, 28, 7, { angle: -29 }),
+    ],
+  },
+  water: {
+    color: '#8fc3d8',
+    scene: garden,
+    sprites: [
+      sprite(siamese.turn, 50, 60, 54),
+      sprite(water, 20, 30, 20, { angle: -52 }),
+      sprite(water, 80, 24, 17, { angle: 48 }),
+      sprite(water, 84, 68, 21, { angle: 108 }),
+      sprite(water, 15, 74, 14, { angle: -112 }),
     ],
   },
   timed: {

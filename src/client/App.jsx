@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ArrowLeft, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
+import { WaterDodge } from './WaterDodge.jsx';
 import { MochiChase } from './MochiChase.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
@@ -242,7 +243,7 @@ export function App() {
     saveBackground(id);
   }
 
-  const Game = run?.mode.id === 'treat' ? ChuruCatch : LiveGame;
+  const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.id] ?? LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
