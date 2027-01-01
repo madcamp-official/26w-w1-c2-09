@@ -36,6 +36,7 @@ public sealed partial class MochiChaseGame
     private bool hadPartyInput;
     private bool lastPartyDown;
     private bool lastPartySprint;
+    private float partyTapUntil;
     private float nextPartyInput;
     private PartyState partyState;
 
@@ -88,7 +89,7 @@ public sealed partial class MochiChaseGame
         return Vector3.Distance(before, actor.position);
     }
 
-    private void UpdatePartyView()
+    private void UpdatePartyView(bool tapped)
     {
         if (partyState == null) return;
         var blend = 1 - Mathf.Exp(-24 * Time.unscaledDeltaTime);
@@ -113,9 +114,11 @@ public sealed partial class MochiChaseGame
         if (!space) spaceArmed = true;
         int right = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
         int forward = (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
-        var direction = chaseCamera.MoveDirection(right, forward);
-        bool down = !playingCat && space && spaceArmed;
-        bool sprint = ShiftHeld();
+        var direction = chaseCamera.MoveDirection(right + touchMove.x, forward + touchMove.y);
+        // Keep a brief tap long enough for the network input interval.
+        if (tapped) partyTapUntil = Time.unscaledTime + .12f;
+        bool down = !playingCat && ((space && spaceArmed) || touchAction || Time.unscaledTime < partyTapUntil);
+        bool sprint = SprintHeld();
         bool hasInput = direction.sqrMagnitude > 0 || down || sprint;
         if (!hasInput)
         {
@@ -136,6 +139,7 @@ public sealed partial class MochiChaseGame
         Input.ResetInputAxes();
         chaseCamera?.CancelLook();
         spaceArmed = false;
+        ClearTouchInput();
         if (hadPartyInput) SendPartyInput(Vector3.zero, false, false);
         hadPartyInput = false;
         lastPartyDown = false;
@@ -170,7 +174,7 @@ public sealed partial class MochiChaseGame
 
         DrawMochiIndicator();
         var hint = playingCat ? "시간이 끝날 때까지 집사를 피하세요."
-            : partyState.reachable ? "멈춰서 Space로 잡기" : "모찌를 따라가세요.";
+            : partyState.reachable ? (touchControls ? "멈춰서 잡기 버튼 누르기" : "멈춰서 Space로 잡기") : "모찌를 따라가세요.";
         GUI.Box(new Rect(18, 491, 844, 46), "");
         GUI.Label(new Rect(34, 501, 440, 30), hint);
     }

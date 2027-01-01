@@ -19,10 +19,24 @@
   margin: 0.45rem 0 0.8rem;
 }
 
+.chase-frame {
+  width: min(100%, max(290px, calc((100svh - 190px) * 1.6)));
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
 .chase-unity {
   display: block;
-  width: min(100%, max(290px, calc((100svh - 190px) * 1.6)));
+  width: 100%;
   aspect-ratio: 8 / 5;
-  margin-inline: auto;
   border: 0;
+}
+
+.chase-touch-hint { display: none; }
+
+@media (any-pointer: coarse) {
+  .chase-frame { width: min(100%, max(290px, calc((100svh - 290px) * 1.6))); }
+  .chase-unity { height: calc(62.5cqw + 100px); }
+  .chase-keyboard-hint { display: none; }
+  .chase-touch-hint { display: inline; }
 }
