@@ -249,6 +249,13 @@ Express가 빌드한 화면과 API를 함께 제공한다. 기본 주소는 [htt
 
 </details>
 
+
+### 미니게임 카드 이미지
+
+게임에 등장하는 고양이, 손, 츄르를 재사용해 각 모드를 표현했다. 카드에 넣은 발자국, 타이머, 트로피 등의 입체 일러스트는 Microsoft Fluent Emoji의 3D 에셋이다. 원본 PNG는 투명도를 유지하는 WebP로 변환했다. [일러스트 원본](https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets) · [MIT 라이선스](src/assets/catalog/props/LICENSE.txt)
+
+카드 배경 8종은 Kenney의 CC0 3D 모델을 배치해 WebP로 렌더링했다. [Furniture Kit](https://kenney.nl/assets/furniture-kit) · [Nature Kit](https://kenney.nl/assets/nature-kit) · [Food Kit](https://kenney.nl/assets/food-kit)
+
 ### 기술 스택
 
 | 분류 | 사용 기술 | 역할 |

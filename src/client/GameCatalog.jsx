@@ -1,8 +1,6 @@
 import { useRef } from 'react';
 import { ArrowUp, Check, Users } from 'lucide-react';
-import fallbackCover from '../assets/living-room.webp';
-
-const covers = import.meta.glob('../assets/catalog/*.webp', { eager: true, import: 'default', query: '?url' });
+import { CatalogArtwork } from './CatalogArtwork.jsx';
 
 export function modeCapacity(mode) {
   return mode.min === mode.max ? `${mode.max}인` : `${mode.min}–${mode.max}인`;
@@ -35,8 +33,7 @@ export function GameCatalog({ title, id, modes, selected, onSelect, action, setu
                 <button className="catalog-card" type="button" aria-pressed={active}
                   disabled={busy} onClick={() => pick(mode.id)}>
                   <span className="catalog-cover">
-                    <img src={covers[`../assets/catalog/${mode.id}.webp`] ?? fallbackCover}
-                      alt="" draggable="false" loading="lazy" />
+                    <CatalogArtwork modeId={mode.id} />
                     {active && <span className="catalog-card-check" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>}
                   </span>
                   <span className="catalog-card-caption">
