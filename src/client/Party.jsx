@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Copy, Hand, PawPrint, Play, RotateCcw, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Hand, KeyRound, PawPrint, Play, RotateCcw, Trophy, Users, Zap } from 'lucide-react';
 import { AUDIENCE_EFFECTS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { WalkingSprites } from './CatSprites.jsx';
+import { GameCatalog, modeCapacity } from './GameCatalog.jsx';
+import { GamePreferences } from './GamePreferences.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
 import handAsset from '../assets/hand-back.webp';
 
@@ -18,28 +20,40 @@ const colorStyle = (color) => ({
   '--hand-angle': HAND_COLORS[color].angle + 'deg',
 });
 
-function PartyEntry({ nickname, onNickname, character, background, onEnter, notice, initialMode }) {
-  const [mode, setMode] = useState(() => findPartyMode(initialMode)?.id ?? PARTY_MODES[0].id);
+function PartyEntry({
+  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange,
+  onEnter, notice, initialMode, onRank,
+}) {
+  const [modeId, setModeId] = useState(() => findPartyMode(initialMode)?.id ?? PARTY_MODES[0].id);
   const [code, setCode] = useState(inviteCode);
+  const [joining, setJoining] = useState(() => Boolean(inviteCode()));
   const [spectate, setSpectate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const working = useRef(false);
+  const joinForm = useRef(null);
+  const mode = findPartyMode(modeId);
 
-  async function enter(joining) {
+  useEffect(() => {
+    if (joining) joinForm.current?.scrollIntoView({ block: 'nearest' });
+  }, [joining]);
+
+  async function enter(event) {
+    event.preventDefault();
     if (working.current) return;
     const name = nickname.normalize('NFKC').trim();
     if (name.length < 2 || name.length > 20) {
       setError('닉네임은 2~20자로 입력해 주세요.');
       return;
     }
+
     working.current = true;
     setBusy(true);
     setError('');
     try {
       const session = joining
         ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name, spectator: spectate })
-        : await partyRequest('', { nickname: name, mode, character, background });
+        : await partyRequest('', { nickname: name, mode: modeId, character, background });
       onEnter(session);
     } catch (error) {
       setError(error.message);
@@ -49,44 +63,59 @@ function PartyEntry({ nickname, onNickname, character, background, onEnter, noti
     }
   }
 
+  function choose(id) {
+    setModeId(id);
+    setJoining(false);
+    setError('');
+  }
+
   return (
-    <div className="party-content">
-      <h1><Users aria-hidden="true" /> 함께하기</h1>
-      <div className="party-nickname">
-        <label htmlFor="party-nickname">닉네임</label>
-        <input id="party-nickname" value={nickname} minLength={2} maxLength={20} autoComplete="nickname"
-          onChange={(event) => onNickname(event.target.value)} disabled={busy} placeholder="예: 모찌집사" />
-      </div>
-      <div className="party-entry-grid">
-        <section className="party-panel">
-          <h2>방 만들기</h2>
-          <fieldset className="mode-list" disabled={busy}>
-            <legend className="sr-only">대결 모드</legend>
-            {PARTY_MODES.map(({ id, name, detail, min, max }) => (
-              <label className="mode-option" key={id}>
-                <input type="radio" name="party-mode" value={id} checked={mode === id} onChange={() => setMode(id)} />
-                <span><strong>{name} <small>{min === max ? max : min + '–' + max}인</small></strong><span>{detail}</span></span>
-              </label>
-            ))}
-          </fieldset>
-          <p className="party-setup">고양이 {findCharacter(character).name} · 배경 {findBackground(background).name}</p>
-          <button className="button button-primary" type="button" onClick={() => enter(false)} disabled={busy}><Play size={17} /> 방 만들기</button>
-        </section>
-        <form className="party-panel" onSubmit={(event) => { event.preventDefault(); enter(true); }}>
-          <h2>초대 코드로 참가</h2>
-          <label htmlFor="party-code">방 코드</label>
-          <input id="party-code" value={code} required minLength={6} maxLength={6} pattern="[A-Z2-9]{6}"
-            onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''))}
-            spellCheck={false} autoComplete="off" placeholder="6자리 코드" disabled={busy} />
-          {PARTY_MODES.some(({ spectatorMin }) => spectatorMin) && <label className="party-spectator-choice">
-            <input type="checkbox" checked={spectate} onChange={(event) => setSpectate(event.target.checked)} disabled={busy} />
-            관객으로 참가 · 관객 난입 모드
-          </label>}
-          <button className="button button-primary" disabled={busy}>방 참가</button>
-        </form>
-      </div>
-      {(error || notice) && <p role="alert" className="form-error">{error || notice}</p>}
-    </div>
+    <GameCatalog title="함께하기" id="party-catalog" modes={PARTY_MODES}
+      selected={joining ? null : modeId} onSelect={choose} busy={busy}
+      action={<button type="button" className="button catalog-secondary" disabled={busy} aria-controls="party-game-setup"
+        onClick={() => {
+          if (joining) joinForm.current?.scrollIntoView({ block: 'nearest' });
+          else setJoining(true);
+          setError('');
+        }}>
+        <KeyRound size={17} /> 코드로 참가
+      </button>}
+      setup={<form className="catalog-setup lobby-form" id="party-game-setup" ref={joinForm} onSubmit={enter}>
+        <div className="catalog-setup-heading">
+          <h2>{joining ? '초대 코드로 참가' : mode.name}</h2>
+          {!joining && <><span className="catalog-setup-capacity"><Users size={14} aria-hidden="true" /> {modeCapacity(mode)}</span>
+            <p>{mode.detail}</p></>}
+        </div>
+        <div className="catalog-field">
+          <label htmlFor="party-nickname">닉네임</label>
+          <input id="party-nickname" value={nickname} required minLength={2} maxLength={20} autoComplete="nickname"
+            onChange={(event) => { onNickname(event.target.value); setError(''); }}
+            disabled={busy} placeholder="예: 모찌집사" />
+        </div>
+        {joining ? (
+          <>
+            <div className="catalog-field">
+              <label htmlFor="party-code">방 코드</label>
+              <input id="party-code" value={code} required minLength={6} maxLength={6} pattern="[A-Z2-9]{6}"
+                onChange={(event) => { setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, '')); setError(''); }}
+                spellCheck={false} autoComplete="off" placeholder="6자리 코드" disabled={busy} />
+            </div>
+            {PARTY_MODES.some(({ spectatorMin }) => spectatorMin) && <label className="party-spectator-choice">
+              <input type="checkbox" checked={spectate} onChange={(event) => setSpectate(event.target.checked)} disabled={busy} />
+              관객으로 참가 · 관객 난입 모드
+            </label>}
+          </>
+        ) : <GamePreferences characterId={character} onCharacterChange={onCharacterChange}
+          backgroundId={background} onBackgroundChange={onBackgroundChange} busy={busy} />}
+        {(error || notice) && <p role="alert" className="form-error">{error || notice}</p>}
+        <button className="button button-primary catalog-primary" disabled={busy}>
+          {joining ? <KeyRound size={17} /> : <Play size={17} fill="currentColor" />}
+          {busy ? '연결 중…' : joining ? '방 참가' : '방 만들기'}
+        </button>
+        {!joining && <button className="text-button catalog-rank-link" type="button" disabled={busy}
+          onClick={() => onRank(modeId)}><Trophy size={15} /> 이 게임 랭킹 보기</button>}
+      </form>}
+    />
   );
 }
 
@@ -488,7 +517,9 @@ function PartyResult({ room, me, command, connected, leave, onRank }) {
   );
 }
 
-export function Party({ nickname, onNickname, character, background, onBack, onRank, initialMode }) {
+export function Party({
+  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange, onRank, initialMode,
+}) {
   const [session, setSession] = useState(() => savedRoom(inviteCode()));
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -546,27 +577,30 @@ export function Party({ nickname, onNickname, character, background, onBack, onR
     partyRequest('/input', { ...point, down, seq: ++sequence.current, roundId: room.roundId }, session).catch(() => {});
   }
 
+  if (!session) {
+    return (
+      <PartyEntry initialMode={initialMode} nickname={nickname} onNickname={onNickname}
+        character={character} onCharacterChange={onCharacterChange} background={background}
+        onBackgroundChange={onBackgroundChange} notice={error} onRank={onRank}
+        onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
+    );
+  }
+
   return (
     <div className="arcade-board party-board">
       <div className="party-shell">
-        <button className="text-button party-back" onClick={() => { if (session) leave(); else onBack(); }}>
-          <ArrowLeft size={17} />{session ? '방 나가기' : '시작 화면'}
-        </button>
-        {!session ? (
-          <PartyEntry initialMode={initialMode} nickname={nickname} onNickname={onNickname} character={character} background={background} notice={error}
-            onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
-        ) : (
-          <div className="party-content">
-            <h1><Hand aria-hidden="true" />{room ? findPartyMode(room.mode).name : '방에 연결 중'}</h1>
-            {!connected && <p role="status" className="party-setup">연결을 기다리고 있어요…</p>}
-            {error && <p role="alert" className="form-error">{error}</p>}
-            {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} />}
-            {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
-              <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
-            )}
-            {room?.phase === 'finished' && <PartyResult onRank={onRank} room={room} me={session.playerId} command={command} connected={connected} leave={leave} />}
-          </div>
-        )}
+        <button className="text-button party-back" onClick={leave}><ArrowLeft size={17} /> 방 나가기</button>
+        <div className="party-content">
+          <h1><Hand aria-hidden="true" />{room ? findPartyMode(room.mode).name : '방에 연결 중'}</h1>
+          {!connected && <p role="status" className="party-setup">연결을 기다리고 있어요…</p>}
+          {error && <p role="alert" className="form-error">{error}</p>}
+          {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} />}
+          {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
+            <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
+          )}
+          {room?.phase === 'finished' && <PartyResult onRank={onRank} room={room} me={session.playerId} command={command}
+            connected={connected} leave={leave} />}
+        </div>
       </div>
     </div>
   );

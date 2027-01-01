@@ -153,64 +153,12 @@ h1, h2, p { margin: 0; }
   box-shadow: 0 6px 0 #d2dfbf, 0 17px 35px #4b5e3324;
 }
 
-.arcade-play {
-  min-width: 0;
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  padding: 24px clamp(16px, 4vw, 48px) 17px;
-  border: 2px solid #6f9463;
-  border-radius: 25px;
-  background: #fffaf0;
-  box-shadow: 0 5px 0 #a8be92;
-}
-
-.arcade-play h1 {
-  color: #315a3c;
-  font-size: clamp(51px, 7vw, 80px);
-  line-height: .99;
-  letter-spacing: -.09em;
-}
-.arcade-play h1 em { color: #b44529; }
-.arcade-description { margin-top: 10px; color: #685345; font-size: 14px; font-weight: 700; }
-
-.arcade-portrait {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 270px);
-  height: 203px;
-  isolation: isolate;
-}
-.arcade-portrait::before {
-  content: '';
-  position: absolute;
-  width: 158px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fae9bf;
-  border: 2px solid #f3d998;
-}
 .mochi-portrait { position: relative; display: block; }
 .mochi-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.arcade-portrait > img, .arcade-portrait .mochi-portrait {
-  position: relative;
-  object-fit: contain;
-  height: 202px;
-  width: 202px;
-  transform-origin: 50% 90%;
-  animation: breathe 3s ease-in-out infinite;
-}
-.arcade-paw { position: absolute; width: 26px; height: 26px; color: #dcb16e; stroke-width: 1.7; }
-.arcade-paw--left { left: 6%; bottom: 31%; transform: rotate(-17deg); }
-.arcade-paw--right { right: 6%; top: 28%; transform: rotate(17deg) scale(.76); }
-.arcade-help { margin-top: 9px; font-size: 13px; }
-
 h1 { font-weight: 900; font-size: clamp(32px, 4.5vw, 58px); line-height: 1.12; letter-spacing: -.07em; }
 h1 em { color: var(--accent); font-style: normal; }
 .ranking-page-head p { color: var(--muted); margin-top: 11px; font-size: 15px; line-height: 1.5; }
 
-.arcade-board--start { width: min(100%, 520px); }
 .arcade-board--game { width: min(100%, 960px); padding: clamp(12px, 1.8vw, 22px); }
 
 .game-cabinet {
@@ -600,18 +548,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .background-option input:checked ~ img { border-color: #315a3c; box-shadow: 0 0 0 2px #315a3c; }
 .background-option input:checked ~ span { color: #315a3c; }
 .background-option input:focus-visible ~ img { outline: 3px solid var(--accent); outline-offset: 3px; }
-.start-button {
-  min-height: 53px;
-  width: 100%;
-  margin: 3px 0 4px;
-  font-size: 18px;
-  border-radius: 14px;
-  background: #b64324;
-  border: 2px solid #a13a22;
-  box-shadow: 0 4px 0 #7d2b19;
-}
-.start-button:hover:not(:disabled) { border-color: var(--accent-dark); }
-.start-button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #7d2b19; }
+
 .game-hint {
   color: #fff9f1;
   background: #3f2c22ed;
@@ -832,12 +769,6 @@ h1 em { color: var(--accent); font-style: normal; }
 
 @media (max-width: 690px) {
   .arcade-board { padding: 15px; }
-  .arcade-play { padding-top: 21px; }
-  .arcade-portrait { height: 168px; }
-  .arcade-portrait > img, .arcade-portrait .mochi-portrait { width: 164px; height: 164px; }
-  .arcade-portrait::before { width: 128px; }
-  .arcade-paw--left { left: 10%; }
-  .arcade-paw--right { right: 10%; }
 }
 
 @media (max-width: 475px) {
@@ -869,9 +800,6 @@ h1 em { color: var(--accent); font-style: normal; }
   .cat-target { width: 77%; min-width: 223px; bottom: 12.5%; }
   .scene-action { bottom: 13px; }
   .arcade-board { border-radius: 22px; padding: 11px; background-size: 33px 33px; }
-  .arcade-play { border-radius: 19px; padding-bottom: 13px; }
-  .arcade-description { font-size: 13px; }
-  .start-button { min-height: 48px; }
   .side-card { border-radius: 15px; }
   .personal, .ranking-preview { padding-inline: 11px; }
   .personal-mochi { right: -22px; width: 110px; height: 110px; bottom: -21px; }
