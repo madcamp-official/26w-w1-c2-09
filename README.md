@@ -184,6 +184,15 @@ npm start
 
 Express가 빌드한 화면과 API를 함께 제공한다. 기본 주소는 [http://127.0.0.1:3000](http://127.0.0.1:3000)이다. 배포 환경에서 외부 접속이 필요하면 `HOST=0.0.0.0`을 설정하고, `NODE_ENV=production`으로 실행할 때는 `JWT_SECRET`을 지정한다.
 
+### Cloudflare Named Tunnel로 함께하기
+
+1. 위의 배포용 명령으로 Express 서버를 띄운다. 같은 컴퓨터의 `cloudflared`를 쓸 때는 기본 바인딩인 `127.0.0.1`을 사용한다.
+2. Cloudflare에서 Named Tunnel을 만들고, 대시보드가 안내하는 명령으로 이 컴퓨터의 `cloudflared`를 연결한다. 터널 토큰은 터널이 실행되는 컴퓨터에서 보관한다. [Cloudflare Tunnel 설정](https://developers.cloudflare.com/tunnel/get-started/)
+3. 터널의 **Routes → Add route → Published application**에서 사용할 하위 도메인을 고르고 서비스 URL을 `http://127.0.0.1:3000`으로 설정한다.
+4. PC에서 공개 HTTPS 주소로 들어가 방을 만든다. 휴대폰에서 같은 주소의 초대 링크를 열어 참가하고, 대기실 인원 표시와 경기 중 움직임을 확인한다.
+
+함께하기의 `/api/rooms/:code/events`는 SSE로 방 상태를 전송한다. Cloudflare Quick Tunnel은 SSE를 지원하지 않는다. [Cloudflare Quick Tunnel 제한](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#limitations)
+
 ### Railway 배포와 모찌 술래잡기 Web 빌드
 
 - `public/mochi-chase/`의 압축된 Unity Web 빌드를 Git에 함께 커밋한다. 새로 클론한 환경에서 `npm ci`와 `npm run dev`만 실행해도 혼자 하기의 모찌 술래잡기 카드를 열 수 있다.

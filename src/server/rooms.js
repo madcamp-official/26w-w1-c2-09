@@ -117,7 +117,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
   function broadcast(room, now = performance.now()) {
     for (const player of room.players.values()) {
       if (player.stream && !player.stream.destroyed && !player.stream.writableEnded && player.stream.writableLength < 32_768) {
-        player.stream.write(JSON.stringify(roomState(room, now, player)) + '\n');
+        player.stream.write(`data: ${JSON.stringify(roomState(room, now, player))}\n\n`);
       }
     }
   }
@@ -327,7 +327,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     const state = room.round?.players.find(({ id }) => id === player.id);
     if (state) state.connected = true;
     previous?.end();
-    res.set({ 'Content-Type': 'application/x-ndjson', 'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store, no-transform' });
+    res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store, no-transform' });
     res.flushHeaders();
     res.on('close', () => {
       if (player.stream !== res) return;

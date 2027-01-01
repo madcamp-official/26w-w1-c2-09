@@ -49,21 +49,29 @@ export async function partyRequest(path, body, session, keepalive = false) {
 }
 
 export async function watchRoom(session, signal, onState) {
-  const response = await fetch(endpoint('/events', session), { headers: authHeaders(session), signal });
+  const response = await fetch(endpoint('/events', session), {
+    headers: { Accept: 'text/event-stream', ...authHeaders(session) }, signal,
+  });
   if (response.status === 404 || response.status === 403) return false;
   if (!response.ok || !response.body) throw new Error('방 연결이 끊겼어요.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  const eventData = [];
   try {
     while (!signal.aborted) {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
+      const lines = buffer.split(/\r?\n/);
       buffer = lines.pop();
       for (const line of lines) {
-        if (line) onState(JSON.parse(line));
+        if (line === '') {
+          if (eventData.length) onState(JSON.parse(eventData.join('\n')));
+          eventData.length = 0;
+        } else if (line.startsWith('data:')) {
+          eventData.push(line.slice(5).replace(/^ /, ''));
+        }
       }
     }
   } finally {
