@@ -5,6 +5,7 @@ import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
+import { ModeGuide } from './GameGuide.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { PartyChaseArena } from './MochiChase.jsx';
@@ -21,6 +22,9 @@ const colorStyle = (color) => ({
   '--hand-color': HAND_COLORS[color].hex,
   '--hand-angle': HAND_COLORS[color].angle + 'deg',
 });
+
+// 술래잡기는 Unity 화면에서 진행해서 배경을 고르지 않는다.
+const CHASE_BACKGROUND = 'white-bedroom';
 
 function PartyEntry({
   nickname, onNickname, background, onBackgroundChange,
@@ -51,7 +55,7 @@ function PartyEntry({
     try {
       const session = joining
         ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name, spectator: spectate })
-        : await partyRequest('', { nickname: name, mode: modeId, background: chase ? 'living-room' : background });
+        : await partyRequest('', { nickname: name, mode: modeId, background: chase ? CHASE_BACKGROUND : background });
       onEnter(session);
     } catch (error) {
       setError(error.message);
@@ -86,7 +90,7 @@ function PartyEntry({
   }
 
   return (
-    <GameIntro {...(joining ? { title: '코드로 참가' } : { mode, background: chase ? 'living-room' : background })}
+    <GameIntro {...(joining ? { title: '코드로 참가' } : { mode, background: chase ? CHASE_BACKGROUND : background })}
       onBack={() => open(null)} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={enter}>
         <div className="catalog-field">
@@ -114,10 +118,7 @@ function PartyEntry({
           <button className="intro-start" disabled={busy}>
             {busy ? '연결 중…' : joining ? '방 참가' : '방 만들기'}
           </button>
-          {!joining && <>
-            <button type="button" className="intro-link" onClick={() => onHelp(modeId)}>게임 방법</button>
-            {mode.ranked !== false && <button type="button" className="intro-link" disabled={busy} onClick={() => onRank(modeId)}>랭킹</button>}
-          </>}
+          {!joining && mode.ranked !== false && <button type="button" className="intro-link" disabled={busy} onClick={() => onRank(modeId)}>랭킹</button>}
         </div>
       </form>}
     />
@@ -194,7 +195,7 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
       )}
       <p className="party-setup">{rules.spectatorMin ? `집사 ${playerCount}명 · 관객 ${audienceCount}명`
         : `${room.players.length}/${rules.max}명`} · {rules.detail}</p>
-      <button type="button" className="text-button party-guide" onClick={() => onHelp(room.mode)}>
+      <button type="button" className="text-button party-guide" onClick={onHelp}>
         <CircleHelp size={16} /> 이 게임 방법 보기
       </button>
       {rules.spectatorMin && !allPresent && <p className="party-setup">집사 2명과 관객 1명이 모이면 시작할 수 있어요.</p>}
@@ -554,6 +555,8 @@ export function Party({
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
+  // 방에 들어오면 대기실에서 그 게임의 방법을 한 번 띄운다. 게임이 시작되면 저절로 닫힌다.
+  const [guideOpen, setGuideOpen] = useState(false);
   const sequence = useRef(Date.now() * 1_000);
 
   useEffect(() => {
@@ -585,6 +588,9 @@ export function Party({
     return () => { abort.abort(); clearTimeout(retry); };
   }, [session]);
 
+  const started = Boolean(room) && room.phase !== 'waiting';
+  useEffect(() => { if (started) setGuideOpen(false); }, [started]);
+
   async function command(action, extra = {}) {
     setError('');
     try {
@@ -612,7 +618,7 @@ export function Party({
       <PartyEntry key={visit} initialMode={initialMode} invited={visit === 0} nickname={nickname} onNickname={onNickname}
         background={background}
         onBackgroundChange={onBackgroundChange} notice={error} onRank={onRank} onHelp={onHelp}
-        onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
+        onEnter={(next) => { rememberRoom(next); setError(''); setGuideOpen(true); setSession(next); }} />
     );
   }
 
@@ -624,7 +630,7 @@ export function Party({
           <h1><Hand aria-hidden="true" />{room ? findPartyMode(room.mode).name : '방에 연결 중'}</h1>
           {!connected && <p role="status" className="party-setup">연결을 기다리고 있어요…</p>}
           {error && <p role="alert" className="form-error">{error}</p>}
-          {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={onHelp} />}
+          {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={() => setGuideOpen(true)} />}
           {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
             room.mode === CHASE_VERSUS
               ? <PartyChaseArena key={room.roundId} room={room} me={session.playerId}
@@ -635,6 +641,7 @@ export function Party({
             connected={connected} leave={leave} />}
         </div>
       </div>
+      {guideOpen && room?.phase === 'waiting' && <ModeGuide modeId={room.mode} onClose={() => setGuideOpen(false)} />}
     </div>
   );
 }

@@ -32,7 +32,6 @@ export function StartScreen({
         {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
         <div className="intro-buttons">
           <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
-          <button type="button" className="intro-link" onClick={onHelp}>게임 방법</button>
         </div>
       </form>}>
       {children}

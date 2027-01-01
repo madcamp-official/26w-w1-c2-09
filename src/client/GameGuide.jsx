@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleAlert, Hand, KeyRound, Move, Play, Timer, Users } from 'lucide-react';
-import { BONUS_NOTE, MODE_GUIDE } from '../game/guide.js';
-import { PARTY_MODES, SOLO_MODES } from '../game/modes.js';
+import { BONUS_NOTE, MODE_GUIDE, MODE_SUMMARY } from '../game/guide.js';
+import { CHASE_VERSUS, PARTY_MODES, SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { modeCapacity } from './GameCatalog.jsx';
 import { Dialog } from './ui.jsx';
@@ -29,27 +29,36 @@ const sections = {
   },
 };
 
-function ModeRules({ mode }) {
+// 쓰다듬기 규칙이 없는 게임. 나머지는 기본 규칙을 먼저 보여준다.
+const WITHOUT_BASICS = ['treat', 'lullaby', 'chase', CHASE_VERSUS];
+
+// 고른 게임 하나의 방법만 보여주는 팝업. onStart를 주면 시작 버튼이 게임으로 이어진다.
+export function ModeGuide({ modeId, onClose, onStart }) {
+  const confirm = useRef(null);
+  const mode = findPartyMode(modeId) ?? findSoloMode(modeId);
+  const basics = WITHOUT_BASICS.includes(mode.id) ? [] : MODE_SUMMARY.classic;
+  // 닉네임에서 엔터로 넘어온 뒤 한 번 더 누르면 바로 시작되게 한다.
+  useEffect(() => { confirm.current.focus(); }, []);
   return (
-    <ul>
-      {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
-    </ul>
+    <Dialog title={`${mode.name} 방법`} kind="dialog-mode" onClose={onClose}>
+      <span className="mode-guide-cover"><CatalogArtwork modeId={mode.id} /></span>
+      {basics.length > 0 && <ul className="mode-guide-basics">{basics.map((rule) => <li key={rule}>{rule}</li>)}</ul>}
+      <ul className="mode-guide-rules">
+        {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
+      </ul>
+      {mode.combo && <p className="help-note">{BONUS_NOTE.solo}</p>}
+      <button ref={confirm} type="button" className="intro-start mode-guide-confirm" onClick={onStart ?? onClose}>
+        {onStart ? '시작' : '확인'}
+      </button>
+    </Dialog>
   );
 }
 
-export function GameGuide({ modeId, section, onClose }) {
+// 게임 목록에서 여는 전체 안내
+export function GameGuide({ section, onClose }) {
   const [tab, setTab] = useState(section);
-  const selected = sections[section].modes.find((mode) => mode.id === modeId);
-  if (selected) {
-    return (
-      <Dialog title={`${selected.name} 게임 방법`} kind="dialog-guide" onClose={onClose}>
-        <div className="guide-modes"><ModeRules mode={selected} /></div>
-        <button className="button button-primary dialog-confirm" onClick={onClose}>확인</button>
-      </Dialog>
-    );
-  }
-
   const { modes, steps } = sections[tab];
+
   return (
     <Dialog title="게임 방법" kind="dialog-guide" onClose={onClose}>
       <div className="guide-tabs" role="group" aria-label="게임 종류">
@@ -79,7 +88,9 @@ export function GameGuide({ modeId, section, onClose }) {
               {mode.max && <span className="guide-capacity">{modeCapacity(mode)}</span>}
               <ChevronDown size={17} aria-hidden="true" />
             </summary>
-            <ModeRules mode={mode} />
+            <ul>
+              {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
+            </ul>
           </details>
         ))}
       </div>

@@ -24,7 +24,7 @@
 - 닉네임으로 게임 시작, 첫 판 안내, 결과 확인과 다시 하기
 - 모찌의 좌우 걷기와 방향 전환, 따라가며 쓰다듬기, 단계 통과·재시도·들킴 판정
 - 단계별 짜증 신호, 가짜 신호, 아슬아슬 보너스
-- 거실·하얀 침실·숲·카페·선룸·달빛 방 배경 선택, DB 기록 저장, 모찌 랭킹
+- 하얀 침실·숲·카페·선룸·달빛 방 배경 선택, DB 기록 저장, 모찌 랭킹
 
 **확장 · 현재 구현**
 
@@ -47,9 +47,9 @@
 
 | 기능 | 설명 | 범위 |
 | --- | --- | --- |
-| 게임 방법 | 혼자 하기와 함께하기 탭, 대결 대기실에서 모드별 규칙을 본다. | 현재 구현 |
+| 게임 방법 | 게임 목록에서는 전체 안내를 본다. 게임을 시작하기 전과 방에 들어왔을 때는 고른 게임의 방법만 팝업으로 뜬다. | 현재 구현 |
 | 닉네임으로 시작 | 게임을 고르면 열리는 게임별 화면에서 설명을 보고 2~20자 닉네임을 입력한 뒤 플레이한다. | 현재 구현 |
-| 배경 선택 | 거실, 하얀 침실, 숲, 카페, 선룸, 달빛 방 중에서 고른다. | 현재 구현 |
+| 배경 선택 | 하얀 침실, 숲, 카페, 선룸, 달빛 방 중에서 고른다. | 현재 구현 |
 | 움직이는 모찌 쓰다듬기 | 모찌가 발을 번갈아 디디며 이동하고, 방향이 바뀌면 몸을 돌린다. 모찌를 누른 채 따라간다. | 현재 구현 |
 | 꼬리와 할퀴기 | 모찌가 꼬리를 살랑거리고, 짜증 신호가 나오면 더 빠르게 흔든다. 들키면 앞발로 화면을 할퀸 뒤 결과를 보여준다. | 현재 구현 |
 | 단계 통과·재시도 | 돌아볼 때 손이 모찌에서 떨어져 있으면 누적 쓰다듬기 시간으로 다음 단계 또는 재시도를 결정한다. | 현재 구현 |
@@ -240,14 +240,10 @@ Express가 빌드한 화면과 API를 함께 제공한다. 기본 주소는 [htt
 
 ### 라이선스
 
-초기 계획에서는 MIT License 적용을 예정했다. 거실·모찌·손등은 ImageGen으로 제작했고, 하얀 침실은 코드로 구성한 3D 장면을 렌더링했다. [모찌 외형 참고 자료](https://m.blog.naver.com/roundbri/221587352998)
+초기 계획에서는 MIT License 적용을 예정했다. 모찌·손등은 ImageGen으로 제작했고, 배경 5종은 코드로 구성한 3D 장면을 렌더링했다. [모찌 외형 참고 자료](https://m.blog.naver.com/roundbri/221587352998)
 
 <details>
 <summary>이미지 생성 프롬프트</summary>
-
-**거실**
-
-> Use case: stylized-concept. Create an original 16:10 landscape background plate for the cozy Korean browser game 쓰담쓰담, pure environment artwork. A beautifully detailed 3D cartoon living room for a virtual pet, like a tactile hand-crafted animated playset with soft bevels, honey oak, and cloth textures. Eye-level camera from across the room, roomy wide lens, gentle perspective. Lower 40% is uncluttered honey-oak floor with a large woven round light buttercream rug centered, on which a cat will later be composited. Upper left big rounded window with warm late-afternoon sun filtering through apricot curtains onto furniture, soft mint-green wall with simple painted trim, rounded sage fabric sofa anchored along the upper right, one muted coral cushion, plants, a wall shelf with a few books, small peach cat paw print picture. Rich warm natural lighting, radiant cream reflections, soft ambient shadows at contact points, visually legible well-balanced composition, premium 3D game art. Softer and cozier than a plastic render, colors teal-sage, pale warm yellow, honey wood and apricot. Maintain generous clear center and foreground for the character and HUD. Whole canvas is the room, no external frame, no cat, no people, no letters, no UI, no trademarks, no watermarks. This is a newly designed room.
 
 **모찌**
 
@@ -392,7 +388,7 @@ flowchart TD
 | 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
 | --- | --- | --- | --- |
 | 게임 목록 | 게임 카드 | 카드를 눌러 게임별 화면을 연다. | — |
-| 게임별 화면 | 게임 그림과 제목, 설명, 닉네임, 배경 선택, 상위 5판 | 설명을 보고 닉네임을 입력해 시작하거나 랭킹을 확인한다. | 거실·하얀 침실·숲·카페·선룸·달빛 방 |
+| 게임별 화면 | 게임 그림과 제목, 설명, 닉네임, 배경 선택, 상위 5판 | 설명을 보고 닉네임을 입력해 시작하거나 랭킹을 확인한다. | 하얀 침실·숲·카페·선룸·달빛 방 |
 | 게임 | 걷는 모찌, 손등 커서, 단계·점수, 💢, **보너스!** | 모찌를 누른 채 따라가고 돌아보기 전에 손을 뗀다. | 포인터가 모찌에서 벗어나면 득점이 멈춘다. |
 | 결과 | 이번 점수, 내 최고 기록, 저장 상태 | 다시 하거나 시작 화면·랭킹으로 돌아간다. | 저장 실패 시 재시도 가능 |
 | 랭킹 | 닉네임, 날짜·시간, 점수 | 모드를 선택하고 상위 20판을 조회한다. | 역할별 모드는 역할을 선택한다. |
