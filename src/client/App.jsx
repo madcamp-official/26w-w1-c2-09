@@ -299,7 +299,7 @@ export function App() {
       {dialog === 'help' && (
         <Dialog title="게임 방법" onClose={() => setDialog(null)}>
           <Steps />
-          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호부터 돌아보기까지는 1단계 1초이고, 다음 단계마다 직전보다 10% 짧아져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요. 기록은 각 미니게임의 랭킹에 올라가요.</p>
+          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호부터 돌아보기까지는 클래식 1단계 기준 0.9초이고, 다음 단계마다 직전보다 10% 짧아져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요. 기록은 각 미니게임의 랭킹에 올라가요.</p>
           <button className="button button-primary dialog-confirm" onClick={() => setDialog(null)}>확인</button>
         </Dialog>
       )}

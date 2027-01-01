@@ -1,5 +1,5 @@
 export const SOLO_MODES = [
-  { id: 'classic', name: '클래식', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.' },
+  { id: 'classic', name: '클래식', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.', signals: { warningScale: 0.9 } },
   { id: 'treat', name: '츄르 줍기', detail: '누른 곳으로 고양이가 걸어가고, 드래그해서 옮길 수도 있어요. 츄르를 받으면 25점과 함께 다음 츄르가 더 빨라져요.' },
   { id: 'timed', name: '30초 타임어택', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
   { id: 'tiger', name: '호랑이 출몰', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
