@@ -312,11 +312,31 @@
   border: 2px solid #ffe4a4; border-radius: 50%; box-shadow: 0 0 0 1px #634229a8;
 }
 .churu-bonus {
-  z-index: 4; display: inline-flex; align-items: center; gap: 5px; translate: -50% -110%;
-  padding: 5px 9px; border: 1px solid #bc8142; border-radius: 999px;
-  background: #ffebbc; color: #733913; font-size: 13px; font-weight: 900; white-space: nowrap;
-  box-shadow: 0 2px 0 #a65d2d; animation: bonus-pop .28s ease-out both;
+  --pop: #f2603c;
+  z-index: 5; display: grid; place-items: center; translate: -50% calc(-50% - 36px);
+  color: var(--pop); font-size: clamp(15px, 3.8vw, 19px); font-weight: 900; line-height: 1; letter-spacing: -.04em;
+  -webkit-text-stroke: 4px #fffdf6; paint-order: stroke fill; filter: drop-shadow(0 2px 2px #4a251466);
+  animation: churu-score .85s cubic-bezier(.2, .8, .3, 1) both;
 }
+.churu-bonus--fish { --pop: #1f7fe8; }
+/* 숫자 뒤에서 퍼지는 점들 */
+.churu-bonus::before {
+  content: ""; position: absolute; z-index: -1; width: 3px; aspect-ratio: 1; border-radius: 50%; color: #ffd257;
+  animation: churu-burst .5s ease-out both;
+}
+@keyframes churu-score {
+  0% { opacity: 0; transform: scale(.4) rotate(-8deg); }
+  22% { opacity: 1; transform: scale(1.18) rotate(-5deg); }
+  38% { transform: scale(1) rotate(-5deg); }
+  65% { opacity: 1; transform: translateY(-6px) rotate(-5deg); }
+  100% { opacity: 0; transform: translateY(-16px) rotate(-5deg); }
+}
+@keyframes churu-burst {
+  from { opacity: 1; box-shadow: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  60% { opacity: 1; }
+  to { opacity: 0; box-shadow: 0 -17px, 21px -10px, 21px 10px, 0 17px, -21px 10px, -21px -10px; }
+}
+@media (prefers-reduced-motion: reduce) { .churu-bonus { animation: none; } .churu-bonus::before { display: none; } }
 .scene .churu-action { bottom: 1.5%; pointer-events: none; }
 .churu-action .game-hint { font-size: clamp(10px, 2.8vw, 13px); padding-block: 4px; }
 

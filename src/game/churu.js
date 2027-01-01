@@ -1,22 +1,33 @@
 import { advanceCatGait } from './walk.js';
 
-export const CHURU_POINTS = 25;
 export const CHURU_FLOOR = 0.90;
 export const CHURU_START_MS = 1_500;
 export const CHURU_FALL_MS = 2_400;
 export const CHURU_MIN_FALL_MS = 950;
 export const CHURU_NEXT_MS = 550;
 
-// height는 경기장 높이에 대한 비율, minHeight는 작은 화면에서 지키는 최소 높이(px), aspect는 너비 / 높이
+// height는 경기장 높이에 대한 비율, minHeight는 작은 화면에서 지키는 최소 높이(px), aspect는 너비 / 높이, points는 받았을 때의 점수
 export const TREATS = {
-  churu: { height: 0.17, minHeight: 54, aspect: 48 / 245 },
-  fish: { height: 0.13, minHeight: 46, aspect: 1 },
+  churu: { height: 0.17, minHeight: 54, aspect: 48 / 245, points: 25 },
+  fish: { height: 0.11, minHeight: 40, aspect: 1, points: 30 },
 };
 const FISH_CHANCE = 0.4;
+const BONUS_MS = 850;
 const LANES = [0.22, 0.77, 0.51, 0.32, 0.72];
 
 export function churuFallTime(caught) {
   return Math.max(CHURU_MIN_FALL_MS, Math.round(CHURU_FALL_MS * 0.92 ** caught));
+}
+
+// 이 점수를 얻으려면 적어도 몇 개를 받아야 하는지 구한다. 첫 간식은 항상 츄르이고, 나올 수 없는 점수는 null이다.
+export function fewestTreats(score) {
+  const { churu, fish } = TREATS;
+  if (score === 0) return 0;
+  for (let fishes = Math.floor((score - churu.points) / fish.points); fishes >= 0; fishes -= 1) {
+    const rest = score - fishes * fish.points;
+    if (rest % churu.points === 0) return fishes + rest / churu.points;
+  }
+  return null;
 }
 
 export class ChuruGame {
@@ -26,6 +37,7 @@ export class ChuruGame {
     // 간식 이미지가 준비되어 start가 불리기 전에는 떨어뜨리지 않는다.
     this.dropAt = Infinity;
     this.caught = 0;
+    this.score = 0;
     this.bonus = null;
     this.bonusUntil = 0;
     this.result = null;
@@ -49,7 +61,7 @@ export class ChuruGame {
         y: CHURU_FLOOR * fall - packetHeight / 2,
       };
       if (progress >= 1) {
-        this.result = { score: this.caught * CHURU_POINTS, treats: this.caught, reason: 'churu-missed' };
+        this.result = { score: this.score, treats: this.caught, reason: 'churu-missed' };
       } else if (cat && width > 0 && height > 0) {
         const halfHeight = packetHeight * height / 2;
         const halfWidth = halfHeight * treat.aspect;
@@ -57,9 +69,10 @@ export class ChuruGame {
           && Math.abs(cat.y - packet.y) * height <= halfHeight + catWidth * 0.26;
         if (touches) {
           this.caught += 1;
+          this.score += treat.points;
           this.kind = this.random() < FISH_CHANCE ? 'fish' : 'churu';
-          this.bonus = packet;
-          this.bonusUntil = now + 650;
+          this.bonus = { ...packet, points: treat.points };
+          this.bonusUntil = now + BONUS_MS;
           this.dropAt = now + CHURU_NEXT_MS;
           packet = null;
         }
@@ -67,7 +80,7 @@ export class ChuruGame {
     }
     return {
       packet, bonus: now < this.bonusUntil ? this.bonus : null,
-      caught: this.caught, score: this.caught * CHURU_POINTS, result: this.result,
+      caught: this.caught, score: this.score, result: this.result,
     };
   }
 }

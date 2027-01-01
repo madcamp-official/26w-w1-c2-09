@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Fish, PawPrint, Sparkles } from 'lucide-react';
-import { CHURU_FLOOR, CHURU_POINTS, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
+import { Fish, PawPrint } from 'lucide-react';
+import { CHURU_FLOOR, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
 import { CatRest } from '../game/walk.js';
 import packetAsset from '../assets/churu-packet.webp';
 import fishAsset from '../assets/catalog/props/fish.webp';
@@ -156,8 +156,9 @@ export function ChuruCatch({ character, background, onFinish, children }) {
           <RestingSprites character={character} pose={actor.pose ?? 'sit'} />
           <WalkingSprites character={character} step={actor.frame ?? STANDING_FRAME} />
         </span>
-        {state.bonus && !state.result && <span className="churu-bonus" role="status" style={position(state.bonus)}>
-          <Sparkles size={15} aria-hidden="true" /> 보너스! +{CHURU_POINTS}
+        {state.bonus && !state.result && <span key={state.caught} className={`churu-bonus churu-bonus--${state.bonus.kind}`} role="status"
+          style={{ ...position(state.bonus), top: `max(70px, ${state.bonus.y * 100}%)` }}>
+          +{state.bonus.points}
         </span>}
         {!state.result && <div className="scene-action churu-action">
           <span className="game-hint"><PawPrint size={16} aria-hidden="true" />누르거나 끌어서 츄르와 물고기를 받으세요. 놓치면 끝!</span>
