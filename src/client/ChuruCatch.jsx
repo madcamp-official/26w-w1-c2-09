@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Fish, PawPrint, Sparkles } from 'lucide-react';
-import { CHURU_FLOOR, CHURU_HEIGHT, CHURU_MIN_HEIGHT, CHURU_POINTS, PACKET_ASPECT, CatRest, ChuruCat, ChuruGame } from '../game/churu.js';
+import { CHURU_FLOOR, CHURU_HEIGHT, CHURU_MIN_HEIGHT, CHURU_POINTS, PACKET_ASPECT, ChuruCat, ChuruGame } from '../game/churu.js';
+import { CatRest } from '../game/walk.js';
 import packetAsset from '../assets/churu-packet.webp';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 

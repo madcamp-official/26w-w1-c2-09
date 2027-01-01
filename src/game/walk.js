@@ -78,3 +78,25 @@ export function advanceCatGait(gait, horizontal, distance, time, catWidth) {
   gait.distance = (gait.distance + distance) % stride;
   gait.frame = Math.floor(gait.distance / stride * FRAME_COUNT);
 }
+
+export const REST_POSES = ['sit', 'rump', 'loaf', 'lie'];
+export const REST_POSE_MS = 7_000;
+const SETTLE_MS = 250;
+
+// 멈춘 고양이의 자세를 고른다. 자주 바뀌면 산만하므로 한 자세를 일정 시간 유지한다.
+export class CatRest {
+  constructor(now) {
+    this.index = 0;
+    this.changedAt = now;
+    this.stoppedAt = now - SETTLE_MS;
+  }
+
+  advance(now, moving) {
+    if (now - this.changedAt >= REST_POSE_MS) {
+      this.index = (this.index + 1) % REST_POSES.length;
+      this.changedAt = now;
+    }
+    if (moving) this.stoppedAt = now;
+    return now - this.stoppedAt >= SETTLE_MS ? REST_POSES[this.index] : null;
+  }
+}
