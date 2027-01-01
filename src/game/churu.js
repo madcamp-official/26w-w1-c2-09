@@ -1,14 +1,14 @@
 import { advanceCatGait } from './walk.js';
 
 export const CHURU_POINTS = 25;
-export const CHURU_HEIGHT = 0.18;
+export const CHURU_HEIGHT = 0.24;
 export const CHURU_FLOOR = 0.90;
 export const CHURU_START_MS = 1_500;
 export const CHURU_FALL_MS = 2_400;
 export const CHURU_MIN_FALL_MS = 950;
 export const CHURU_NEXT_MS = 550;
 
-const PACKET_ASPECT = 48 / 245;
+export const PACKET_ASPECT = 48 / 245;
 const LANES = [0.22, 0.77, 0.51, 0.32, 0.72];
 
 export function churuFallTime(caught) {
@@ -16,12 +16,17 @@ export function churuFallTime(caught) {
 }
 
 export class ChuruGame {
-  constructor(now) {
-    this.dropAt = now + CHURU_START_MS;
+  constructor() {
+    // 츄르 이미지가 준비되어 start가 불리기 전에는 떨어뜨리지 않는다.
+    this.dropAt = Infinity;
     this.caught = 0;
     this.bonus = null;
     this.bonusUntil = 0;
     this.result = null;
+  }
+
+  start(now) {
+    if (this.dropAt === Infinity) this.dropAt = now + CHURU_START_MS;
   }
 
   snapshot(now, cat, width, height, catWidth) {
@@ -56,6 +61,9 @@ export class ChuruGame {
   }
 }
 
+// 드래그 중인 고양이가 손가락을 따라붙는 시간 상수
+const DRAG_FOLLOW_MS = 30;
+
 const clamp = (value) => Math.min(1, Math.max(0, value));
 
 export class ChuruCat {
@@ -67,6 +75,7 @@ export class ChuruCat {
     this.direction = 1;
     this.frame = null;
     this.angle = 0;
+    this.dragging = false;
   }
 
   aim(x, y) {
@@ -85,7 +94,9 @@ export class ChuruCat {
     }
 
     const speed = Math.max(320, Math.min(840, width * 0.9));
-    const travel = Math.min(remaining, speed * time / 1_000);
+    const travel = this.dragging && remaining > 0.5
+      ? remaining * (1 - Math.exp(-time / DRAG_FOLLOW_MS))
+      : Math.min(remaining, speed * time / 1_000);
     const fraction = travel / remaining;
     if (travel === remaining) {
       this.x = this.destination.x;
