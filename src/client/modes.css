@@ -281,7 +281,7 @@
   translate: -50% -50%; filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
 }
 .churu-cat {
-  z-index: 3; width: clamp(66px, 11%, 108px); aspect-ratio: 1; translate: -50% -50%;
+  z-index: 3; left: 0; top: 0; width: clamp(66px, 11%, 108px); aspect-ratio: 1; will-change: translate;
   isolation: isolate; filter: drop-shadow(0 2px 3px #281a1560);
 }
 .cat-rest, .rest-pose, .rest-pose img { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -295,6 +295,8 @@
 .rest-pose { opacity: 0; transition: opacity .3s .2s ease-in; transform-origin: 50% 90%; animation: rest-breath 3.6s ease-in-out infinite; }
 .rest-pose--visible { z-index: 1; opacity: 1; transition: opacity .3s ease-out; }
 .rest-pose img { object-fit: contain; }
+/* 안 보이는 자세까지 계속 다시 그리지 않는다. */
+.rest-pose:not(.rest-pose--visible) .rest-tail, .cat-target--walking .rest-tail { animation-play-state: paused; }
 .rest-tail {
   position: absolute; left: 6.380%; top: 62.998%; width: 41.467%; height: 30.303%;
   background-repeat: no-repeat; background-size: 2400% 100%;

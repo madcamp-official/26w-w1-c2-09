@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Fish, PawPrint } from 'lucide-react';
 import { CHURU_FLOOR, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
 import { CatRest } from '../game/walk.js';
@@ -20,7 +20,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const [cat] = useState(() => new ChuruCat());
   const [rest] = useState(() => new CatRest(performance.now()));
   const [state, setState] = useState(() => game.snapshot(performance.now()));
-  const [actor, setActor] = useState({ x: cat.x, y: cat.y, frame: cat.frame, angle: cat.angle, destination: cat.destination, pose: 'sit' });
+  const [actor, setActor] = useState({ frame: cat.frame, angle: cat.angle, destination: null, pose: 'sit' });
   const cabinet = useRef(null);
   const scene = useRef(null);
   const sprite = useRef(null);
@@ -29,6 +29,14 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const grab = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
+
+  // 손가락보다 한 박자 늦지 않도록 React 렌더링을 기다리지 않고 바로 옮긴다.
+  const placeCat = useCallback(() => {
+    const { clientWidth, clientHeight } = scene.current;
+    sprite.current.style.translate = `calc(${cat.x * clientWidth}px - 50%) calc(${cat.y * clientHeight}px - 50%)`;
+  }, [cat]);
+
+  useLayoutEffect(placeCat, [placeCat]);
 
   useLayoutEffect(() => {
     const { top, bottom } = cabinet.current.getBoundingClientRect();
@@ -48,13 +56,16 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       const catWidth = sprite.current.offsetWidth;
       cat.advance(now - last, width, height, catWidth);
       last = now;
+      placeCat();
 
       const latest = game.snapshot(now, cat, width, height, catWidth);
-      const { x, y, frame, angle, destination } = cat;
-      const pose = rest.advance(now, frame !== null);
-      setActor((previous) => previous.x === x && previous.y === y && previous.frame === frame
-        && previous.angle === angle && previous.destination === destination && previous.pose === pose
-        ? previous : { x, y, frame, angle, destination, pose });
+      const { frame, angle } = cat;
+      const destination = frame === null || cat.following ? null : cat.destination;
+      // 손에 잡혀 있는 동안에는 쉬는 자세로 바꾸지 않는다.
+      const pose = rest.advance(now, frame !== null || grab.current !== null);
+      setActor((previous) => previous.frame === frame && previous.angle === angle
+        && previous.destination === destination && previous.pose === pose
+        ? previous : { frame, angle, destination, pose });
       setState((previous) => previous.packet === latest.packet && previous.bonus === latest.bonus
         && previous.result === latest.result ? previous : latest);
       if (latest.result) finish.current(latest.result);
@@ -63,7 +74,15 @@ export function ChuruCatch({ character, background, onFinish, children }) {
 
     animationFrame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animationFrame);
-  }, [game, cat, rest]);
+  }, [game, cat, rest, placeCat]);
+
+  // 길게 누르기 같은 휴대폰 기본 동작이 드래그를 끊지 않게 한다. React의 터치 이벤트는 passive라 직접 등록한다.
+  useEffect(() => {
+    const board = scene.current;
+    const keepTouch = (event) => { if (!game.result && event.cancelable) event.preventDefault(); };
+    board.addEventListener('touchstart', keepTouch, { passive: false });
+    return () => board.removeEventListener('touchstart', keepTouch);
+  }, [game]);
 
   // 이미지를 다 받은 뒤 시작해야 느린 회선에서 첫 간식이 안 보인 채 떨어지지 않는다.
   useEffect(() => {
@@ -85,7 +104,8 @@ export function ChuruCatch({ character, background, onFinish, children }) {
     const onCat = Math.hypot((x - cat.x) * width, (y - cat.y) * height) <= reach;
     // 고양이를 잡았으면 잡은 지점을 유지하고, 바깥을 눌렀으면 손을 떼기를 기다리지 않고 바로 데려온다.
     grab.current = { id: event.pointerId, offsetX: onCat ? x - cat.x : 0, offsetY: onCat ? y - cat.y : 0 };
-    if (!onCat) cat.drag(x, y);
+    if (onCat) cat.call(cat.x, cat.y);
+    else cat.call(x, y);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -94,6 +114,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
     if (held?.id !== event.pointerId || game.result) return;
     const { x, y } = pointIn(event);
     cat.drag(x - held.offsetX, y - held.offsetY);
+    placeCat();
   }
 
   function release(event) {
@@ -136,10 +157,10 @@ export function ChuruCatch({ character, background, onFinish, children }) {
               ...(state.packet?.kind === kind ? position(state.packet) : { visibility: 'hidden' }),
             }} />
         ))}
-        {actor.frame !== null && !cat.following && !state.result && <span className="churu-destination" aria-hidden="true"
+        {actor.destination && !state.result && <span className="churu-destination" aria-hidden="true"
           style={position(actor.destination)} />}
         <span ref={sprite} className={`churu-cat ${actor.pose === null && !state.result ? 'cat-target--walking' : ''}`}
-          aria-hidden="true" style={{ ...position(actor), '--walk-angle': `${actor.angle}deg` }}>
+          aria-hidden="true" style={{ '--walk-angle': `${actor.angle}deg` }}>
           <span className="cat-shadow" />
           <RestingSprites character={character} pose={actor.pose ?? 'sit'} />
           <WalkingSprites character={character} step={actor.frame ?? STANDING_FRAME} />
