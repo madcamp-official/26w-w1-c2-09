@@ -11,6 +11,7 @@ public sealed partial class MochiChaseGame
         public float x;
         public float z;
         public float yaw;
+        public float stamina;
     }
 
     [Serializable]
@@ -26,7 +27,7 @@ public sealed partial class MochiChaseGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiPartyReady();
-    [DllImport("__Internal")] private static extern void MochiPartyInput(float x, float z, int down);
+    [DllImport("__Internal")] private static extern void MochiPartyInput(float x, float z, int down, int sprint);
 #endif
 
     private bool partyMode;
@@ -34,6 +35,7 @@ public sealed partial class MochiChaseGame
     private bool partyInputPaused;
     private bool hadPartyInput;
     private bool lastPartyDown;
+    private bool lastPartySprint;
     private float nextPartyInput;
     private PartyState partyState;
 
@@ -113,18 +115,20 @@ public sealed partial class MochiChaseGame
         int forward = (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
         var direction = chaseCamera.MoveDirection(right, forward);
         bool down = !playingCat && space && spaceArmed;
-        bool hasInput = direction.sqrMagnitude > 0 || down;
+        bool sprint = ShiftHeld();
+        bool hasInput = direction.sqrMagnitude > 0 || down || sprint;
         if (!hasInput)
         {
-            if (hadPartyInput) SendPartyInput(Vector3.zero, false);
+            if (hadPartyInput) SendPartyInput(Vector3.zero, false, false);
         }
-        else if (!hadPartyInput || down != lastPartyDown || Time.unscaledTime >= nextPartyInput)
+        else if (!hadPartyInput || down != lastPartyDown || sprint != lastPartySprint || Time.unscaledTime >= nextPartyInput)
         {
-            SendPartyInput(direction, down);
+            SendPartyInput(direction, down, sprint);
             nextPartyInput = Time.unscaledTime + .05f;
         }
         hadPartyInput = hasInput;
         lastPartyDown = down;
+        lastPartySprint = sprint;
     }
 
     private void ReleasePartyInput()
@@ -132,15 +136,16 @@ public sealed partial class MochiChaseGame
         Input.ResetInputAxes();
         chaseCamera?.CancelLook();
         spaceArmed = false;
-        if (hadPartyInput) SendPartyInput(Vector3.zero, false);
+        if (hadPartyInput) SendPartyInput(Vector3.zero, false, false);
         hadPartyInput = false;
         lastPartyDown = false;
+        lastPartySprint = false;
     }
 
-    private static void SendPartyInput(Vector3 direction, bool down)
+    private static void SendPartyInput(Vector3 direction, bool down, bool sprint)
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        MochiPartyInput(Mathf.Clamp(direction.x, -1, 1), Mathf.Clamp(direction.z, -1, 1), down ? 1 : 0);
+        MochiPartyInput(Mathf.Clamp(direction.x, -1, 1), Mathf.Clamp(direction.z, -1, 1), down ? 1 : 0, sprint ? 1 : 0);
 #endif
     }
 
@@ -150,6 +155,7 @@ public sealed partial class MochiChaseGame
         var roundTime = partyState.remainingMs / 1_000;
         GUI.Box(new Rect(18, 12, 844, 52), "");
         GUI.Label(new Rect(34, 25, 165, 29), $"남은 시간  {Mathf.CeilToInt(roundTime)}초");
+        DrawStamina(new Rect(325, 25, 230, 26), playingCat ? partyState.cat.stamina : partyState.sitter.stamina);
         GUI.Label(new Rect(700, 25, 135, 29), playingCat ? "고양이" : "집사");
 
         if (!partyState.active || partyInputPaused)

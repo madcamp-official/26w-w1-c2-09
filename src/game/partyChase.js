@@ -4,6 +4,9 @@ const INPUT_MS = 300;
 const LOAD_TIMEOUT_MS = 90_000;
 const TAG_RANGE = 1.2;
 const DEGREES = 180 / Math.PI;
+const SPRINT_MULTIPLIER = 1.5;
+const SPRINT_MS = 3_000;
+const RECOVER_MS = 6_000;
 
 // Floor and furniture collider footprints from ChaseRoom.cs, on Unity's X/Z plane.
 const furniture = [
@@ -15,7 +18,7 @@ const furniture = [
 export function createChaseRound(rules, players, now) {
   return {
     rules, players: players.map(({ id, role }) => ({
-      id, role, connected: true, survived: true, totalHeldMs: 0, yaw: 0,
+      id, role, connected: true, survived: true, totalHeldMs: 0, yaw: 0, stamina: 1,
       x: role === 'cat' ? 6.65 : 5.35,
       z: role === 'cat' ? 4.7 : 1.8,
     })),
@@ -38,7 +41,7 @@ export function readyChasePlayer(round, id, now) {
 }
 
 export function chaseSnapshot(round) {
-  const actor = ({ x, z, yaw }) => ({ x, z, yaw });
+  const actor = ({ x, z, yaw, stamina }) => ({ x, z, yaw, stamina });
   return {
     sitter: actor(round.players.find(({ role }) => role === 'sitter')),
     cat: actor(round.players.find(({ role }) => role === 'cat')),
@@ -51,11 +54,14 @@ function canStand(x, z, radius) {
     x > left - radius && x < right + radius && z > near - radius && z < far + radius);
 }
 
-function move(actor, input, seconds) {
+function move(actor, input, moveMs) {
   const { x, z } = input;
   if (x === 0 && z === 0) return;
   const cat = actor.role === 'cat';
-  const travel = (cat ? 3.15 : 3.5) * seconds / Math.max(1, Math.hypot(x, z));
+  const sprintMs = input.sprint ? Math.min(moveMs, actor.stamina * SPRINT_MS) : 0;
+  actor.stamina = Math.max(0, actor.stamina - sprintMs / SPRINT_MS);
+  const travel = (cat ? 3.15 : 3.5) * (moveMs + sprintMs * (SPRINT_MULTIPLIER - 1))
+    / (1_000 * Math.max(1, Math.hypot(x, z)));
   const radius = cat ? .22 : .28;
   const nextX = Math.max(radius, Math.min(12 - radius, actor.x + x * travel));
   if (canStand(nextX, actor.z, radius)) actor.x = nextX;
@@ -80,10 +86,10 @@ function canReach(sitter, cat) {
   });
 }
 
-export function applyChaseInput(round, player, { x, z, down }, now) {
+export function applyChaseInput(round, player, { x, z, down, sprint = false }, now) {
   const pressed = player.role === 'sitter' && down;
   const tag = pressed && !player.chaseInput?.down && x === 0 && z === 0;
-  player.chaseInput = { x, z, down: pressed, at: now };
+  player.chaseInput = { x, z, down: pressed, sprint, at: now };
   if (!tag) return;
   const cat = round.players.find(({ role }) => role === 'cat');
   if (cat.connected && canReach(player, cat)) round.result = { reason: 'caught', winner: 'sitter' };
@@ -104,9 +110,11 @@ export function stepChaseRound(round, now) {
   const until = Math.min(now, round.deadline);
   for (const actor of round.players) {
     const input = actor.chaseInput;
-    if (!input) continue;
-    const moveMs = Math.max(0, Math.min(100, Math.min(until, input.at + INPUT_MS) - Math.max(round.lastTick, input.at)));
-    if (moveMs > 0) move(actor, input, moveMs / 1_000);
+    const elapsed = Math.max(0, until - round.lastTick);
+    const inputMs = input ? Math.max(0, Math.min(until, input.at + INPUT_MS) - Math.max(round.lastTick, input.at)) : 0;
+    if (inputMs > 0) move(actor, input, Math.min(100, inputMs));
+    const recoveryMs = input?.sprint ? elapsed - inputMs : elapsed;
+    actor.stamina = Math.min(1, actor.stamina + recoveryMs / RECOVER_MS);
   }
   const cat = round.players.find(({ role }) => role === 'cat');
   const sitter = round.players.find(({ role }) => role === 'sitter');

@@ -37,7 +37,7 @@ export function MochiChase({ onLobby, onHelp }) {
       </header>
       {status === 'ready' ? (
         <>
-          <p id="chase-controls">방향키로 이동 · 트랙패드 두 손가락 또는 우클릭 드래그로 시점 회전 · Space를 길게 눌러 쓰다듬기 · Esc로 일시정지</p>
+          <p id="chase-controls">방향키로 이동 · Shift로 달리기 · 트랙패드 두 손가락 또는 우클릭 드래그로 시점 회전 · Space를 길게 눌러 쓰다듬기 · Esc로 일시정지</p>
           <iframe ref={unityFrame} className="chase-unity" src={`${buildRoot}index.html`}
             title="모찌 술래잡기 게임" aria-describedby="chase-controls" />
         </>
@@ -56,8 +56,9 @@ export function PartyChaseArena({ room, me, connected, command, sendInput }) {
   const opponent = room.players.find(({ id }) => id !== me);
   const active = connected && room.phase === 'playing';
   const receiveInput = useEffectEvent((data) => {
-    if (!active || !Number.isFinite(data.x) || !Number.isFinite(data.z) || typeof data.down !== 'boolean') return;
-    sendInput({ x: data.x, z: data.z }, data.down);
+    if (!active || !Number.isFinite(data.x) || !Number.isFinite(data.z)
+      || typeof data.down !== 'boolean' || typeof data.sprint !== 'boolean') return;
+    sendInput({ x: data.x, z: data.z, sprint: data.sprint }, data.down);
   });
   const markReady = useEffectEvent(() => command('chase-ready'));
 
@@ -96,7 +97,7 @@ export function PartyChaseArena({ room, me, connected, command, sendInput }) {
   return (
     <section className="mochi-chase" aria-label="모찌 술래잡기 경기장">
       <p id="chase-party-controls">
-        <strong>내 역할 · {cat ? '고양이' : '집사'}</strong> · 방향키로 이동 · 우클릭 드래그 또는 트랙패드 두 손가락으로 시점 회전
+        <strong>내 역할 · {cat ? '고양이' : '집사'}</strong> · 방향키로 이동 · Shift로 달리기 · 우클릭 드래그 또는 트랙패드 두 손가락으로 시점 회전
         {!cat && ' · 가까이에서 멈추고 Space로 잡기'}
       </p>
       {failed ? <p role="alert">Unity 게임을 불러오지 못했어요.</p>

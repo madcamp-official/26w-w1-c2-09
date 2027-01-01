@@ -395,9 +395,9 @@ export function installRooms(api, normalizeNickname, saveRanking) {
 
   api.post('/api/rooms/:code/input', roomAuth, (req, res) => {
     const { room, player } = res.locals;
-    const { x, y, z, seq, down, roundId } = req.body ?? {};
+    const { x, y, z, seq, down, sprint, roundId } = req.body ?? {};
     const chase = room.mode === CHASE_VERSUS;
-    const validPoint = chase ? Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= 1 && Math.abs(z) <= 1
+    const validPoint = chase ? Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= 1 && Math.abs(z) <= 1 && typeof sprint === 'boolean'
       : Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
     if (!validPoint
         || !Number.isSafeInteger(seq) || seq < 0 || typeof down !== 'boolean') {
@@ -413,7 +413,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       const state = round.players.find(({ id }) => id === player.id);
       if (state?.survived && !round.result) {
         if (chase) {
-          applyChaseInput(round, state, { x, z, down }, now);
+          applyChaseInput(round, state, { x, z, down, sprint }, now);
           if (round.result) broadcast(room, now);
         }
         else applyRoundInput(round, state, { x, y }, down, now);
