@@ -10,7 +10,7 @@ const TICK_MS = 50;
 const DISCONNECT_MS = 12_000;
 const ROOM_IDLE_MS = 30 * 60_000;
 
-export function installRooms(api, normalizeNickname) {
+export function installRooms(api, normalizeNickname, saveRanking) {
   const rooms = new Map();
 
   function codeForRoom() {
@@ -70,7 +70,7 @@ export function installRooms(api, normalizeNickname) {
       startedInMs: phase === 'countdown' ? Math.max(0, round.startedAt - now) : 0,
       remainingMs: round ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
       cooldownMs: round ? Math.max(0, round.cooldownUntil - now) : 0,
-      cat: round?.cat ?? null, result: round?.result ?? null,
+      cat: round?.cat ?? null, result: round?.result ?? null, rankingSave: round?.rankingSave ?? null,
       turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
       coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
       audience: audienceState(round, viewer.id, now),
@@ -123,7 +123,56 @@ export function installRooms(api, normalizeNickname) {
     room.round = createRound(room.mode, members.filter(({ spectator }) => !spectator).map(({ id }, index) => ({
       id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
     })), now);
+    room.round.rankingId = randomUUID();
     for (const member of members) member.seq = -1;
+  }
+
+  function completedEntries(room, round) {
+    const { rules, result, players } = round;
+    const participant = (id) => room.players.get(id)?.name;
+    if (result.reason === 'left' || result.reason === 'cat-left' || players.some(({ stopped }) => stopped === 'left')) {
+      return [];
+    }
+    if (rules.teamGoal) {
+      return [{ key: 'team', division: 'all', name: players.map(({ id }) => participant(id)).join(' · '), score: result.score }];
+    }
+    if (rules.targetPetMs) {
+      if (!room.firstHeat || ['left', 'cat-left'].includes(room.firstHeat.reason)) return [];
+      return [room.firstHeat, result].map(({ sitter, petMs }) =>
+        ({ key: sitter, division: 'all', name: participant(sitter), score: petMs }));
+    }
+    return players.map(({ id, role, score }) => ({
+      key: id, division: rules.hasCatPlayer ? role : 'all',
+      name: participant(id), score: Math.floor(score + 0.00001),
+    }));
+  }
+
+  function persistRanking(room, round) {
+    const entries = completedEntries(room, round);
+    if (!entries.length) {
+      round.rankingSave = 'skipped';
+      return;
+    }
+    round.rankingSave = 'saving';
+    const record = {
+      id: round.rankingId, mode: room.mode, entries,
+      durationMs: Math.max(0, Math.round(round.result.endedAt - round.startedAt)),
+    };
+    async function publish(attempt) {
+      try {
+        await saveRanking(record);
+        round.rankingSave = 'saved';
+      } catch (error) {
+        if (attempt < 3) {
+          setTimeout(() => publish(attempt + 1), 500 * attempt).unref();
+          return;
+        }
+        round.rankingSave = 'failed';
+        console.error('Party ranking save failed', error.code || error.name);
+      }
+      if (room.round === round) broadcast(room);
+    }
+    publish(1);
   }
 
   function tickRoom(room, now) {
@@ -151,7 +200,10 @@ export function installRooms(api, normalizeNickname) {
       }
     }
     stepRound(room.round, now);
-    if (room.round.result && room.players.get(room.hostId)?.left) electActiveHost(room);
+    if (room.round.result) {
+      persistRanking(room, room.round);
+      if (room.players.get(room.hostId)?.left) electActiveHost(room);
+    }
   }
 
   const timer = setInterval(() => {

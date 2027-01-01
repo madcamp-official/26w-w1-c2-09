@@ -4,9 +4,11 @@ import { dirname, resolve } from 'node:path';
 import { config } from 'dotenv';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { difficultyFor, MAX_NEAR_MISS_BONUS, TURN_HOLD_MS } from '../game/engine.js';
+import { SOLO_MODES } from '../game/modes.js';
+import { findRankingMode } from '../game/rankings.js';
 import { openDatabase } from './database.js';
 import { installRooms } from './rooms.js';
+import { listRankings, savePartyRanking, soloBest, timeForDb, validSoloResult } from './rankings.js';
 
 const PLAYER_COOKIE = 'sseudam_player';
 const PLAYER_AGE_MS = 365 * 24 * 60 * 60 * 1_000;
@@ -58,9 +60,7 @@ function normalizedNickname(value) {
   return nickname.length >= 2 && nickname.length <= 20 && !/[\p{Cc}\p{Cf}]/u.test(nickname) ? nickname : '';
 }
 
-function timeForDb(now = Date.now()) {
-  return new Date(now).toISOString().slice(0, 23).replace('T', ' ');
-}
+const soloMode = (id = 'classic') => SOLO_MODES.find((mode) => mode.id === id);
 
 export async function createApi() {
   config({ quiet: true });
@@ -81,14 +81,6 @@ export async function createApi() {
     next();
   });
 
-  async function nicknameBest(playerId, nickname) {
-    const [record] = await db.all(
-      'SELECT MAX(score) AS score FROM nickname_games WHERE player_id = ? AND nickname = ? AND ended_at IS NOT NULL',
-      playerId, nickname,
-    );
-    return record.score ?? null;
-  }
-
   api.get('/api/cats', async (_req, res) => {
     res.json(await db.all(
       'SELECT id, name, personality, signal_offset_ms AS signalOffsetMs, fake_from_stage AS fakeFromStage, score_multiplier AS scoreMultiplier FROM cats WHERE id = 1',
@@ -100,29 +92,33 @@ export async function createApi() {
   });
 
   api.get('/api/nickname/me', async (req, res) => {
+    const mode = soloMode(req.query.mode);
+    if (!mode) return res.status(400).json({ message: '미니게임을 확인해 주세요.' });
     const player = verifyToken(readCookie(req, PLAYER_COOKIE), secret, 'sseudam-player');
     if (!player?.sub) return res.status(204).end();
     const [game] = await db.all(
       'SELECT nickname FROM nickname_games WHERE player_id = ? ORDER BY id DESC LIMIT 1', player.sub,
     );
     if (!game) return res.status(204).end();
-    res.json({ nickname: game.nickname, bestScore: await nicknameBest(player.sub, game.nickname) });
+    res.json({ nickname: game.nickname, bestScore: await soloBest(db, player.sub, game.nickname, mode.id) });
   });
 
   api.post('/api/nickname/games', async (req, res) => {
     const nickname = normalizedNickname(req.body?.nickname);
+    const mode = soloMode(req.body?.mode);
+    if (!mode) return res.status(400).json({ message: '미니게임을 확인해 주세요.' });
     if (!nickname) return res.status(400).json({ message: '닉네임은 2~20자로 입력해 주세요.' });
 
     const player = verifyToken(readCookie(req, PLAYER_COOKIE), secret, 'sseudam-player');
     const playerId = player?.sub || randomUUID();
     const { id } = await db.run(
-      'INSERT INTO nickname_games (player_id, nickname, started_at) VALUES (?, ?, ?)',
-      playerId, nickname, timeForDb(),
+      'INSERT INTO nickname_games (player_id, nickname, mode_id, started_at) VALUES (?, ?, ?, ?)',
+      playerId, nickname, mode.id, timeForDb(),
     );
     const playerToken = jwt.sign({}, secret, { subject: playerId, issuer: 'sseudam-player', expiresIn: '365d' });
     res.cookie(PLAYER_COOKIE, playerToken, { ...cookieOptions(req), maxAge: PLAYER_AGE_MS });
     const ticket = jwt.sign({ gameId: id }, secret, { subject: playerId, issuer: 'sseudam-run', expiresIn: '7d' });
-    res.status(201).json({ gameId: id, ticket, nickname, bestScore: await nicknameBest(playerId, nickname) });
+    res.status(201).json({ gameId: id, ticket, nickname, bestScore: await soloBest(db, playerId, nickname, mode.id) });
   });
 
   async function finishGame(req, res, owner) {
@@ -136,42 +132,39 @@ export async function createApi() {
 
     const ownerCondition = 'id = ? AND player_id = ?';
     const [game] = await db.all(
-      `SELECT score, stage, started_at, ended_at, nickname FROM nickname_games WHERE ${ownerCondition}`,
+      `SELECT score, stage, started_at, ended_at, nickname, mode_id AS modeId, elapsed_ms AS elapsedMs
+       FROM nickname_games WHERE ${ownerCondition}`,
       gameId, owner,
     );
     if (!game) return res.status(404).json({ message: '저장할 게임을 찾지 못했어요.' });
-    const getBestScore = () => nicknameBest(owner, game.nickname);
+    const mode = soloMode(game.modeId);
+    if (!mode) return res.status(400).json({ message: '미니게임을 확인해 주세요.' });
+    const elapsedMs = mode.targetStage ? req.body?.elapsedMs : null;
+    const sameRecord = (stored) => stored?.score === score && stored.stage === stage && stored.elapsedMs === elapsedMs;
+    const answer = async () => res.json({ score, stage, bestScore: await soloBest(db, owner, game.nickname, mode.id) });
+    const conflict = () => res.status(409).json({ message: '이미 점수가 확정된 게임이에요.' });
 
-    if (game.ended_at) {
-      if (game.score !== score || game.stage !== stage) {
-        return res.status(409).json({ message: '이미 점수가 확정된 게임이에요.' });
-      }
-      return res.json({ score, stage, bestScore: await getBestScore() });
-    }
+    if (game.ended_at) return sameRecord(game) ? answer() : conflict();
 
     const now = Date.now();
     const elapsed = now - Date.parse(game.started_at.replace(' ', 'T') + 'Z') + 300;
-    const completedStages = stage - 1;
-    const maxScore = 2 * Math.floor(elapsed / 100) + completedStages * MAX_NEAR_MISS_BONUS;
-    const minStageTime = difficultyFor(stage).min + TURN_HOLD_MS;
-    if (elapsed < 0 || score > maxScore || completedStages > Math.floor(elapsed / minStageTime)) {
+    if (!Number.isFinite(elapsed) || !validSoloResult(mode, { score, stage, elapsedMs }, elapsed)) {
       return res.status(400).json({ message: '이 게임 시간에 가능한 기록을 확인해 주세요.' });
     }
 
     const { changes } = await db.run(
-      `UPDATE nickname_games SET score = ?, stage = ?, ended_at = ? WHERE ${ownerCondition} AND ended_at IS NULL`,
-      score, stage, timeForDb(now), gameId, owner,
+      `UPDATE nickname_games SET score = ?, stage = ?, elapsed_ms = ?, ended_at = ?
+       WHERE ${ownerCondition} AND ended_at IS NULL`,
+      score, stage, elapsedMs, timeForDb(now), gameId, owner,
     );
     if (!changes) {
       const [saved] = await db.all(
-        `SELECT score, stage FROM nickname_games WHERE ${ownerCondition} AND ended_at IS NOT NULL`,
+        `SELECT score, stage, elapsed_ms AS elapsedMs FROM nickname_games WHERE ${ownerCondition} AND ended_at IS NOT NULL`,
         gameId, owner,
       );
-      if (!saved || saved.score !== score || saved.stage !== stage) {
-        return res.status(409).json({ message: '이미 점수가 확정된 게임이에요.' });
-      }
+      if (!sameRecord(saved)) return conflict();
     }
-    res.json({ score, stage, bestScore: await getBestScore() });
+    return answer();
   }
 
   api.put('/api/nickname/games/:id', (req, res) => {
@@ -182,24 +175,18 @@ export async function createApi() {
     return finishGame(req, res, ticket.sub);
   });
 
-  // 계정 없이 닉네임과 기록 날짜·시간으로 한 판씩 랭킹에 올린다.
   api.get('/api/rankings', async (req, res) => {
-    if (req.query.catId != null && req.query.catId !== '1') {
-      return res.status(400).json({ message: '모찌의 랭킹만 제공돼요.' });
+    const mode = findRankingMode(req.query.mode ?? 'classic');
+    const roleBoard = mode?.hasCatPlayer && !mode.targetPetMs;
+    const division = roleBoard ? req.query.division ?? 'sitter' : 'all';
+    if (!mode || (roleBoard && division !== 'sitter' && division !== 'cat')
+        || (req.query.catId != null && req.query.catId !== '1')) {
+      return res.status(400).json({ message: '미니게임과 랭킹 종류를 확인해 주세요.' });
     }
-    const rows = await db.all(
-      `SELECT id, nickname, score, ended_at AS endedAt FROM nickname_games
-       WHERE ended_at IS NOT NULL
-       ORDER BY score DESC, ended_at ASC, id ASC LIMIT 20`,
-    );
-    res.json(rows.map((row, index) => ({
-      ...row,
-      endedAt: String(row.endedAt).replace(' ', 'T') + 'Z',
-      rank: index + 1,
-    })));
+    res.json(await listRankings(db, mode, division));
   });
 
-  installRooms(api, normalizedNickname);
+  installRooms(api, normalizedNickname, (record) => savePartyRanking(db, record));
 
   api.use('/api', (_req, res) => res.status(404).json({ message: '요청한 주소가 없어요.' }));
   api.use((error, _req, res, next) => {

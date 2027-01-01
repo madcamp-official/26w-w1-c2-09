@@ -17,8 +17,8 @@ const colorStyle = (color) => ({
   '--hand-angle': HAND_COLORS[color].angle + 'deg',
 });
 
-function PartyEntry({ nickname, onNickname, character, background, onEnter, notice }) {
-  const [mode, setMode] = useState(PARTY_MODES[0].id);
+function PartyEntry({ nickname, onNickname, character, background, onEnter, notice, initialMode }) {
+  const [mode, setMode] = useState(() => findPartyMode(initialMode)?.id ?? PARTY_MODES[0].id);
   const [code, setCode] = useState(inviteCode);
   const [spectate, setSpectate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -437,7 +437,7 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   );
 }
 
-function PartyResult({ room, me, command, connected, leave }) {
+function PartyResult({ room, me, command, connected, leave, onRank }) {
   const ordered = [...room.players].sort((a, b) => Number(a.role === 'cat') - Number(b.role === 'cat') || b.score - a.score);
   const names = (ids) => ids.map((id) => room.players.find((player) => player.id === id)?.name).filter(Boolean).join(', ');
   const { winners, survivors, last, reason } = room.result;
@@ -470,7 +470,11 @@ function PartyResult({ room, me, command, connected, leave }) {
       </p>}
       <h3>{room.mode === 'shared' ? '참가자' : '최종 점수'}</h3>
       <PlayerList players={ordered} me={me} hostId={room.hostId} showScores={room.mode !== 'shared'} />
+      {room.rankingSave === 'saving' && <p role="status" className="party-setup">랭킹 기록을 저장하고 있어요…</p>}
+      {room.rankingSave === 'failed' && <p role="alert" className="form-error">랭킹 기록을 저장하지 못했어요.</p>}
       <div className="party-result-actions">
+        <button className="button" disabled={room.rankingSave === 'saving'} onClick={() =>
+          onRank(room.mode, room.players.find(({ id }) => id === me)?.role === 'cat' ? 'cat' : 'sitter')}>랭킹 보기</button>
         {room.hostId === me && nextHeat && <button className="button button-primary" disabled={!connected}
           onClick={() => command('next')}><RotateCcw size={16} /> 역할 교대하기</button>}
         {room.hostId === me && !nextHeat && <button className="button button-primary" disabled={!connected}
@@ -481,7 +485,7 @@ function PartyResult({ room, me, command, connected, leave }) {
   );
 }
 
-export function Party({ nickname, onNickname, character, background, onBack }) {
+export function Party({ nickname, onNickname, character, background, onBack, onRank, initialMode }) {
   const [session, setSession] = useState(() => savedRoom(inviteCode()));
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -546,7 +550,7 @@ export function Party({ nickname, onNickname, character, background, onBack }) {
           <ArrowLeft size={17} />{session ? '방 나가기' : '시작 화면'}
         </button>
         {!session ? (
-          <PartyEntry nickname={nickname} onNickname={onNickname} character={character} background={background} notice={error}
+          <PartyEntry initialMode={initialMode} nickname={nickname} onNickname={onNickname} character={character} background={background} notice={error}
             onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
         ) : (
           <div className="party-content">
@@ -557,7 +561,7 @@ export function Party({ nickname, onNickname, character, background, onBack }) {
             {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
               <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
             )}
-            {room?.phase === 'finished' && <PartyResult room={room} me={session.playerId} command={command} connected={connected} leave={leave} />}
+            {room?.phase === 'finished' && <PartyResult onRank={onRank} room={room} me={session.playerId} command={command} connected={connected} leave={leave} />}
           </div>
         )}
       </div>

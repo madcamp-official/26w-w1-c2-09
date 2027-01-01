@@ -298,3 +298,13 @@
 }
 .scene .churu-action { bottom: 1.5%; pointer-events: none; }
 .churu-action .game-hint { font-size: clamp(10px, 2.8vw, 13px); padding-block: 4px; }
+
+.ranking-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.ranking-filter { display: grid; gap: 4px; }
+.ranking-filter label { color: #4d5942; font-weight: 750; font-size: 13px; }
+.ranking-filters select {
+  min-height: 42px; min-width: 126px; max-width: 100%; padding: 6px 12px;
+  border: 1px solid #c7d2a5; border-radius: 10px; background: #fffdf5; color: #452d21;
+  font: inherit;
+}
+.rank-entry, .rank-name { min-width: 0; overflow-wrap: anywhere; }

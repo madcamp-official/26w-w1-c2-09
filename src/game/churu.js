@@ -5,10 +5,15 @@ export const CHURU_HEIGHT = 0.18;
 export const CHURU_FLOOR = 0.90;
 export const CHURU_START_MS = 1_500;
 export const CHURU_FALL_MS = 2_400;
+export const CHURU_MIN_FALL_MS = 950;
 export const CHURU_NEXT_MS = 550;
 
 const PACKET_ASPECT = 48 / 245;
 const LANES = [0.22, 0.77, 0.51, 0.32, 0.72];
+
+export function churuFallTime(caught) {
+  return Math.max(CHURU_MIN_FALL_MS, Math.round(CHURU_FALL_MS * 0.92 ** caught));
+}
 
 export class ChuruGame {
   constructor(now) {
@@ -20,7 +25,7 @@ export class ChuruGame {
   }
 
   snapshot(now, cat, width, height, catWidth) {
-    const progress = (now - this.dropAt) / CHURU_FALL_MS;
+    const progress = (now - this.dropAt) / churuFallTime(this.caught);
     let packet = null;
     if (!this.result && progress >= 0) {
       const fall = Math.min(1, progress);
