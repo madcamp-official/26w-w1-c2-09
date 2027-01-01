@@ -49,6 +49,23 @@ export function chaseSnapshot(round) {
   };
 }
 
+export function chaseRoundResult(round) {
+  const cat = round.players.find(({ role }) => role === 'cat');
+  const sitter = round.players.find(({ role }) => role === 'sitter');
+  const { winner, caughtMs, reason } = round.result;
+  return {
+    catId: cat.id, sitterId: sitter.id, caughtMs: caughtMs ?? null, reason,
+    winnerId: winner === 'cat' ? cat.id : winner === 'sitter' ? sitter.id : null,
+  };
+}
+
+export function chaseMatchWinner(first, second) {
+  const firstTime = first.caughtMs ?? Infinity;
+  const secondTime = second.caughtMs ?? Infinity;
+  if (firstTime === secondTime) return null;
+  return firstTime < secondTime ? first.sitterId : second.sitterId;
+}
+
 function canStand(x, z, radius) {
   return !furniture.some(([left, near, right, far]) =>
     x > left - radius && x < right + radius && z > near - radius && z < far + radius);
@@ -92,7 +109,9 @@ export function applyChaseInput(round, player, { x, z, down, sprint = false }, n
   player.chaseInput = { x, z, down: pressed, sprint, at: now };
   if (!tag) return;
   const cat = round.players.find(({ role }) => role === 'cat');
-  if (cat.connected && canReach(player, cat)) round.result = { reason: 'caught', winner: 'sitter' };
+  if (cat.connected && canReach(player, cat)) {
+    round.result = { reason: 'caught', winner: 'sitter', caughtMs: Math.round(now - round.startedAt) };
+  }
 }
 
 export function stepChaseRound(round, now) {

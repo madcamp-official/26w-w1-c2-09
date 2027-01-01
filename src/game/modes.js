@@ -29,7 +29,7 @@ export const PARTY_MODES = [
     min: 2, max: 8, seconds: 36, spectatorMin: 1 },
   { id: 'standoff', name: '1:1 역할 교대전', cat: 'siamese', detail: '고양이와 집사를 번갈아 맡아요. 집사는 60초 안에 20초를 쓰다듬어요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, targetPetMs: 20_000, turnLimit: 5, fakeLimit: 3 },
-  { id: CHASE_VERSUS, name: '모찌 술래잡기', cat: 'mochi', detail: '집사는 모찌를 한 번 잡으면 승리해요. 모찌는 60초 동안 도망치면 승리해요.',
+  { id: CHASE_VERSUS, name: '모찌 술래잡기', cat: 'mochi', detail: '고양이와 집사를 한 번씩 맡고, 누가 모찌를 더 빨리 잡는지 겨뤄요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, ranked: false },
 ];
 

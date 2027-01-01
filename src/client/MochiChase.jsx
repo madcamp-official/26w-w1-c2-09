@@ -97,7 +97,7 @@ export function PartyChaseArena({ room, me, connected, command, sendInput }) {
   return (
     <section className="mochi-chase" aria-label="모찌 술래잡기 경기장">
       <p id="chase-party-controls">
-        <strong>내 역할 · {cat ? '고양이' : '집사'}</strong> · 방향키로 이동 · Shift로 달리기 · 우클릭 드래그 또는 트랙패드 두 손가락으로 시점 회전
+        <strong>{room.chaseMatch.heat}/2라운드 · 내 역할 {cat ? '고양이' : '집사'}</strong> · 방향키로 이동 · Shift로 달리기 · 우클릭 드래그 또는 트랙패드 두 손가락으로 시점 회전
         {!cat && ' · 가까이에서 멈추고 Space로 잡기'}
       </p>
       {failed ? <p role="alert">Unity 게임을 불러오지 못했어요.</p>
