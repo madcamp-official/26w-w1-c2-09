@@ -69,25 +69,12 @@
   color: #4d693c;
 }
 
-.treat-target, .tiger-target {
+.tiger-target {
   position: absolute;
   touch-action: none;
   translate: -50% -50%;
 }
 
-.treat-target {
-  z-index: 4; display: grid; justify-items: center; align-content: center; gap: 1px;
-  width: clamp(48px, 8%, 70px); min-height: 78px; padding: 4px 5px;
-  rotate: -10deg; border: 0; background: transparent; cursor: pointer;
-}
-.treat-target img {
-  display: block; width: 100%; max-height: clamp(62px, 15vw, 91px); object-fit: contain;
-  filter: drop-shadow(0 3px 3px #58233b80);
-}
-.treat-target b {
-  border: 1px solid #a34164; border-radius: 99px; padding: 0 5px;
-  background: #ffe2eb; color: #701f3d; font-size: 12px; font-variant-numeric: tabular-nums;
-}
 .tiger-target {
   z-index: 3;
   top: 49%;
@@ -281,3 +268,31 @@
 .nap-scene--fast .game-hint { background: #862c22; }
 @keyframes nap-breath { 50% { transform: scaleY(1.025); } }
 @media (prefers-reduced-motion: reduce) { .nap-cat-art { animation: none; } }
+
+.scene.churu-scene { cursor: none; touch-action: none; }
+.scene.churu-scene--finished { cursor: auto; }
+.churu-scene .scene-vignette { z-index: 0; }
+.churu-floor {
+  position: absolute; inset: var(--churu-floor) 0 0; z-index: 1;
+  background: linear-gradient(#55351b33, #3a241955);
+  border-top: 2px dashed #ffe3a3; pointer-events: none;
+}
+.churu-packet, .churu-cursor, .churu-bonus { position: absolute; pointer-events: none; }
+.churu-packet {
+  z-index: 2; width: auto; height: var(--churu-height);
+  translate: -50% -50%; filter: drop-shadow(0 3px 4px #471e3290);
+}
+.churu-cursor { z-index: 3; width: clamp(53px, 10%, 88px); margin: 0; translate: -50% -30%; }
+.churu-cursor img { display: block; width: 100%; filter: drop-shadow(0 2px 4px #281a158a); }
+.churu-cursor i {
+  position: absolute; left: 50%; top: 30%; translate: -50% -50%; width: 10px; height: 10px;
+  border: 2px solid #fff9e5; border-radius: 50%; box-shadow: 0 0 0 1px #4b321c;
+}
+.churu-bonus {
+  z-index: 4; display: inline-flex; align-items: center; gap: 5px; translate: -50% -110%;
+  padding: 5px 9px; border: 1px solid #bc8142; border-radius: 999px;
+  background: #ffebbc; color: #733913; font-size: 13px; font-weight: 900; white-space: nowrap;
+  box-shadow: 0 2px 0 #a65d2d; animation: bonus-pop .28s ease-out both;
+}
+.scene .churu-action { bottom: 1.5%; pointer-events: none; }
+.churu-action .game-hint { font-size: clamp(10px, 2.8vw, 13px); padding-block: 4px; }

@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
 import { CatWalk } from '../game/walk.js';
-import { TREAT_POINTS, treatAt, tigerAt } from '../game/solo.js';
+import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
 import tiger1 from '../assets/tiger-walk-1.webp';
 import tiger2 from '../assets/tiger-walk-2.webp';
 import handBack from '../assets/hand-back.webp';
-import churuPacket from '../assets/churu-packet.webp';
 
 const tigerWalk = [tiger1, tiger2];
 const stoppedPoses = ['clear', 'retry', 'recover', 'caught'];
@@ -55,7 +54,6 @@ function Scene({ state, background, character, mode, children }) {
           {mode.combo && <div className="game-stat"><dt>콤보</dt><dd>{state.combo ?? 0}</dd></div>}
           {mode.targetStage && <div className="game-stat"><dt>경과</dt><dd>{state.elapsedSeconds ?? 0}초</dd></div>}
           {mode.id === 'hearts' && <div className="game-stat"><dt>목숨</dt><dd>{state.lives ?? 3}</dd></div>}
-          {mode.id === 'treat' && <div className="game-stat"><dt>츄르</dt><dd>{state.treats ?? 0}개</dd></div>}
           <div className="game-stat"><dt>단계</dt><dd>{Math.min(state.stage, mode.targetStage ?? state.stage)}{mode.targetStage ? ` / ${mode.targetStage}` : ''}</dd></div>
           <div className="game-stat game-stat--score">
             <dt>점수</dt><dd>{state.score.toLocaleString('ko-KR')}</dd>
@@ -66,10 +64,10 @@ function Scene({ state, background, character, mode, children }) {
         <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
-        {(state.treatBonus || state.nearMissBonus) > 0 && (
+        {state.nearMissBonus > 0 && (
           <div className="bonus-pop" role="status">
-            <span className="bonus-label"><Sparkles size={14} aria-hidden="true" /> {state.treatBonus ? '츄르 보너스!' : '보너스!'}</span>
-            <strong>+{state.treatBonus || state.nearMissBonus}<span>점</span></strong>
+            <span className="bonus-label"><Sparkles size={14} aria-hidden="true" /> 보너스!</span>
+            <strong>+{state.nearMissBonus}<span>점</span></strong>
           </div>
         )}
       </div>
@@ -88,7 +86,6 @@ function hintFor(state, name) {
     default:
       if (state.missing) return { Icon: Hand, text: '고양이를 놓쳤어요! 따라가며 쓰다듬으세요.' };
       if (state.tiger) return { Icon: CircleAlert, text: '호랑이다! 닿지 않게 손을 피하세요.' };
-      if (state.treat) return { Icon: Sparkles, text: '떨어지는 츄르를 바닥에 닿기 전에 눌러요!' };
       if (!state.started) return { Icon: Hand, text: `움직이는 ${name}를 길게 눌러 쓰다듬으세요.` };
       return state.reachedMinimum
         ? { Icon: PawPrint, text: '1초 달성! 돌아보기 전에 손을 떼세요.' }
@@ -115,7 +112,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   const target = useRef(null);
   const walkingSprite = useRef(null);
   const tigerTarget = useRef(null);
-  const extra = useRef({ treatId: -1, treats: 0, treatUntil: 0, hitTiger: false, ended: false });
+  const hitTiger = useRef(false);
   finishRef.current = onFinish;
 
   // 모찌가 움직이거나 손이 움직일 때마다 손이 모찌 위에 있는지 다시 판정한다.
@@ -139,7 +136,6 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     function render(now) {
       const elapsed = now - startedAt;
       const timeLeft = mode.seconds ? Math.max(0, mode.seconds * 1_000 - elapsed) : null;
-      const treat = mode.id === 'treat' ? treatAt(elapsed) : null;
       const tiger = mode.id === 'tiger' ? tigerAt(elapsed) : null;
       const cat = target.current;
       if (cat) {
@@ -151,24 +147,20 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       lastFrame = now;
       track(now);
       const held = pointer.current;
-      const side = extra.current;
-      if (tiger && held && tigerTarget.current && onCat(tigerTarget.current, held.x, held.y)) side.hitTiger = true;
+      if (tiger && held && tigerTarget.current && onCat(tigerTarget.current, held.x, held.y)) hitTiger.current = true;
       const endTime = mode.seconds ? startedAt + mode.seconds * 1_000 : Infinity;
       const snapshot = engine.snapshot(Math.min(now, endTime));
-      const score = snapshot.score + side.treats * TREAT_POINTS;
       const cleared = mode.targetStage && snapshot.stage > mode.targetStage;
-      const reason = side.hitTiger ? 'tiger' : timeLeft === 0 ? 'time' : cleared ? 'clear' : snapshot.result ? 'caught' : null;
+      const reason = hitTiger.current ? 'tiger' : timeLeft === 0 ? 'time' : cleared ? 'clear' : snapshot.result ? 'caught' : null;
       const latest = {
         ...snapshot,
         phase: reason ? 'caught' : snapshot.phase,
         holding: !reason && snapshot.holding,
-        score, lives: engine.lives, combo: engine.combo, elapsedSeconds: mode.targetStage ? Math.floor(elapsed / 1_000) : null,
+        lives: engine.lives, combo: engine.combo, elapsedSeconds: mode.targetStage ? Math.floor(elapsed / 1_000) : null,
         seconds: timeLeft === null ? null : Math.ceil(timeLeft / 1_000),
         missing: Boolean(held && !held.touching),
-        treat: treat && treat.id > side.treatId ? treat : null,
-        treats: side.treats, treatBonus: now < side.treatUntil ? TREAT_POINTS : 0,
         tiger,
-        result: reason ? { score, stage: Math.min(snapshot.stage, mode.targetStage ?? snapshot.stage), treats: side.treats, elapsed, reason } : null,
+        result: reason ? { score: snapshot.score, stage: Math.min(snapshot.stage, mode.targetStage ?? snapshot.stage), elapsed, reason } : null,
       };
       if (cat) {
         const walking = walk.frame !== null && !stoppedPoses.includes(latest.phase);
@@ -184,7 +176,6 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         setState(latest);
       }
       if (latest.result) {
-        side.ended = true;
         finishRef.current(latest.result);
       } else frame = requestAnimationFrame(render);
     }
@@ -206,17 +197,6 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     if (pointer.current?.id !== id) return;
     if (pointer.current.touching) engine.release(performance.now());
     pointer.current = null;
-  }
-
-  function collectTreat() {
-    const now = performance.now();
-    const treat = treatAt(now - startedAt);
-    const side = extra.current;
-    if (!side.ended && treat && treat.y >= -3 && treat.y <= 100 && treat.id > side.treatId) {
-      side.treatId = treat.id;
-      side.treats += 1;
-      side.treatUntil = now + 900;
-    }
   }
 
   const { Icon, text } = hintFor(state, character.name);
@@ -252,18 +232,10 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>
         {(state.phase === 'warning' || state.phase === 'fake') && <span className="cat-alert" aria-hidden="true">💢</span>}
       </button>
-      {state.treat && !state.result && (
-        <button type="button" className="treat-target" aria-label="츄르 줍기" onClick={collectTreat}
-          disabled={state.treat.y < -3 || state.treat.y > 100}
-          style={{ left: `${state.treat.x}%`, top: `${state.treat.y}%` }}>
-          <img src={churuPacket} alt="" draggable="false" />
-          <b>+{TREAT_POINTS}</b>
-        </button>
-      )}
       {state.tiger && !state.result && (
         <button type="button" className="tiger-target" ref={tigerTarget} aria-label="호랑이. 만지면 탈락해요."
-          onPointerDown={(event) => { if (event.button === 0 && onCat(event.currentTarget, event.clientX, event.clientY)) extra.current.hitTiger = true; }}
-          onClick={(event) => { if (event.detail === 0) extra.current.hitTiger = true; }}
+          onPointerDown={(event) => { if (event.button === 0 && onCat(event.currentTarget, event.clientX, event.clientY)) hitTiger.current = true; }}
+          onClick={(event) => { if (event.detail === 0) hitTiger.current = true; }}
           style={{ left: `${state.tiger.x}%`, '--direction': state.tiger.direction }}>
           <img src={tigerWalk[state.tiger.frame]} alt="" draggable="false" />
           <span>호랑이 · 손 떼기</span>

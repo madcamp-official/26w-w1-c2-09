@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Gamepad2, PawPrint, Trophy, Users } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { LullabyGame } from './Lullaby.jsx';
+import { ChuruCatch } from './ChuruCatch.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Party } from './Party.jsx';
@@ -161,7 +162,7 @@ export function App() {
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const party = screen === 'party';
-  const Game = run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
+  const Game = run?.mode.id === 'treat' ? ChuruCatch : run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
   const showingStart = playing && !run;
   const pageClass = (showingStart || party) ? 'page page--arcade' : playing ? 'page page--game' : 'page';
   return (
