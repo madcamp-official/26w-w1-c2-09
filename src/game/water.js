@@ -66,7 +66,7 @@ export class WaterGame {
     this.height = height;
   }
 
-  // input은 누르고 있는 방향이며 x와 y는 -1, 0, 1이다.
+  // input은 가려는 방향이며 길이가 1보다 짧으면 그만큼 천천히 걷는다.
   advance(time, input, catWidth) {
     const elapsed = clamp(time, 0, 50);
     if (this.result || !this.width) return;
@@ -106,7 +106,7 @@ export class WaterGame {
   moveCat(elapsed, { x, y }, catWidth) {
     const { cat } = this;
     const length = Math.hypot(x, y);
-    const travel = length ? CAT_SPEED * Math.min(this.width, this.height) * elapsed / 1_000 / length : 0;
+    const travel = CAT_SPEED * Math.min(this.width, this.height) * elapsed / 1_000 / Math.max(1, length);
     const before = { x: cat.x, y: cat.y };
     cat.x = clamp(cat.x + x * travel, catWidth * 0.42, this.width - catWidth * 0.42);
     cat.y = clamp(cat.y + y * travel, catWidth * 0.45, this.height - catWidth * 0.45);

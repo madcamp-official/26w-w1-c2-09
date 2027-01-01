@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Droplets, PawPrint } from 'lucide-react';
+import { Droplets, PawPrint } from 'lucide-react';
 import { DROP_SIZE, WATER_START_MS, WATER_WARN_MS, WATER_ZIGZAG_STAGE, WaterGame, waterScore, waterStage } from '../game/water.js';
 import dropAsset from '../assets/water-drop.webp';
 import { WalkingSprites } from './CatSprites.jsx';
 import './water.css';
 
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-const padArrows = [['up', ArrowUp], ['left', ArrowLeft], ['right', ArrowRight], ['down', ArrowDown]];
+// 조이스틱을 이보다 적게 밀면 손 떨림으로 보고 움직이지 않는다.
+const STICK_DEAD_ZONE = 0.16;
 const STANDING_FRAME = 1;
 // 물에 맞은 모습을 잠깐 보여준 뒤 결과를 연다.
 const SPLASH_MS = 900;
@@ -49,6 +50,8 @@ export function WaterDodge({ character, background, onFinish, children }) {
   const sprite = useRef(null);
   const keys = useRef(new Set());
   const pad = useRef({ x: 0, y: 0 });
+  // 조이스틱을 잡은 손가락과 가운데 위치
+  const stick = useRef(null);
   const padElement = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
@@ -79,8 +82,6 @@ export function WaterDodge({ character, background, onFinish, children }) {
         input.x += directionKeys[key][0];
         input.y += directionKeys[key][1];
       }
-      input.x = Math.sign(input.x);
-      input.y = Math.sign(input.y);
       game.advance(now - last, input, sprite.current.offsetWidth);
       last = now;
 
@@ -131,29 +132,41 @@ export function WaterDodge({ character, background, onFinish, children }) {
     return () => element.removeEventListener('touchstart', keepTouch);
   }, []);
 
-  // 방향 버튼은 누른 채 미끄러뜨려 방향을 바꿀 수 있고, 모서리를 누르면 대각선으로 간다.
-  function steer(event) {
-    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - left) / width - 0.5;
-    const y = (event.clientY - top) / height - 0.5;
-    const distance = Math.hypot(x, y);
-    pad.current = distance < 0.08 ? { x: 0, y: 0 } : {
-      x: Math.abs(x) / distance > 0.38 ? Math.sign(x) : 0,
-      y: Math.abs(y) / distance > 0.38 ? Math.sign(y) : 0,
-    };
-    event.currentTarget.dataset.x = pad.current.x;
-    event.currentTarget.dataset.y = pad.current.y;
+  // 누른 자리가 조이스틱의 가운데가 되어 화면을 보지 않고도 잡을 수 있다.
+  function grabStick(event) {
+    if (stick.current) return;
+    const area = event.currentTarget;
+    const { left, top, width, height } = area.getBoundingClientRect();
+    const radius = area.firstElementChild.offsetWidth / 2;
+    const keepInside = (value, size) => Math.min(size - radius, Math.max(radius, value));
+    const x = keepInside(event.clientX - left, width);
+    const y = keepInside(event.clientY - top, height);
+    stick.current = { id: event.pointerId, x: left + x, y: top + y, reach: radius * 0.62 };
+    area.style.setProperty('--base-x', `${x - width / 2}px`);
+    area.style.setProperty('--base-y', `${y - height / 2}px`);
+    area.setPointerCapture(event.pointerId);
+    area.dataset.held = '';
+    moveStick(event);
   }
 
-  function pressPad(event) {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    steer(event);
+  function moveStick(event) {
+    const held = stick.current;
+    if (held?.id !== event.pointerId) return;
+    const x = (event.clientX - held.x) / held.reach;
+    const y = (event.clientY - held.y) / held.reach;
+    const length = Math.hypot(x, y);
+    const scale = 1 / Math.max(1, length);
+    pad.current = length < STICK_DEAD_ZONE ? { x: 0, y: 0 } : { x: x * scale, y: y * scale };
+    event.currentTarget.style.setProperty('--knob-x', `${x * scale * held.reach}px`);
+    event.currentTarget.style.setProperty('--knob-y', `${y * scale * held.reach}px`);
   }
 
-  function releasePad(event) {
+  function releaseStick(event) {
+    if (stick.current?.id !== event.pointerId) return;
+    stick.current = null;
     pad.current = { x: 0, y: 0 };
-    event.currentTarget.dataset.x = 0;
-    event.currentTarget.dataset.y = 0;
+    for (const name of ['--base-x', '--base-y', '--knob-x', '--knob-y']) event.currentTarget.style.removeProperty(name);
+    delete event.currentTarget.dataset.held;
   }
 
   const { score, stage, frame, angle, hit } = status;
@@ -187,14 +200,14 @@ export function WaterDodge({ character, background, onFinish, children }) {
           {stage === WATER_ZIGZAG_STAGE ? '이제 지그재그로 와요!' : `${stage}단계`}
         </span>}
         {!hit && <div className="scene-action churu-action" style={{ '--hint-delay': `${WATER_START_MS + 2_500}ms` }}>
-          <span className="game-hint water-hint"><PawPrint size={16} aria-hidden="true" />방향키로 물방울을 피하세요!</span>
+          <span className="game-hint water-hint"><PawPrint size={16} aria-hidden="true" />물방울을 피하세요!</span>
         </div>}
         {children}
       </div>
-      <div className="water-pad" ref={padElement} aria-hidden="true" data-x="0" data-y="0"
-        onPointerDown={pressPad} onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && steer(event)}
-        onPointerUp={releasePad} onPointerCancel={releasePad} onLostPointerCapture={releasePad}>
-        {padArrows.map(([name, Arrow]) => <span key={name} className={`water-pad-${name}`}><Arrow size={26} strokeWidth={3} /></span>)}
+      <div className="water-pad" ref={padElement} aria-hidden="true"
+        onPointerDown={grabStick} onPointerMove={moveStick}
+        onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}>
+        <span className="water-stick"><span className="water-knob" /></span>
       </div>
     </section>
   );
