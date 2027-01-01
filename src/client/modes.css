@@ -243,6 +243,10 @@
 .cat-target .cat-rest { transform: perspective(650px) rotateY(var(--rest-angle, 0deg)); }
 .cat-target.cat-target--resting .cat-rest { visibility: visible; }
 .cat-target--resting .cat-pose { opacity: 0; transition: none; }
+/* 샴은 쓰다듬기와 돌아보기까지 한 몸으로 움직여 걷는 동안에만 숨긴다. */
+.cat--rig { animation: none; }
+.cat-target:not(.cat-target--walking) .cat-rest--rig { visibility: visible; }
+.cat-rest--rig canvas, .cat-rest--rig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cat-target .cat-pose { scale: var(--facing, 1) 1; }
 /* 새 자세가 먼저 나타나고 이전 자세가 뒤이어 사라져 고양이가 비쳐 보이지 않는다. */
 .rest-pose { opacity: 0; transition: opacity .3s .2s ease-in; transform-origin: 50% 90%; animation: rest-breath 3.6s ease-in-out infinite; }
