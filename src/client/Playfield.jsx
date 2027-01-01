@@ -5,9 +5,9 @@ import { CatWalk, Stroll } from '../game/walk.js';
 import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
+import { ScratchMarks, ScratchPaw } from './ScratchPaw.jsx';
 import turnBody from '../assets/mochi-turn-body.webp';
 import scratchBody from '../assets/mochi-scratch-body.webp';
-import scratchPaw from '../assets/mochi-scratch-paw.webp';
 import tiger1 from '../assets/tiger-walk-1.webp';
 import tiger2 from '../assets/tiger-walk-2.webp';
 import handBack from '../assets/hand-back.webp';
@@ -27,16 +27,6 @@ function onCat(target, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
-function ScratchMarks() {
-  return (
-    <svg className="scratch-marks" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {[[0, 12], [14, 4], [28, 2], [42, 8]].map(([x, y]) => (
-        <path key={x} d={`M${80 + x} ${y} Q${70 + x} ${47 + y} ${38 + x} ${84 + y / 2} Q${65.5 + x} ${44.5 + y} ${80 + x} ${y}Z`} />
-      ))}
-    </svg>
-  );
-}
-
 function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 'sit' }) {
   const mochi = character.id === 'mochi';
   const pose = scratching ? 'scratch' : poseFor[phase];
@@ -45,7 +35,7 @@ function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 
     turn: mochi ? turnBody : character.turn, ...(mochi ? { scratch: scratchBody } : {}),
   };
   return (
-    <span className={`cat cat--${phase}`} aria-hidden="true">
+    <span className={`cat cat--${phase} ${scratching ? 'cat--scratch' : ''}`} aria-hidden="true">
       <span className="cat-shadow" />
       {Object.entries(poses).map(([name, asset]) => (
         <img key={name} src={asset} alt="" draggable="false"
@@ -54,7 +44,7 @@ function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 
       {mochi && (pose === 'turn' || pose === 'scratch') && <span className="cat-pose cat-pose--visible">
         <span className="cat-tail cat-tail--turn" />
       </span>}
-      {scratching && <img src={scratchPaw} alt="" draggable="false" className="cat-paw cat-paw--swipe" />}
+      {scratching && <ScratchPaw />}
       <RestingSprites character={character} pose={restPose} />
       <WalkingSprites character={character} spriteRef={walkingSprite} />
       {holding && phase === 'petting' && (
