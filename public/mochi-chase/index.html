@@ -9,10 +9,38 @@
     canvas { display: block; width: 100%; height: 100%; outline: none; }
     #status { position: absolute; top: 45%; width: 100%; text-align: center; font: 17px system-ui; }
     #status[hidden] { display: none; }
+    .touch-layout canvas { height: calc(100% - 100px); touch-action: none; }
+    .touch-controls {
+      box-sizing: border-box; height: 100px; padding: 8px 16px;
+      display: flex; gap: 10px; align-items: center; justify-content: space-between;
+      background: #262429; color: #fff8eb; font: 600 14px system-ui;
+      user-select: none; -webkit-user-select: none;
+    }
+    .touch-controls[hidden], .touch-action[hidden] { display: none; }
+    .touch-stick, .touch-action { touch-action: none; -webkit-touch-callout: none; flex: none; }
+    .touch-stick {
+      width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+      background: #49444e; border: 2px solid #887e90; box-sizing: border-box;
+    }
+    .touch-knob {
+      width: 32px; height: 32px; border-radius: 50%; background: #eee2d2; pointer-events: none;
+      box-shadow: 0 3px 6px #18151a88;
+    }
+    .touch-action {
+      min-width: 70px; min-height: 58px; padding: 0 10px; border-radius: 999px;
+      border: 1px solid #fff0c3; color: #38241b; background: #ffd187; font: inherit;
+    }
+    .touch-action[data-held] { background: #f4a74a; }
+    .touch-hint { margin: 0; text-align: center; font-size: 12px; }
   </style>
 </head>
 <body>
   <canvas id="chase" width="880" height="550" tabindex="0" aria-label="집사와 모찌가 있는 거실"></canvas>
+  <div class="touch-controls" hidden>
+    <div class="touch-stick" role="group" aria-label="이동 조이스틱"><span class="touch-knob" aria-hidden="true"></span></div>
+    <p class="touch-hint">화면 밀어 시점 회전<br>끝까지 밀어 달리기</p>
+    <button type="button" class="touch-action">쓰다듬기</button>
+  </div>
   <div id="status" role="status">게임 불러오는 중…</div>
   <script>
     const canvas = document.querySelector('#chase');
@@ -20,16 +48,19 @@
     const loader = document.createElement('script');
     const build = 'Build/';
     const partyMode = window.parent !== window && ['?party=cat', '?party=sitter'].includes(location.search);
+    const touchMode = matchMedia('(any-pointer: coarse)').matches;
     let instance;
     let sceneReady = false;
     let lostFocus = false;
     let orbitFrame = 0;
     let orbitX = 0;
     let orbitY = 0;
+    let releaseTouch = () => {};
     function pause() {
       lostFocus = true;
       cancelAnimationFrame(orbitFrame);
       orbitFrame = orbitX = orbitY = 0;
+      releaseTouch();
       instance?.SendMessage('Mochi Chase', 'PauseFromBrowser');
     }
     window.addEventListener('blur', pause);
@@ -53,23 +84,121 @@
       if (event.button === 2) canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    function queueOrbit(dx, dy) {
+      const degreesPerPixel = 175 / Math.max(1, canvas.clientHeight);
+      orbitX += dx * degreesPerPixel;
+      orbitY += dy * degreesPerPixel;
+      if (!orbitFrame) {
+        orbitFrame = requestAnimationFrame(() => {
+          instance?.SendMessage('Mochi Chase', 'OrbitFromBrowser', `${orbitX.toFixed(3)} ${orbitY.toFixed(3)}`);
+          orbitFrame = orbitX = orbitY = 0;
+        });
+      }
+    }
     canvas.addEventListener('wheel', (event) => {
       if (!instance || event.ctrlKey || !document.hasFocus()) return;
       event.preventDefault();
       const mode = event.deltaMode;
       const height = Math.max(1, canvas.clientHeight);
-      const degreesPerPixel = 175 / height;
       const xUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientWidth : 1;
       const yUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? height : 1;
-      orbitX += event.deltaX * xUnits * degreesPerPixel;
-      orbitY += event.deltaY * yUnits * degreesPerPixel;
-      if (!orbitFrame) {
-        orbitFrame = requestAnimationFrame(() => {
-          instance.SendMessage('Mochi Chase', 'OrbitFromBrowser', `${orbitX.toFixed(3)} ${orbitY.toFixed(3)}`);
-          orbitFrame = orbitX = orbitY = 0;
-        });
-      }
+      queueOrbit(event.deltaX * xUnits, event.deltaY * yUnits);
     }, { passive: false });
+    function installTouchControls() {
+      const controls = document.querySelector('.touch-controls');
+      const stick = controls.querySelector('.touch-stick');
+      const knob = controls.querySelector('.touch-knob');
+      const action = controls.querySelector('.touch-action');
+      let stickId = null;
+      let actionId = null;
+      let cameraPointer = null;
+      let x = 0;
+      let y = 0;
+      if (partyMode) {
+        action.textContent = '잡기';
+        action.hidden = location.search === '?party=cat';
+      }
+
+      function send(pressed = false) {
+        instance.SendMessage('Mochi Chase', 'SetTouchInput', `${x.toFixed(3)} ${y.toFixed(3)} ${actionId === null ? 0 : 1} ${pressed ? 1 : 0}`);
+      }
+      function startControl(event) {
+        event.preventDefault();
+        canvas.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
+        instance.SendMessage('Mochi Chase', 'ResumeFromTouch');
+      }
+      function moveStick(event) {
+        if (event.pointerId !== stickId) return;
+        const rect = stick.getBoundingClientRect();
+        const dx = event.clientX - rect.left - rect.width / 2;
+        const dy = event.clientY - rect.top - rect.height / 2;
+        const radius = (rect.width - knob.offsetWidth) / 2;
+        const distance = Math.hypot(dx, dy);
+        const limit = Math.max(radius, distance);
+        x = distance < radius * .12 ? 0 : dx / limit;
+        y = distance < radius * .12 ? 0 : -dy / limit;
+        knob.style.transform = `translate(${x * radius}px, ${-y * radius}px)`;
+        send();
+      }
+      function resetStick() {
+        stickId = null;
+        x = y = 0;
+        knob.style.transform = '';
+      }
+      function resetAction() {
+        actionId = null;
+        action.removeAttribute('data-held');
+      }
+      function bindRelease(element, handler) {
+        for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) element.addEventListener(event, handler);
+      }
+      stick.addEventListener('pointerdown', event => {
+        if (stickId !== null) return;
+        startControl(event);
+        stickId = event.pointerId;
+        moveStick(event);
+      });
+      stick.addEventListener('pointermove', moveStick);
+      bindRelease(stick, event => {
+        if (event.pointerId !== stickId) return;
+        resetStick();
+        send();
+      });
+      action.addEventListener('pointerdown', event => {
+        if (actionId !== null) return;
+        startControl(event);
+        actionId = event.pointerId;
+        action.setAttribute('data-held', '');
+        send(true);
+      });
+      bindRelease(action, event => {
+        if (event.pointerId !== actionId) return;
+        resetAction();
+        send();
+      });
+      canvas.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch' || cameraPointer) return;
+        canvas.setPointerCapture(event.pointerId);
+        cameraPointer = event;
+      });
+      canvas.addEventListener('pointermove', event => {
+        if (event.pointerId !== cameraPointer?.pointerId) return;
+        queueOrbit(event.clientX - cameraPointer.clientX, cameraPointer.clientY - event.clientY);
+        cameraPointer = event;
+      });
+      bindRelease(canvas, event => {
+        if (event.pointerId === cameraPointer?.pointerId) cameraPointer = null;
+      });
+      releaseTouch = () => {
+        resetStick();
+        resetAction();
+        cameraPointer = null;
+        send();
+      };
+      instance.SendMessage('Mochi Chase', 'EnableTouchControls');
+      controls.hidden = false;
+    }
     canvas.addEventListener('keydown', (event) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Escape', 'Enter', 'NumpadEnter'].includes(event.code)) {
         event.preventDefault();
@@ -92,6 +221,7 @@
           productName: 'Mochi Chase',
           productVersion: '0.4',
         });
+        if (touchMode) installTouchControls();
         loadingMessage.hidden = true;
         if (partyMode && sceneReady) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
         if (lostFocus || document.hidden) pause();
@@ -100,6 +230,7 @@
         showError();
       }
     };
+    if (touchMode) document.body.classList.add('touch-layout');
     if (document.hasFocus() && !document.hidden) canvas.focus({ preventScroll: true });
     document.body.append(loader);
   </script>

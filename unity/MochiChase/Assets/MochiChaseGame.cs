@@ -49,6 +49,10 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private int escapeLegsLeft;
     private bool paused;
     private bool spaceArmed;
+    private bool touchControls;
+    private Vector2 touchMove;
+    private bool touchAction;
+    private bool touchPressed;
     private double countdown;
     private double elapsed;
     private double stateEnds;
@@ -114,9 +118,11 @@ public sealed partial class MochiChaseGame : MonoBehaviour
 
     private void Update()
     {
+        bool tapped = touchPressed;
+        touchPressed = false;
         if (partyMode)
         {
-            UpdatePartyView();
+            UpdatePartyView(tapped);
             return;
         }
         if (paused || finished)
@@ -148,15 +154,17 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         bool left = Input.GetKey(KeyCode.LeftArrow);
         bool up = Input.GetKey(KeyCode.UpArrow);
         bool down = Input.GetKey(KeyCode.DownArrow);
-        bool moving = right || left || up || down;
-        bool space = Input.GetKey(KeyCode.Space);
-        var direction = chaseCamera.MoveDirection((right ? 1 : 0) - (left ? 1 : 0), (up ? 1 : 0) - (down ? 1 : 0));
-        bool freshPress = spaceArmed && Input.GetKeyDown(KeyCode.Space);
-        spaceArmed = !space;
-        AdvanceRound(dt, direction, moving, space, freshPress, ShiftHeld());
+        bool moving = right || left || up || down || touchMove != Vector2.zero;
+        bool keyboardSpace = Input.GetKey(KeyCode.Space);
+        var direction = chaseCamera.MoveDirection((right ? 1 : 0) - (left ? 1 : 0) + touchMove.x,
+            (up ? 1 : 0) - (down ? 1 : 0) + touchMove.y);
+        bool freshPress = (spaceArmed && Input.GetKeyDown(KeyCode.Space)) || tapped;
+        spaceArmed = !keyboardSpace;
+        AdvanceRound(dt, direction, moving, keyboardSpace || touchAction || tapped, freshPress, SprintHeld());
     }
 
-    private static bool ShiftHeld() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+    private bool SprintHeld() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
+        || touchMove.sqrMagnitude >= .91f * .91f;
 
     private void AdvanceRound(double dt, Vector3 direction, bool moving, bool space, bool freshPress, bool sprint)
     {
@@ -352,7 +360,15 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         Input.ResetInputAxes();
         chaseCamera.CancelLook();
         spaceArmed = false;
+        ClearTouchInput();
         petting = false;
+    }
+
+    private void ClearTouchInput()
+    {
+        touchMove = Vector2.zero;
+        touchAction = touchPressed = false;
+        partyTapUntil = 0;
     }
 
     private void PauseRound()
@@ -380,6 +396,27 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     }
 
     public void PauseFromBrowser() => PauseRound();
+
+    public void EnableTouchControls() => touchControls = true;
+
+    public void ResumeFromTouch()
+    {
+        if (partyMode) partyInputPaused = false;
+        else if (paused) ResumeRound();
+    }
+
+    public void SetTouchInput(string input)
+    {
+        var values = input.Split(' ');
+        if (values.Length != 4
+            || !float.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+            || !float.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
+            || !float.IsFinite(x) || !float.IsFinite(y)) return;
+
+        touchMove = Vector2.ClampMagnitude(new Vector2(x, y), 1);
+        touchAction = values[2] == "1";
+        touchPressed |= values[3] == "1";
+    }
 
     public void OrbitFromBrowser(string deltas)
     {
@@ -495,19 +532,19 @@ public sealed partial class MochiChaseGame : MonoBehaviour
             {
                 GUI.Label(new Rect(234, 195, 412, 35), "라운드 종료", center);
                 GUI.Label(new Rect(234, 235, 412, 36), $"쓰다듬기 {petSeconds:0.00}초   {petSeconds * PointsPerSecond:0.00}점", center);
-                if (GUI.Button(new Rect(352, 292, 176, 35), "다시 하기 · Enter")) ResetRound();
+                if (GUI.Button(new Rect(352, 292, 176, 35), touchControls ? "다시 하기" : "다시 하기 · Enter")) ResetRound();
             }
             else if (paused)
             {
                 GUI.Label(new Rect(234, 207, 412, 36), "일시정지", center);
-                if (GUI.Button(new Rect(352, 274, 176, 35), "이어 하기 · Enter")) ResumeRound();
+                if (GUI.Button(new Rect(352, 274, 176, 35), touchControls ? "이어 하기" : "이어 하기 · Enter")) ResumeRound();
             }
             else GUI.Label(new Rect(234, 234, 412, 45), $"준비  {System.Math.Ceiling(countdown)}", center);
         }
         else
         {
             DrawMochiIndicator();
-            var hint = petting ? "쓰다듬는 중… 초당 10점" : CanStartPet() ? "멈춰서 Space 누르기"
+            var hint = petting ? "쓰다듬는 중… 초당 10점" : CanStartPet() ? (touchControls ? "멈춰서 쓰다듬기 버튼 누르기" : "멈춰서 Space 누르기")
                 : state == CatState.Resting ? "모찌가 숨을 골라요. 가까이 다가가세요." : "모찌를 따라가세요.";
             GUI.Box(new Rect(18, 491, 844, 46), "");
             GUI.Label(new Rect(34, 501, 440, 30), hint);
