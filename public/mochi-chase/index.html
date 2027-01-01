@@ -10,6 +10,8 @@
     #status { position: absolute; top: 45%; width: 100%; text-align: center; font: 17px system-ui; }
     #status[hidden] { display: none; }
     .touch-layout canvas { height: calc(100% - 100px); touch-action: none; }
+    .touch-layout.target-range canvas { height: 100%; }
+    .target-range .touch-controls { display: none; }
     .touch-controls {
       box-sizing: border-box; height: 100px; padding: 8px 16px;
       display: flex; gap: 10px; align-items: center; justify-content: space-between;
@@ -48,9 +50,17 @@
     const loader = document.createElement('script');
     const build = 'Build/';
     const partyMode = window.parent !== window && ['?party=cat', '?party=sitter'].includes(location.search);
+    const skytrail = location.search === '?mode=skytrail';
+    const receiver = skytrail ? 'Skytrail' : 'Mochi Chase';
+    if (skytrail) {
+      document.title = '쓰담쓰담 마을';
+      canvas.setAttribute('aria-label', '쓰담쓰담 마을 3D 게임');
+      document.querySelector('.touch-hint').innerHTML = '화면을 밀어<br>시점 바꾸기';
+    }
     const touchMode = matchMedia('(any-pointer: coarse)').matches;
     let instance;
     let sceneReady = false;
+    let controlsReady = false;
     let lostFocus = false;
     let orbitFrame = 0;
     let orbitX = 0;
@@ -61,15 +71,18 @@
       cancelAnimationFrame(orbitFrame);
       orbitFrame = orbitX = orbitY = 0;
       releaseTouch();
-      instance?.SendMessage('Mochi Chase', 'PauseFromBrowser');
+      if (!skytrail || sceneReady) instance?.SendMessage(receiver, 'PauseFromBrowser');
     }
     window.addEventListener('blur', pause);
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-    if (partyMode) {
+    if (partyMode || skytrail) {
       window.addEventListener('mochi-unity-ready', () => {
         sceneReady = true;
-        if (instance) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
+        if (skytrail) requestAnimationFrame(finishLoading);
+        else if (instance) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
       });
+    }
+    if (partyMode) {
       window.addEventListener('mochi-unity-input', ({ detail }) => {
         window.parent.postMessage({ type: 'mochi-chase-input', ...detail }, location.origin);
       });
@@ -79,18 +92,70 @@
       });
       window.addEventListener('focus', () => canvas.focus({ preventScroll: true }));
     }
+    if (skytrail) window.addEventListener('message', (event) => {
+      if (event.origin !== location.origin || event.source !== window.parent || !controlsReady) return;
+      const { type, token, score } = event.data ?? {};
+      if (type === 'park-profile') {
+        instance.SendMessage(receiver, 'LoadParkProfile', JSON.stringify(event.data));
+        return;
+      }
+      if (type === 'park-match-prepare' && typeof event.data.id === 'string') {
+        instance.SendMessage(receiver, 'PrepareParkMatch', event.data.id);
+        return;
+      }
+      if (type === 'park-players' && Array.isArray(event.data.players)) {
+        instance.SendMessage(receiver, 'ApplyParkPlayers', JSON.stringify({ players: event.data.players }));
+        return;
+      }
+      if (type === 'park-greetings' && Array.isArray(event.data.greetings)) {
+        instance.SendMessage(receiver, 'ApplyParkGreetings', JSON.stringify({ greetings: event.data.greetings }));
+        return;
+      }
+      if (type === 'park-greeting-message' && typeof event.data.message === 'string') {
+        instance.SendMessage(receiver, 'ShowParkGreetingMessage', event.data.message);
+        return;
+      }
+      if (type === 'park-reserve' && event.data.wager) {
+        instance.SendMessage(receiver, 'ReserveParkWager', JSON.stringify(event.data.wager));
+        return;
+      }
+      if (type === 'park-wagers' && Array.isArray(event.data.wagers)) {
+        instance.SendMessage(receiver, 'ApplyParkWagers', JSON.stringify({ wagers: event.data.wagers }));
+        return;
+      }
+      if (type === 'park-outcome' && event.data.outcome) {
+        instance.SendMessage(receiver, 'ApplyParkOutcome', JSON.stringify(event.data.outcome));
+        return;
+      }
+      if (type === 'park-pause' && typeof event.data.paused === 'boolean') {
+        instance.SendMessage(receiver, 'SetParkPaused', event.data.paused ? '1' : '0');
+        if (!event.data.paused) canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (!Number.isSafeInteger(token) || token <= 0) return;
+      if (type === 'skytrail-result' && Number.isSafeInteger(score) && score >= 0) {
+        instance.SendMessage(receiver, 'ResolveWebQuest', JSON.stringify({ token, score }));
+      } else if (type === 'skytrail-resume') {
+        instance.SendMessage(receiver, 'ResumeWebQuest', String(token));
+        canvas.focus({ preventScroll: true });
+      }
+    });
     canvas.addEventListener('pointerdown', (event) => {
       canvas.focus({ preventScroll: true });
       if (event.button === 2) canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    if (skytrail) canvas.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && (event.buttons & 2)) queueOrbit(event.movementX, -event.movementY);
+    });
     function queueOrbit(dx, dy) {
+      if (!controlsReady) return;
       const degreesPerPixel = 175 / Math.max(1, canvas.clientHeight);
       orbitX += dx * degreesPerPixel;
       orbitY += dy * degreesPerPixel;
       if (!orbitFrame) {
         orbitFrame = requestAnimationFrame(() => {
-          instance?.SendMessage('Mochi Chase', 'OrbitFromBrowser', `${orbitX.toFixed(3)} ${orbitY.toFixed(3)}`);
+          instance?.SendMessage(receiver, 'OrbitFromBrowser', `${orbitX.toFixed(3)} ${orbitY.toFixed(3)}`);
           orbitFrame = orbitX = orbitY = 0;
         });
       }
@@ -115,13 +180,13 @@
       let x = 0;
       let y = 0;
       function send(pressed = false) {
-        instance.SendMessage('Mochi Chase', 'SetTouchInput', `${x.toFixed(3)} ${y.toFixed(3)} ${pressed ? 1 : 0}`);
+        instance.SendMessage(receiver, 'SetTouchInput', `${x.toFixed(3)} ${y.toFixed(3)} ${pressed ? 1 : 0}`);
       }
       function startControl(event) {
         event.preventDefault();
         canvas.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
-        instance.SendMessage('Mochi Chase', 'ResumeFromTouch');
+        if (!skytrail) instance.SendMessage(receiver, 'ResumeFromTouch');
       }
       function moveStick(event) {
         if (event.pointerId !== stickId) return;
@@ -191,10 +256,11 @@
         cameraPointer = null;
         send();
       };
-      instance.SendMessage('Mochi Chase', 'EnableTouchControls');
+      instance.SendMessage(receiver, 'EnableTouchControls');
       controls.hidden = false;
     }
     canvas.addEventListener('keydown', (event) => {
+      if (skytrail && event.code === 'KeyQ') event.preventDefault();
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Escape', 'Enter', 'NumpadEnter'].includes(event.code)) {
         event.preventDefault();
       }
@@ -202,6 +268,16 @@
     function showError() {
       loadingMessage.textContent = 'Unity 게임을 불러오지 못했어요.';
       if (partyMode) window.parent.postMessage({ type: 'mochi-chase-error' }, location.origin);
+    }
+    function finishLoading() {
+      if (!instance || controlsReady || (skytrail && !sceneReady)) return;
+      controlsReady = true;
+      if (touchMode) installTouchControls();
+      loadingMessage.hidden = true;
+      if (skytrail && window.parent !== window) window.parent.postMessage({ type: 'park-ready' }, location.origin);
+      if (partyMode && sceneReady) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
+      if (lostFocus || document.hidden) pause();
+      else canvas.focus({ preventScroll: true });
     }
     loader.src = build + 'mochi-chase.loader.js';
     loader.onerror = showError;
@@ -216,11 +292,7 @@
           productName: 'Mochi Chase',
           productVersion: '0.4',
         });
-        if (touchMode) installTouchControls();
-        loadingMessage.hidden = true;
-        if (partyMode && sceneReady) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
-        if (lostFocus || document.hidden) pause();
-        else canvas.focus({ preventScroll: true });
+        finishLoading();
       } catch {
         showError();
       }

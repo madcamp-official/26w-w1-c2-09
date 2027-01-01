@@ -13,7 +13,6 @@ internal static class ChaseRoom
 
     internal static void Build(Transform parent)
     {
-        if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));
         var room = Group(parent, "Living room", Vector3.zero);
         Box(room, "Floor collider", new Vector3(6, -.14f, 5), new Vector3(12, .24f, 10), 0xBA906B, true);
         AddFloorboards(room);
@@ -180,6 +179,7 @@ internal static class ChaseRoom
 
     internal static Transform Part(Transform parent, string name, PrimitiveType shape, Vector3 position, Vector3 size, uint rgb, bool solid = false)
     {
+        if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));
         var part = GameObject.CreatePrimitive(shape);
         part.name = name;
         part.transform.SetParent(parent, false);

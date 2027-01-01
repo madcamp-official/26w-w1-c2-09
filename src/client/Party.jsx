@@ -1,3 +1,4 @@
+import { catArrows } from './catControls.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleHelp, Copy, Hand, PawPrint, RotateCcw, Zap } from 'lucide-react';
 import { AUDIENCE_EFFECTS, CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
@@ -268,7 +269,7 @@ function SharedPress({ enabled, sendInput }) {
 function CoopStatus({ room, self, connected, command }) {
   const { coop } = room;
   if (!coop) return null;
-  const goal = findPartyMode(room.mode).teamGoal;
+  const goal = room.teamGoal ?? findPartyMode(room.mode).teamGoal;
   const shared = room.mode === 'shared';
   const runner = room.players.find(({ id }) => id === coop.active);
   return (
@@ -312,8 +313,10 @@ function AudienceVote({ audience, spectator, connected, command, countdown }) {
   );
 }
 
-function PartyArena({ room, me, sendInput, command, connected }) {
+export function PartyArena({ room, me, sendInput, command, connected }) {
   const [held, setHeld] = useState(null);
+  const [catClickMode, setCatClickMode] = useState(false);
+  const arena = useRef(null);
   const pointer = useRef(null);
   const self = room.players.find(({ id }) => id === me);
   const isCat = self?.role === 'cat';
@@ -324,12 +327,14 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   const shared = room.mode === 'shared';
   const playing = connected && self?.survived && room.phase !== 'countdown' && room.phase !== 'finished';
   const canAim = playing && !press && !spectator && (!relay || room.coop.active === me);
+  const canMove = playing && !spectator && (isCat || !findPartyMode(room.mode).hasCatPlayer);
+  useEffect(() => { arena.current?.focus({ preventScroll: true }); }, [room.roundId]);
   const character = findCharacter(room.character);
   const background = findBackground(room.background);
   const warning = room.phase === 'warning';
   const looking = room.phase === 'looking';
   const cat = room.cat;
-  const walkStep = Math.floor(room.remainingMs / 125) % character.walk.length;
+  const walkStep = Math.floor((room.remainingMs ?? room.elapsedMs) / 125) % character.walk.length;
   const walking = cat.walking && !looking && !warning;
   const alert = looking || warning;
   const rigPose = character.rig && alert ? (looking ? 'turn' : 'warning') : null;
@@ -357,8 +362,15 @@ function PartyArena({ room, me, sendInput, command, connected }) {
 
   const lastMove = useRef(0);
   function aim(event, opening) {
-    if (!canAim) return;
     const target = event.currentTarget;
+    if (catClickMode && !isCat && canMove) {
+      if (opening && event.button === 0) {
+        target.focus({ preventScroll: true });
+        command('cat-move', pointIn(target, event.clientX, event.clientY));
+      }
+      return;
+    }
+    if (!canAim) return;
     if (guide && !opening && !pointer.current && event.pointerType === 'mouse') {
       if (performance.now() - lastMove.current >= 45) {
         sendInput(pointIn(target, event.clientX, event.clientY), true);
@@ -388,15 +400,21 @@ function PartyArena({ room, me, sendInput, command, connected }) {
     sendInput(input.point, isCat || guide);
   }
 
+  const lastNudge = useRef(0);
   const nudge = (event) => {
-    if (!playing || (!isCat && !guide) || !event.key.startsWith('Arrow')) return;
+    if (!Object.hasOwn(catArrows, event.key) || !canMove) return;
     event.preventDefault();
-    const position = guide ? room.coop.aim : cat;
-    const x = position.x + (event.key === 'ArrowLeft' ? -0.13 : event.key === 'ArrowRight' ? 0.13 : 0);
-    const y = position.y + (event.key === 'ArrowUp' ? -0.10 : event.key === 'ArrowDown' ? 0.10 : 0);
-    sendInput({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }, true);
+    const now = performance.now();
+    if (event.repeat && now - lastNudge.current < 140) return;
+    lastNudge.current = now;
+    const moveHand = guide && event.shiftKey;
+    const position = moveHand ? room.coop.aim : cat;
+    const [dx, dy] = catArrows[event.key];
+    const point = { x: Math.min(1, Math.max(0, position.x + dx * .13)),
+      y: Math.min(1, Math.max(0, position.y + dy * .10)) };
+    if (isCat || moveHand) sendInput(point, true);
+    else command('cat-move', point);
   };
-  const time = Math.ceil(room.remainingMs / 1_000);
   const sitter = room.match && room.players.find(({ role }) => role === 'sitter');
   const { rescue, audience } = room;
   const revival = rescue?.notice && room.players.find(({ id }) => id === rescue.notice.revived);
@@ -406,7 +424,7 @@ function PartyArena({ room, me, sendInput, command, connected }) {
     <div className="party-round">
       <div className="party-hud">
         <h2>{character.name}의 {background.name}</h2>
-        <span>남은 시간 <strong>{time}초</strong></span>
+        {room.remainingMs !== null && <span>남은 시간 <strong>{Math.ceil(room.remainingMs / 1_000)}초</strong></span>}
       </div>
       <CoopStatus room={room} self={self} connected={connected} command={command} />
       {rescue && <div className="party-coop rescue-strip" aria-label="구출 현황">
@@ -420,9 +438,18 @@ function PartyArena({ room, me, sendInput, command, connected }) {
         <span>{room.match.heat}/2라운드 · 쓰다듬은 시간 <strong>{Math.min(20, sitter.petMs / 1_000).toFixed(1)} / 20초</strong></span>
         <progress max={20_000} value={sitter.petMs} aria-label="20초 쓰다듬기 목표" />
       </div>}
-      <div className={`scene party-scene ${warning ? 'scene--warning' : ''} ${audience?.effect === 'dark' ? 'party-scene--dark' : ''}`}
+      {canMove && !isCat && (
+        <button type="button" className="button party-cat-control" aria-pressed={catClickMode}
+          onClick={() => {
+            setCatClickMode(!catClickMode);
+            arena.current?.focus({ preventScroll: true });
+          }}>
+          {catClickMode ? '고양이 이동 중 · 쓰다듬기로 전환' : '클릭으로 고양이 이동'}
+        </button>
+      )}
+      <div ref={arena} className={`scene party-scene ${warning ? 'scene--warning' : ''} ${audience?.effect === 'dark' ? 'party-scene--dark' : ''}`}
         tabIndex={0} aria-label={isCat ? '고양이 이동 영역. 화살표로도 움직일 수 있어요.'
-          : guide ? '공용 손 이동 영역. 화살표로도 움직일 수 있어요.' : '대결 경기장'}
+          : guide ? '방향키로 고양이 이동, Shift와 방향키로 공용 손 이동' : '대결 경기장'}
         onKeyDown={nudge} onPointerDown={(event) => aim(event, true)} onPointerMove={(event) => aim(event, false)}
         onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
         onContextMenu={(event) => event.preventDefault()}>
@@ -461,7 +488,8 @@ function PartyArena({ room, me, sendInput, command, connected }) {
             : !self?.survived ? (rescue?.charges ? '다른 집사가 발자국을 누르면 돌아올 수 있어요.'
               : audience && audience.heat < 3 ? '다음 라운드에서 다시 쓰다듬을 수 있어요.' : '탈락했어요. 남은 집사들을 지켜보세요.')
             : warning ? (isCat ? '돌아볼 준비 중!' : '곧 돌아봐요. 손을 떼세요!')
-              : guide ? (usesTouch() ? '화면을 밀어 공용 손을 옮기세요.' : '포인터나 방향키로 공용 손을 옮기세요.')
+              : catClickMode && canMove ? '바닥을 누르거나 방향키로 고양이를 옮기세요.'
+              : guide ? (usesTouch() ? '화면을 밀어 공용 손을 옮기세요.' : '포인터나 Shift와 방향키로 공용 손을 옮기세요.')
                 : press ? '손이 고양이에 닿으면 아래 버튼을 길게 누르세요.'
                   : relay && !canAim ? '앞사람이 넘기면 고양이를 눌러 이어받으세요.'
                     : isCat ? (usesTouch() ? '바닥을 눌러 움직이세요.' : '바닥을 누르거나 방향키로 움직이세요.') : '고양이를 길게 눌러 쓰다듬으세요.'}

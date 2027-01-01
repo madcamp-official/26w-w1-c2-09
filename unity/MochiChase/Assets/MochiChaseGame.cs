@@ -66,6 +66,11 @@ public sealed partial class MochiChaseGame : MonoBehaviour
 
     private void Start()
     {
+        if (SkytrailGame.TryOpenFromWeb())
+        {
+            enabled = false;
+            return;
+        }
 #if UNITY_WEBGL && !UNITY_EDITOR
         WebGLInput.captureAllKeyboardInput = false;
 #endif

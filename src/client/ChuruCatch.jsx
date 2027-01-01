@@ -46,8 +46,9 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
   }, []);
 
   useLayoutEffect(placeCat, [placeCat]);
+  useLayoutEffect(() => { scene.current.focus({ preventScroll: true }); }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let animationFrame;
     let last = performance.now();
     const board = scene.current;
@@ -102,6 +103,7 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
 
   function press(event) {
     if (game.result || event.button !== 0) return;
+    scene.current.focus({ preventScroll: true });
     const { x, y, width, height } = pointIn(event);
     const reach = sprite.current.offsetWidth * 0.6;
     const onCat = Math.hypot((x - cat.x) * width, (y - cat.y) * height) <= reach;
@@ -173,7 +175,7 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
           {state.bonus.missed ? '놓쳤다!' : `+${state.bonus.points}`}
         </span>}
         {!state.result && <div className="scene-action churu-action">
-          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />누르거나 끌어서 츄르와 물고기를 받으세요. {mode.seconds ? '놓쳐도 계속!' : '놓치면 끝!'}</span>
+          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />클릭·드래그나 방향키로 이동해 간식을 받으세요. {mode.seconds || mode.targetScore ? '놓쳐도 계속!' : '놓치면 끝!'}</span>
         </div>}
         {children}
       </div>

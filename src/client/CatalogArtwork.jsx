@@ -91,6 +91,15 @@ const covers = {
       prop('heart', 70, 23, 19, { angle: 20 }),
     ],
   },
+  skytrail: {
+    color: '#74a78d',
+    accent: '#e7ba72',
+    scene: woods,
+    sprites: [
+      prop('sparkles', 76, 30, 30),
+      sprite(mochi.walk[0], 49, 54, 69),
+    ],
+  },
   chase: {
     color: '#dcaa71',
     scene: sunroom,

@@ -6,7 +6,7 @@ import { WaterDodge } from './WaterDodge.jsx';
 import { MochiChase } from './MochiChase.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
-import { Party } from './Party.jsx';
+import { Party, PartyArena } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
 import { findCharacter } from './characters.js';
 import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
@@ -43,6 +43,8 @@ export function App() {
   const [guide, setGuide] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
+  const [parkPin, setParkPin] = useState('');
+  const [parkAccount, setParkAccount] = useState(null);
   const [nicknameProfile, setNicknameProfile] = useState(null);
   const [ranking, setRanking] = useState(emptyRanking);
   const [rankingMode, setRankingMode] = useState('classic');
@@ -123,6 +125,8 @@ export function App() {
     setRun(null);
     setRecord(null);
     setStartError('');
+    setParkPin('');
+    setParkAccount(null);
     setScreen('play');
     window.scrollTo({ top: 0 });
   }
@@ -167,15 +171,41 @@ export function App() {
   }
 
   // 게임 화면으로 넘어가기 전에 그 게임의 방법을 먼저 띄운다.
-  function showGuideBeforeStart() {
-    if (introId && (findSoloMode(introId).direct || validNickname(nickname))) setGuide({ modeId: introId, starting: true });
+  function showGuideBeforeStart(action) {
+    if (introId === 'skytrail' && !validNickname(nickname)) return;
+    if (introId && (findSoloMode(introId).direct || validNickname(nickname))) setGuide({ modeId: introId, starting: true, action });
   }
 
   function startFromGuide() {
-    const { modeId: id } = guide;
+    const { modeId: id, action } = guide;
     setGuide(null);
-    if (findSoloMode(id).direct) openScreen(id);
+    if (id === 'skytrail') startPark(action);
+    else if (findSoloMode(id).direct) openScreen(id);
     else startGame(nickname, id);
+  }
+
+  async function startPark(action) {
+    if (startingRef.current) return;
+    const name = validNickname(nickname);
+    if (!name || !/^[0-9]{4}$/.test(parkPin)) {
+      if (name) setStartError('확인번호는 숫자 네 자리로 입력해 주세요.');
+      return;
+    }
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      const account = await request('/park/access', { method: 'POST', body: { action, nickname: name, pin: parkPin } });
+      setParkAccount(account);
+      setNickname(account.nickname);
+      setParkPin('');
+      setScreen('skytrail');
+      window.scrollTo({ top: 0 });
+    } catch (error) {
+      setStartError(error.message);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
   }
 
   async function startGame(value = nickname, selectedMode = modeId) {
@@ -237,7 +267,7 @@ export function App() {
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const party = screen === 'party';
-  const chasing = screen === 'chase';
+  const unityMode = screen === 'chase' || screen === 'skytrail';
   function changeBackground(id) {
     setBackgroundId(id);
     saveBackground(id);
@@ -246,9 +276,9 @@ export function App() {
   const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
-  const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
+  const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || unityMode) ? 'page page--game' : 'page';
   return (
-    <div className={playing || chasing || party ? 'app app--arcade' : 'app'}>
+    <div className={playing || unityMode || party ? 'app app--arcade' : 'app'}>
       <header className="site-header">
         <div className="header-inner">
           <button className="wordmark" onClick={() => returnToLobby()} aria-label="쓰담쓰담 시작 화면으로">
@@ -256,7 +286,7 @@ export function App() {
             <span>쓰담쓰담</span>
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
-            <button aria-current={playing || chasing ? 'page' : undefined} onClick={() => returnToLobby()}>
+            <button aria-current={playing || unityMode ? 'page' : undefined} onClick={() => returnToLobby()}>
               혼자 하기
             </button>
             {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => openParty()}>
@@ -273,12 +303,15 @@ export function App() {
         {party ? (
           <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit}
             onHelp={() => setGuide({ section: 'party' })} />
-        ) : chasing ? (
-          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase' })} />
+        ) : unityMode ? (
+          <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena} onLobby={() => returnToLobby()}
+            onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
+            onHelp={() => setGuide({ modeId: screen })} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
+            parkPin={parkPin} onParkPinChange={(value) => { setParkPin(value); setStartError(''); }}
             onStart={showGuideBeforeStart}
             onHelp={() => setGuide({ section: 'solo' })} busy={starting || checking} error={startError}>
             {introMode && !introMode.direct && <>

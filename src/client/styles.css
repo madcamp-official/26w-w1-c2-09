@@ -270,7 +270,7 @@ h1 em { color: var(--accent); font-style: normal; }
   z-index: 2;
   left: 50%;
   bottom: 11.5%;
-  translate: calc(-50% + var(--cat-x, 0px)) 0;
+  translate: calc(-50% + var(--cat-x, 0px)) var(--cat-y, 0px);
   scale: .8;
   transform-origin: 50% 90%;
   aspect-ratio: 1;

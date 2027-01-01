@@ -40,3 +40,32 @@ CREATE TABLE IF NOT EXISTS party_rankings (
   ended_at DATETIME(3) NOT NULL,
   INDEX idx_party_rankings_mode (mode_id, division, score, duration_ms, ended_at)
 ) DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS park_accounts (
+  id CHAR(36) PRIMARY KEY,
+  nickname VARCHAR(20) NOT NULL,
+  nickname_key VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL UNIQUE,
+  pin_salt CHAR(48) NOT NULL,
+  pin_hash CHAR(64) NOT NULL,
+  session_id CHAR(36) NOT NULL UNIQUE,
+  login_until BIGINT NOT NULL DEFAULT 0,
+  login_tries INT NOT NULL DEFAULT 0,
+  revision INT NOT NULL DEFAULT 0,
+  save_id CHAR(36),
+  progress TEXT
+);
+
+CREATE TABLE IF NOT EXISTS park_hall (
+  player_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  nickname VARCHAR(20) NOT NULL,
+  costume TINYINT NOT NULL,
+  buddy TINYINT NOT NULL,
+  solo TINYINT NOT NULL,
+  registered_at BIGINT NOT NULL,
+  INDEX idx_park_hall_order (registered_at DESC, player_id)
+) DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS park_wagers (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  verdict VARCHAR(8) NOT NULL
+) DEFAULT CHARSET=utf8mb4;

@@ -8,4 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/LivingRoom.unity
     guid: 8b94e88b5124474ba11f2e16b16f1906
+  - enabled: 1
+    path: Assets/Skytrail/Skytrail.unity
+    guid: b7b8454ba55541a9a93d820c6d85a1ab
   m_configObjects: {}

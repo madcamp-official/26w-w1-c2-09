@@ -1,18 +1,192 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
+import { SkytrailGameMenu, SkytrailParkRoom, useSkytrailPark } from './SkytrailPark.jsx';
+import { SkytrailHall } from './SkytrailHall.jsx';
+import { createSkytrailProgress } from './skytrailProgress.js';
 import './chase.css';
 
 const buildRoot = `${import.meta.env.BASE_URL}mochi-chase/`;
 
-export function MochiChase({ onLobby, onHelp }) {
+export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onParkAccessLost }) {
+  const skytrail = mode.id === 'skytrail';
   const [status, setStatus] = useState('loading');
+  const questRun = useRef(null);
+  const returningQuest = useRef(null);
+  const [quest, setQuest] = useState(null);
+  const [questScore, setQuestScore] = useState(null);
   const unityFrame = useRef(null);
+  const position = useRef(null);
+  const [parkReady, setParkReady] = useState(false);
+  const [parkRoom, setParkRoom] = useState(null);
+  const preparingMatch = useRef(null);
+  const enteredMatch = useRef(null);
+  const dismissedMatch = useRef(null);
+  const parkOutcome = useRef(null);
+  const returningFromPark = useRef(false);
+  const [gamesOpen, setGamesOpen] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [progress] = useState(() => parkAccount && createSkytrailProgress(parkAccount, (message, expired) => {
+    if (expired) onParkAccessLost(message);
+    else setSaveError(message);
+  }));
+  const [hallOpen, setHallOpen] = useState(false);
+  const wagerAck = useRef(null);
+  const park = useSkytrailPark(parkReady ? parkAccount : null, position, ({ players, wagers, greetings, games }) => {
+    sendQuestMessage('park-players', { players });
+    if (wagers?.length) sendQuestMessage('park-wagers', { wagers });
+    if (greetings?.length) sendQuestMessage('park-greetings', { greetings });
+    const match = games?.launch;
+    if (match && dismissedMatch.current !== match.id && !enteredMatch.current && !preparingMatch.current
+      && !questRun.current && !returningQuest.current && position.current?.inQuest === false) {
+      const timeout = setTimeout(() => {
+        preparingMatch.current = null;
+        releaseMatchPause();
+      }, 2500);
+      preparingMatch.current = { ...match, timeout };
+      sendQuestMessage('park-match-prepare', { id: match.id });
+    }
+  }, onParkAccessLost);
+  const [hearts, setHearts] = useState(3);
+  const [coins, setCoins] = useState(0);
+
+  function sendQuestMessage(type, fields) {
+    unityFrame.current?.contentWindow?.postMessage({ type, ...fields }, window.location.origin);
+  }
+
+  const receiveQuest = useEffectEvent((event) => {
+    if (event.origin !== window.location.origin || event.source !== unityFrame.current?.contentWindow) return;
+    if (event.data?.type === 'park-ready' && progress) {
+      sendQuestMessage('park-profile', { id: parkAccount.id, hasWallet: Boolean(progress.restored), wallet: progress.restored });
+    }
+    if (event.data?.type === 'park-progress' && progress && event.data.wallet) {
+      progress.save(event.data.wallet);
+      setParkReady(true);
+    }
+    if (event.data?.type === 'park-position') {
+      position.current = { ...event.data.position,
+        inQuest: event.data.position.inQuest !== false || Boolean(questRun.current || returningQuest.current) };
+      setHearts(event.data.position.hearts);
+      setCoins(event.data.position.coins ?? 0);
+    }
+    if (event.data?.type === 'park-wager-ack' && wagerAck.current?.id === event.data.id) {
+      wagerAck.current.resolve(event.data.accepted === true);
+    }
+    if (event.data?.type === 'park-match-ack' && preparingMatch.current?.id === event.data.id) {
+      const match = preparingMatch.current;
+      clearTimeout(match.timeout);
+      preparingMatch.current = null;
+      if (event.data.ready) {
+        if (!questRun.current && !returningQuest.current) enterParkRoom(match);
+        else releaseMatchPause();
+      }
+    }
+    if (event.data?.type === 'park-greet' && parkReady) {
+      park.greet(event.data.target, event.data.kind).catch((error) => {
+        sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 인사해 주세요.' });
+      });
+    }
+    if (event.data?.type === 'skytrail-quest' && !parkRoom && !gamesOpen && !hallOpen && questRun.current === null
+      && validSkytrailQuest(event.data.quest)) {
+      questRun.current = { token: event.data.quest.token, score: null };
+      if (position.current) position.current = { ...position.current, inQuest: true };
+      setQuest(event.data.quest);
+    } else if (event.data?.type === 'skytrail-quest' && (parkRoom || gamesOpen || hallOpen)) {
+      sendQuestMessage('skytrail-resume', { token: event.data.quest.token });
+    }
+  });
+
+  useEffect(() => {
+    if (!skytrail) return;
+    const handler = (event) => receiveQuest(event);
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [skytrail]);
+
+  useEffect(() => {
+    progress?.start();
+    return () => {
+      progress?.stop();
+      clearTimeout(preparingMatch.current?.timeout);
+    };
+  }, [progress]);
+
+  const releaseMatchPause = useEffectEvent(() => {
+    if (!enteredMatch.current && !gamesOpen && !hallOpen) sendQuestMessage('park-pause', { paused: false });
+  });
+
+  function toggleGames(open) {
+    setGamesOpen(open);
+    if (open || (!preparingMatch.current && !enteredMatch.current)) sendQuestMessage('park-pause', { paused: open });
+  }
+
+  function enterParkRoom(match) {
+    enteredMatch.current = match.id;
+    parkOutcome.current = null;
+    setGamesOpen(false);
+    setHallOpen(false);
+    setParkRoom(match.session);
+  }
+
+  function reserveWager(wager) {
+    if (wagerAck.current) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const finish = (accepted) => {
+        clearTimeout(timeout);
+        wagerAck.current = null;
+        resolve(accepted);
+      };
+      const timeout = setTimeout(() => finish(false), 5000);
+      wagerAck.current = { id: wager.id, resolve: finish };
+      sendQuestMessage('park-reserve', { wager });
+    });
+  }
+
+  function toggleHall(open) {
+    setHallOpen(open);
+    if (parkReady && (open || (!preparingMatch.current && !enteredMatch.current))) sendQuestMessage('park-pause', { paused: open });
+  }
+
+  function finishQuest(token, score) {
+    const run = questRun.current;
+    if (!run || run.token !== token || run.score !== null || !Number.isSafeInteger(score) || score < 0) return;
+    run.score = score;
+    sendQuestMessage('skytrail-result', { token, score });
+    setQuestScore(score);
+  }
+
+  function resumeAdventure() {
+    if (!questRun.current) return;
+    returningQuest.current = questRun.current;
+    questRun.current = null;
+    setQuest(null);
+    setQuestScore(null);
+  }
+
+  useLayoutEffect(() => {
+    const run = returningQuest.current;
+    if (quest || !run) return;
+    returningQuest.current = null;
+    // 다시 보이는 시점에 결과를 재전송한다. Unity는 같은 퀘스트 결과를 한 번만 기록한다.
+    if (run.score !== null) sendQuestMessage('skytrail-result', { token: run.token, score: run.score });
+    sendQuestMessage('skytrail-resume', { token: run.token });
+  }, [quest]);
+
+  useLayoutEffect(() => {
+    if (parkRoom || !returningFromPark.current) return;
+    returningFromPark.current = false;
+    const outcome = parkOutcome.current;
+    parkOutcome.current = null;
+    if (outcome) sendQuestMessage('park-outcome', { outcome });
+    sendQuestMessage('park-pause', { paused: false });
+  }, [parkRoom]);
 
   useEffect(() => {
     const controller = new AbortController();
     async function loadBuild() {
       try {
         const response = await fetch(`${buildRoot}build.json`, { signal: controller.signal, cache: 'no-store' });
-        const available = response.ok && (await response.json()).entry === 'index.html';
+        const manifest = response.ok ? await response.json() : null;
+        const available = manifest?.entry === 'index.html' && (!skytrail || manifest.skytrail === true && manifest.adventure === true && manifest.park === true);
         if (!controller.signal.aborted) setStatus(available ? 'ready' : 'missing');
       } catch {
         if (!controller.signal.aborted) setStatus('missing');
@@ -20,7 +194,7 @@ export function MochiChase({ onLobby, onHelp }) {
     }
     loadBuild();
     return () => controller.abort();
-  }, []);
+  }, [skytrail]);
 
   useEffect(() => {
     if (status === 'ready' && document.hasFocus()) unityFrame.current?.focus({ preventScroll: true });
@@ -28,26 +202,59 @@ export function MochiChase({ onLobby, onHelp }) {
 
   return (
     <section className="mochi-chase" aria-labelledby="chase-title">
+      {hallOpen && <SkytrailHall token={parkAccount.token} onClose={() => toggleHall(false)} />}
+      {gamesOpen && <SkytrailGameMenu park={park} coins={coins} hearts={hearts} onReserve={reserveWager}
+        onAccepted={() => toggleGames(false)} onClose={() => toggleGames(false)}
+        canResume={dismissedMatch.current === park.games.mine?.id} onResumeMatch={() => {
+          dismissedMatch.current = null;
+          toggleGames(false);
+        }} />}
       <header className="chase-heading">
-        <h1 id="chase-title">모찌 술래잡기</h1>
+        <h1 id="chase-title">{mode.name}</h1>
         <div className="catalog-actions">
+          {parkReady && !quest && !parkRoom && (
+            <button type="button" className="button" onClick={() => toggleHall(true)}>명예의 전당</button>
+          )}
+          {parkReady && !quest && !parkRoom && (
+            <button type="button" className="button button-primary" onClick={() => toggleGames(true)}>대결방</button>
+          )}
           <button type="button" className="button" onClick={onHelp}>게임 방법</button>
           <button type="button" className="button" onClick={onLobby}>게임 목록</button>
         </div>
       </header>
+      {saveError && <p role="alert">{saveError}</p>}
       {status === 'ready' ? (
         <>
-          <p id="chase-controls">
-            <span className="chase-keyboard-hint">방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점</span>
-            <span className="chase-touch-hint">조이스틱으로 이동 · 점프 버튼으로 점프 · 모찌에게 닿으면 10점</span>
+          <p id="chase-controls" hidden={Boolean(quest || parkRoom)}>
+            <span className="chase-keyboard-hint">{skytrail ? '바닥 클릭 / 방향키 / WASD 이동 · Space 점프 · M 지도 · E 상점 · Enter 퀘스트 · I 가방 · F 인사 · G 하트' : '방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점'}</span>
+            <span className="chase-touch-hint">{skytrail ? '조이스틱으로 이동 · 화면을 밀어 시점 조절 · 지도와 현장 버튼으로 탐험' : '조이스틱으로 이동 · 점프 버튼으로 점프 · 모찌에게 닿으면 10점'}</span>
           </p>
-          <div className="chase-frame">
-            <iframe ref={unityFrame} className="chase-unity" src={`${buildRoot}index.html`}
-              title="모찌 술래잡기 게임" aria-describedby="chase-controls" />
+          {skytrail && parkReady && !quest && !parkRoom && (
+            <section className="skytrail-park-bar" aria-label="마을 함께하기">
+              <strong>{park.connected ? `마을 집사 ${park.count}명` : '마을 연결 중'}</strong>
+              {park.games.mine?.status === 'matched' && <span role="status">참가자가 퀘스트를 마치면 자동으로 대결에 입장해요.</span>}
+            </section>
+          )}
+          <div inert={Boolean(quest || parkRoom)} className={`chase-frame${skytrail ? ' chase-frame--skytrail' : ''}${quest || parkRoom ? ' chase-frame--covered' : ''}`}>
+            <iframe ref={unityFrame} className="chase-unity" src={`${buildRoot}index.html${skytrail ? "?mode=skytrail" : ""}`}
+              title={mode.name} aria-describedby="chase-controls" />
           </div>
+          {quest && <SkytrailQuest key={quest.token} quest={quest} score={questScore}
+            onFinish={(score) => finishQuest(quest.token, score)} onReturn={resumeAdventure} />}
+          {parkRoom && <SkytrailParkRoom session={parkRoom} Arena={partyArena}
+            onOutcome={(outcome) => {
+              parkOutcome.current = outcome;
+              sendQuestMessage('park-outcome', { outcome });
+            }}
+            onReturn={() => {
+              dismissedMatch.current = enteredMatch.current;
+              enteredMatch.current = null;
+              returningFromPark.current = true;
+              setParkRoom(null);
+            }} />}
         </>
       ) : (
-        <p role="status">{status === 'loading' ? '모찌 술래잡기 불러오는 중…' : '모찌 술래잡기를 실행하려면 Unity Web 빌드가 필요해요.'}</p>
+        <p role="status">{status === 'loading' ? `${mode.name} 불러오는 중…` : `${mode.name} 게임을 실행하려면 최신 Unity Web 빌드가 필요해요.`}</p>
       )}
     </section>
   );

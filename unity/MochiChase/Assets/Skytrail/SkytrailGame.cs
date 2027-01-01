@@ -1,0 +1,677 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Scripting;
+
+public sealed partial class SkytrailGame : MonoBehaviour
+{
+    internal const string SceneName = "Skytrail";
+    internal const int MaxHearts = 3;
+    private const float Gravity = 23f;
+    private const float JumpSpeed = 8.9f;
+    private const float Speed = 5.55f;
+    private const float KeyboardTurnSpeed = 280f;
+    private SkytrailRoute route;
+    private CharacterController motor;
+    private MochiModel mochi;
+    private Camera view;
+    private Transform shadow;
+    private Vector3 velocity;
+    private Vector3 spawn;
+    private Vector2 stick;
+    private Vector3? clickDestination;
+    private float yaw, pitch, cameraDistance;
+    private float cameraYawVelocity, manualViewUntil, steeringYaw;
+    private Vector2 steeringInput;
+    private float stride, airTime, jumpBuffer, shield, noticeTime;
+    private float elapsed;
+    private bool touchJump;
+    private bool cameraDrag;
+    private Vector3 lastPointer;
+    private int checkpoint;
+    private int puzzleProgress;
+    private int lastPlate;
+    private bool puzzleClueSeen;
+    private bool profileLoaded;
+
+    [System.Serializable]
+    private sealed class ParkProfile
+    {
+        public string id;
+        public bool hasWallet;
+        public SkytrailWallet wallet;
+    }
+
+    internal int Health => Wallet?.hearts ?? MaxHearts;
+    internal int ReviveCost => Wallet.leaves - Wallet.leaves / 2;
+    internal int SeedCount { get; private set; }
+    internal int SealCount { get; private set; }
+    internal bool JournalOpen { get; set; }
+    internal bool Cleared { get; private set; }
+    internal bool TouchControls { get; private set; }
+    internal string Notice { get; private set; }
+    internal float NoticeOpacity => Mathf.Clamp01(noticeTime * 2);
+    internal float DamageOpacity => Mathf.Clamp01((shield - .80f) * 2.5f);
+    internal int ElapsedSeconds => Mathf.FloorToInt(elapsed);
+    internal int BestSeconds => Wallet.bestSeconds;
+    internal bool PuzzleSolved => puzzleProgress == 3;
+    internal int PuzzleProgress => puzzleProgress;
+    internal bool HiddenShard { get; private set; }
+    internal bool NearPuzzle { get; private set; }
+
+    internal static bool TryOpenFromWeb()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (System.Uri.TryCreate(Application.absoluteURL, System.UriKind.Absolute, out var uri)
+            && uri.Query == "?mode=skytrail")
+        {
+            SceneManager.LoadScene(SceneName);
+            return true;
+        }
+#endif
+        return false;
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] private static extern void MochiPartyReady();
+#endif
+
+    private void Start()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebGLInput.captureAllKeyboardInput = false;
+#endif
+        Application.targetFrameRate = 60;
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = SkytrailRoute.Sky;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = 16;
+        RenderSettings.fogEndDistance = 69;
+
+        route = new SkytrailRoute(transform);
+        var cat = ChaseRoom.Group(transform, "모찌", Vector3.zero);
+        motor = cat.gameObject.AddComponent<CharacterController>();
+        motor.center = Vector3.up * .32f;
+        motor.height = .64f;
+        motor.radius = .23f;
+        motor.skinWidth = .025f;
+        motor.stepOffset = .17f;
+        motor.minMoveDistance = 0;
+        mochi = new MochiModel(cat);
+        BuildAdventure(cat);
+        shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
+            new Vector3(.6f, .015f, .88f), 0x526957);
+
+        view = ChaseRoom.Group(transform, "구름길 카메라", Vector3.zero).gameObject.AddComponent<Camera>();
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.backgroundColor = SkytrailRoute.Sky;
+        view.fieldOfView = 58;
+        view.nearClipPlane = .04f;
+        view.farClipPlane = 115;
+        var hud = gameObject.AddComponent<SkytrailHud>();
+        hud.Initialize(this);
+        Physics.SyncTransforms();
+        Restart();
+        if (profileLoaded) RestoreShelter();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiPartyReady();
+#endif
+    }
+
+    [Preserve]
+    public void LoadParkProfile(string json)
+    {
+        if (profileLoaded) return;
+        var profile = JsonUtility.FromJson<ParkProfile>(json);
+        if (profile == null || !System.Guid.TryParse(profile.id, out _)) return;
+        var saved = profile.hasWallet ? profile.wallet : SkytrailWallet.ClaimLocalProgress(profile.id);
+        if (saved == null || !saved.RestoreRegionRecords()) return;
+        if (saved.equipped == 6) saved.equipped = 0;
+        Wallet = saved;
+        profileLoaded = true;
+        RestoreShelter();
+        RefreshEquipment();
+        Wallet.Save();
+    }
+
+    private static Vector3 Shelter(int region) => region == 0 ? Vector3.back * .8f
+        : SkytrailWorld.Regions[region].Centre + Vector3.back * 1.25f;
+
+    private void RestoreShelter()
+    {
+        spawn = Shelter(Wallet.shelter == SkytrailWorld.SummitId ? 0 : Mathf.Clamp(Wallet.shelter, 0, SkytrailWorld.PeakId));
+        if (Wallet.summit is { active: true } run)
+        {
+            ReturnFromSummit = SkytrailWorld.ClimbEntrance - Vector3.forward * .55f;
+            SetSummitActive(true);
+            SeedCount = RestoreCollectibles(route.Seeds, run.seeds);
+            SealCount = RestoreCollectibles(route.Seals, run.seals);
+            RestoreCollectibles(route.Hearts, run.hearts);
+            puzzleProgress = run.puzzle;
+            route.SetPuzzleLights(puzzleProgress);
+            route.Shortcut.gameObject.SetActive(PuzzleSolved);
+            if (!PuzzleSolved) route.Seals[1].gameObject.SetActive(false);
+            HiddenShard = run.hidden;
+            route.MoonShard.gameObject.SetActive(!HiddenShard);
+            elapsed = run.seconds;
+            for (int i = 0; i < route.Seals.Length; i++)
+                if ((run.seals & (1 << i)) != 0) checkpoint = i;
+            spawn = checkpoint < 0 ? route.Steps[0] + Vector3.forward * 1.85f : route.Checkpoints[checkpoint];
+        }
+        Teleport();
+    }
+
+    private static int RestoreCollectibles(Transform[] objects, int mask)
+    {
+        int count = 0;
+        for (int i = 0; i < objects.Length; i++)
+        {
+            bool collected = (mask & (1 << i)) != 0;
+            objects[i].gameObject.SetActive(!collected);
+            if (collected) count++;
+        }
+        return count;
+    }
+
+    private static int Collected(Transform[] objects)
+    {
+        int mask = 0;
+        for (int i = 0; i < objects.Length; i++)
+            if (!objects[i].gameObject.activeSelf) mask |= 1 << i;
+        return mask;
+    }
+
+    private void SaveSummit()
+    {
+        Wallet.summit = new SkytrailWallet.SummitRun {
+            active = true, seeds = Collected(route.Seeds), seals = Collected(route.Seals) & (PuzzleSolved ? 7 : 5),
+            hearts = Collected(route.Hearts), puzzle = puzzleProgress, hidden = HiddenShard, seconds = ElapsedSeconds,
+        };
+        Wallet.Save();
+    }
+
+    internal void Restart()
+    {
+        ResetAdventureRun();
+        ResetSummitRoute();
+        SetSummitActive(false);
+        spawn = route.Steps[0] + Vector3.back * .8f;
+        Teleport();
+        Announce("안내소에서 미니게임을 고르고, 지도에서 마을을 둘러보세요", 3.5f);
+    }
+
+    private void ResetSummitRoute()
+    {
+        SeedCount = SealCount = 0;
+        checkpoint = -1;
+        elapsed = shield = 0;
+        Cleared = JournalOpen = HiddenShard = NearPuzzle = puzzleClueSeen = summitLit = false;
+        puzzleProgress = 0;
+        lastPlate = -1;
+        route.ResetPuzzle();
+        route.Beacon.gameObject.SetActive(false);
+    }
+
+    private void SetSummitActive(bool active)
+    {
+        summitActive = active;
+        world.ClimbGate.gameObject.SetActive(!active);
+        foreach (var seed in route.Seeds) seed.gameObject.SetActive(active);
+        foreach (var seal in route.Seals) seal.gameObject.SetActive(active);
+        foreach (var heart in route.Hearts) heart.gameObject.SetActive(active);
+        route.Seals[1].gameObject.SetActive(false);
+        route.MoonShard.gameObject.SetActive(active);
+    }
+
+    private void StartSummit()
+    {
+        ResetSummitRoute();
+        ReturnFromSummit = CatPosition;
+        SetSummitActive(true);
+        spawn = route.Steps[0] + Vector3.forward * 1.85f;
+        Teleport();
+        SaveSummit();
+        Announce("구름길 시작 · 간식 조각 6개와 체크 도장 3개 모으기", 4);
+    }
+
+    private void Update()
+    {
+        if (!profileLoaded) return;
+        UpdateParkPresence();
+        ReadAdventureInput();
+        if (Input.GetKeyDown(KeyCode.Escape) && Panel != AdventurePanel.None) CloseAdventurePanel();
+        else if (!rangeActive && !AdventureBlocksInput && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Escape)))
+        {
+            if (!Cleared && Health > 0 && summitActive) JournalOpen = !JournalOpen;
+        }
+        if (rangeActive)
+        {
+            if (!AdventureBlocksInput) AdvanceRange(Mathf.Min(Time.unscaledDeltaTime, .05f));
+            return;
+        }
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            if (Panel == AdventurePanel.Quest)
+            {
+                BeginQuest();
+                return;
+            }
+            if (Cleared) ContinueExploring();
+            else if (JournalOpen) JournalOpen = false;
+            else Interact();
+        }
+        if (Cleared || JournalOpen || Health == 0 || AdventureBlocksInput) return;
+        if (Input.GetKeyDown(KeyCode.F)) GreetGuest("wave");
+        if (Input.GetKeyDown(KeyCode.G)) GreetGuest("heart");
+
+        float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+        if (summitActive) elapsed += Time.unscaledDeltaTime;
+        noticeTime = Mathf.Max(0, noticeTime - dt);
+        shield = Mathf.Max(0, shield - dt);
+        ReadLook();
+        float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
+        float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
+        var direction = Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
+        if (direction.sqrMagnitude > .015f)
+        {
+            clickDestination = null;
+            direction = SteerFromCamera(direction);
+        }
+        else
+        {
+            steeringInput = Vector2.zero;
+            if (!TouchControls)
+            {
+                if (Input.GetMouseButtonDown(0)) ReadClickDestination();
+                if (clickDestination is Vector3 target)
+                {
+                    var offset = target - motor.transform.position;
+                    offset.y = 0;
+                    if (offset.sqrMagnitude <= .20f * .20f) clickDestination = null;
+                    else
+                    {
+                        var local = Quaternion.Euler(0, -yaw, 0) * offset;
+                        direction = Vector2.ClampMagnitude(new Vector2(local.x, local.z) * 2.5f, 1);
+                    }
+                }
+            }
+        }
+        bool jump = Input.GetKeyDown(KeyCode.Space) || touchJump;
+        touchJump = false;
+        bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        float turnSpeed = x != 0 || z != 0 ? KeyboardTurnSpeed : 1000f;
+        Advance(direction, jump, sprint, dt, turnSpeed);
+        TrackAdventure(dt);
+    }
+
+    private static int Axis(KeyCode positive, KeyCode altPositive, KeyCode negative, KeyCode altNegative) =>
+        (Input.GetKey(positive) || Input.GetKey(altPositive) ? 1 : 0) -
+        (Input.GetKey(negative) || Input.GetKey(altNegative) ? 1 : 0);
+
+    private Vector2 SteerFromCamera(Vector2 direction)
+    {
+        // Keep held movement on its original heading as the follow camera turns behind the cat.
+        var unit = direction.normalized;
+        if (Vector2.Dot(unit, steeringInput) < .94f)
+        {
+            steeringInput = unit;
+            steeringYaw = yaw;
+        }
+        var local = Quaternion.Euler(0, Mathf.DeltaAngle(yaw, steeringYaw), 0)
+            * new Vector3(direction.x, 0, direction.y);
+        return new Vector2(local.x, local.z);
+    }
+
+    private void Advance(Vector2 direction, bool jump, bool sprint, float dt, float turnSpeed)
+    {
+        airTime = motor.isGrounded ? .10f : Mathf.Max(0, airTime - dt);
+        jumpBuffer = jump ? .13f : Mathf.Max(0, jumpBuffer - dt);
+        var heading = Quaternion.Euler(0, yaw, 0) * new Vector3(direction.x, 0, direction.y);
+        var horizontal = Vector3.MoveTowards(new Vector3(velocity.x, 0, velocity.z),
+            heading * (sprint ? Speed * 1.31f : Speed), (motor.isGrounded ? 48f : 30f) * dt);
+        float vertical = motor.isGrounded && velocity.y < 0 ? -2f : velocity.y;
+        if (jumpBuffer > 0 && airTime > 0)
+        {
+            vertical = JumpSpeed;
+            jumpBuffer = airTime = 0;
+        }
+        vertical = Mathf.Max(-27, vertical - Gravity * dt);
+        velocity = horizontal + Vector3.up * vertical;
+        var contact = motor.Move(velocity * dt);
+        if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
+        if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
+        if (heading.sqrMagnitude > .015f)
+            motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
+                Quaternion.LookRotation(heading), turnSpeed * dt);
+
+        stride += dt * (horizontal.magnitude * 3.25f + 2);
+        float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
+        mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
+        AnimateRelics(dt);
+        CheckRoute();
+    }
+
+    private void CheckRoute()
+    {
+        var feet = motor.transform.position;
+        if (feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaReturnDepth))
+        {
+            if (summitActive) Damage(true);
+            else
+            {
+                EndRange();
+                Teleport();
+                Announce("바다에 빠져 마지막 쉼터로 돌아왔어요");
+            }
+            return;
+        }
+        if (!summitActive) return;
+
+        var centre = feet + Vector3.up * .3f;
+        foreach (var thorn in route.Thorns)
+        {
+            var bounds = thorn;
+            bounds.Expand(new Vector3(.32f, .40f, .32f));
+            if (bounds.Contains(centre)) Damage(false);
+            if (Health == 0) return;
+        }
+
+        int previousPuzzle = puzzleProgress;
+        UpdatePuzzle(feet);
+        bool summitChanged = previousPuzzle != puzzleProgress;
+        if (Consume(route.MoonShard, centre, .82f))
+        {
+            HiddenShard = true;
+            summitChanged = true;
+            Announce("숨은 도전과제 완료  ·  츄르 발견", 3.5f);
+        }
+
+        foreach (var seed in route.Seeds)
+        {
+            if (!Consume(seed, centre, .76f)) continue;
+            SeedCount++;
+            summitChanged = true;
+            Announce(SeedCount == route.Seeds.Length ? "간식 조각 수집 완료" : $"간식 조각  {SeedCount} / {route.Seeds.Length}");
+        }
+
+        for (int i = 0; i < route.Seals.Length; i++)
+        {
+            if (!Consume(route.Seals[i], centre, .86f)) continue;
+            SealCount++;
+            summitChanged = true;
+            if (i > checkpoint)
+            {
+                checkpoint = i;
+                spawn = route.Checkpoints[i];
+            }
+            Announce($"체크 도장  {SealCount} / {route.Seals.Length}  ·  쉼터 기록");
+        }
+
+        foreach (var fruit in route.Hearts)
+        {
+            if (Health == MaxHearts || !Consume(fruit, centre, .68f)) continue;
+            ChangeHealth(1);
+            summitChanged = true;
+            Announce("회복 간식  ·  하트 +1");
+        }
+
+        if (summitChanged) SaveSummit();
+        if (summitLit) return;
+        var toGate = feet - route.Gate.position;
+        if (Mathf.Abs(toGate.y) > .85f || new Vector2(toGate.x, toGate.z).sqrMagnitude > 1.12f) return;
+        if (SeedCount != route.Seeds.Length || SealCount != route.Seals.Length || !PuzzleSolved)
+        {
+            if (noticeTime <= 0) Announce("남은 간식 조각과 체크 도장을 찾아보세요");
+            return;
+        }
+
+        summitLit = Cleared = true;
+        Wallet.summit = null;
+        var seconds = Mathf.Max(1, ElapsedSeconds);
+        if (Wallet.bestSeconds == 0 || seconds < Wallet.bestSeconds) Wallet.bestSeconds = seconds;
+        summitPayment = Wallet.Record(SkytrailWorld.SummitId, 1, 1);
+        route.Beacon.gameObject.SetActive(true);
+    }
+
+    private void UpdatePuzzle(Vector3 feet)
+    {
+        var difference = feet - route.Steps[10];
+        NearPuzzle = !PuzzleSolved && Mathf.Abs(difference.y) < 1f
+            && Mathf.Abs(difference.x) < 3.35f && Mathf.Abs(difference.z) < 2.38f;
+        if (PuzzleSolved || !NearPuzzle)
+        {
+            lastPlate = -1;
+            return;
+        }
+
+        if (!puzzleClueSeen)
+        {
+            puzzleClueSeen = true;
+            Announce("돌의 눈금을 읽고 하나부터 셋까지 차례로 밟으세요", 4);
+        }
+
+        int stepped = -1;
+        if (motor.isGrounded)
+        {
+            for (int i = 0; i < route.PuzzlePlates.Length; i++)
+            {
+                var delta = feet - route.PuzzlePlates[i].position;
+                if (new Vector2(delta.x, delta.z).sqrMagnitude > .43f * .43f) continue;
+                stepped = i;
+                break;
+            }
+        }
+        if (stepped != lastPlate && stepped >= 0)
+        {
+            puzzleProgress = stepped == puzzleProgress ? puzzleProgress + 1 : stepped == 0 ? 1 : 0;
+            route.SetPuzzleLights(puzzleProgress);
+            if (PuzzleSolved)
+            {
+                route.Shortcut.gameObject.SetActive(true);
+                route.Seals[1].gameObject.SetActive(true);
+                NearPuzzle = false;
+                Announce("숫자 발판 해제  ·  발판 다리와 표식이 열렸어요", 3.5f);
+            }
+            else
+            {
+                Announce(puzzleProgress == 0 ? "눈금 순서가 달라요. 하나가 새겨진 돌부터 밟아 보세요"
+                    : $"숫자 발판  {puzzleProgress} / 3");
+            }
+        }
+        lastPlate = stepped;
+    }
+
+    private static bool Consume(Transform item, Vector3 centre, float radius)
+    {
+        if (!item.gameObject.activeSelf || (centre - item.position).sqrMagnitude > radius * radius) return false;
+        item.gameObject.SetActive(false);
+        return true;
+    }
+
+    private void AnimateRelics(float dt)
+    {
+        foreach (var seed in route.Seeds) seed.Rotate(0, 72 * dt, 0, Space.World);
+        foreach (var seal in route.Seals) seal.Rotate(0, 46 * dt, 0, Space.World);
+        route.MoonShard.Rotate(0, 62 * dt, 0, Space.World);
+        foreach (var fruit in route.Hearts) fruit.Rotate(0, 80 * dt, 0, Space.World);
+    }
+
+    private void Damage(bool fell)
+    {
+        if (shield <= 0 || fell)
+        {
+            ChangeHealth(-1);
+            shield = 1.25f;
+            if (Health == 0)
+            {
+                stick = Vector2.zero;
+                touchJump = false;
+                return;
+            }
+            Announce(fell ? "추락  ·  마지막 쉼터로 돌아왔어요" : "가시덩굴  ·  하트 -1");
+        }
+        if (fell)
+        {
+            EndRange();
+            Teleport();
+        }
+    }
+
+    private void ChangeHealth(int change)
+    {
+        Wallet.hearts = Mathf.Clamp(Health + change, 0, MaxHearts);
+        Wallet.Save();
+        if (Health == 0)
+        {
+            EndRange();
+            stick = Vector2.zero;
+            touchJump = false;
+            JournalOpen = false;
+            CloseAdventurePanel();
+        }
+    }
+
+    internal void RetryCheckpoint()
+    {
+        if (Health != 0) return;
+        Wallet.leaves /= 2;
+        ChangeHealth(MaxHearts);
+        shield = 0;
+        Teleport();
+        Announce("하트가 찼어요. 마지막 쉼터에서 이어가요.");
+    }
+
+    private void Announce(string message, float duration = 2.1f)
+    {
+        Notice = message;
+        noticeTime = duration;
+    }
+
+    private void Teleport()
+    {
+        motor.enabled = false;
+        motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
+        motor.enabled = true;
+        velocity = Vector3.zero;
+        stick = Vector2.zero;
+        airTime = jumpBuffer = 0;
+        clickDestination = null;
+        touchJump = cameraDrag = false;
+        lastPlate = -1;
+        NearPuzzle = false;
+        yaw = steeringYaw = cameraYawVelocity = manualViewUntil = 0;
+        steeringInput = Vector2.zero;
+        pitch = 23;
+        cameraDistance = 4.15f;
+        UpdateCamera(0);
+    }
+
+    private void ReadClickDestination()
+    {
+        var pointer = Input.mousePosition;
+        float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
+        if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
+        if (Nearby != -1 && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
+            Mathf.Abs(pointer.x - Screen.width * .5f) <= 132 * scale) return;
+        if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
+            Mathf.Abs(pointer.x - Screen.width * .5f) <= 158 * scale && NearbyGuestName != null) return;
+        if (!Physics.Raycast(view.ScreenPointToRay(pointer), out var hit, 40, ChaseRoom.ObstacleMask, QueryTriggerInteraction.Ignore)
+            || hit.normal.y < .55f) return;
+        clickDestination = hit.point;
+    }
+
+    private void ReadLook()
+    {
+#if !UNITY_WEBGL || UNITY_EDITOR
+        var pointer = Input.mousePosition;
+        if (cameraDrag && Input.GetMouseButton(1))
+        {
+            var delta = (pointer - lastPointer) * (205f / Mathf.Max(1, Screen.height));
+            Orbit(delta.x, delta.y);
+        }
+        cameraDrag = Input.GetMouseButton(1);
+        lastPointer = pointer;
+#endif
+    }
+
+    private void LateUpdate()
+    {
+        if (view == null) return;
+        float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+        if (!rangeActive && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
+            && !cameraDrag && Time.unscaledTime >= manualViewUntil && dt > 0)
+        {
+            yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
+                ref cameraYawVelocity, .23f, 520f, dt), 360f);
+        }
+        UpdateCamera(dt);
+        if (Physics.Raycast(motor.transform.position + Vector3.up * .3f, Vector3.down, out var floor,
+                2.2f, ChaseRoom.ObstacleMask))
+        {
+            shadow.gameObject.SetActive(true);
+            shadow.position = floor.point + Vector3.up * .016f;
+            shadow.rotation = Quaternion.Euler(0, motor.transform.eulerAngles.y, 0);
+        }
+        else shadow.gameObject.SetActive(false);
+    }
+
+    private void UpdateCamera(float dt)
+    {
+        if (rangeActive)
+        {
+            view.transform.position = rangeCameraPosition;
+            view.transform.LookAt(rangeCameraTarget);
+            return;
+        }
+
+        var pivot = motor.transform.position + Vector3.up * .58f;
+        var arm = Quaternion.Euler(pitch, yaw, 0) * Vector3.back;
+        float distance = 4.15f;
+        if (Physics.SphereCast(pivot, .16f, arm, out var hit, distance, ChaseRoom.ObstacleMask))
+            distance = Mathf.Max(.30f, hit.distance - .08f);
+        cameraDistance = dt == 0 ? distance : Mathf.Min(distance, Mathf.MoveTowards(cameraDistance, distance, dt * 8));
+        view.transform.position = pivot + arm * cameraDistance;
+        view.transform.LookAt(pivot + Quaternion.Euler(0, yaw, 0) * Vector3.forward * .52f);
+    }
+
+    private void Orbit(float x, float y)
+    {
+        if (JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive) return;
+        yaw = steeringYaw = Mathf.Repeat(yaw + x, 360);
+        cameraYawVelocity = 0;
+        manualViewUntil = Time.unscaledTime + 1.2f;
+        pitch = Mathf.Clamp(pitch - y, 7, 62);
+    }
+
+    [Preserve] public void EnableTouchControls() => TouchControls = true;
+
+    [Preserve]
+    public void PauseFromBrowser()
+    {
+        stick = steeringInput = Vector2.zero;
+        jumpBuffer = 0;
+        clickDestination = null;
+        touchJump = cameraDrag = false;
+    }
+
+    [Preserve]
+    public void OrbitFromBrowser(string value)
+    {
+        var parts = value.Split(' ');
+        if (parts.Length == 2 && Parse(parts[0], out float x) && Parse(parts[1], out float y)) Orbit(x, y);
+    }
+
+    [Preserve]
+    public void SetTouchInput(string value)
+    {
+        if (JournalOpen || Health == 0 || Cleared || AdventureBlocksInput || rangeActive) return;
+        var parts = value.Split(' ');
+        if (parts.Length != 3 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)) return;
+        stick = Vector2.ClampMagnitude(new Vector2(x, y), 1);
+        touchJump |= parts[2] == "1";
+    }
+
+    private static bool Parse(string value, out float number) =>
+        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && float.IsFinite(number);
+}

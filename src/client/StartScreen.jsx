@@ -34,6 +34,7 @@ function ModePicker({ mode, onChange, disabled }) {
 
 export function StartScreen({
   nickname, onNicknameChange, backgroundId, onBackgroundChange,
+  parkPin, onParkPinChange,
   mode, onOpen, onModeChange, onBack, onStart, onHelp, busy, error, children,
 }) {
   if (!mode) {
@@ -45,11 +46,15 @@ export function StartScreen({
     );
   }
 
+  const park = mode.id === 'skytrail';
   return (
-    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name} background={mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
-      setup={<form className="intro-setup lobby-form" onSubmit={(event) => { event.preventDefault(); onStart(); }}>
+    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name} background={mode.id === 'skytrail' ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
+      setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
+        event.preventDefault();
+        onStart(event.nativeEvent.submitter?.value === 'register' ? 'register' : 'login');
+      }}>
         {mode.group && <ModePicker mode={mode} onChange={onModeChange} disabled={busy} />}
-        {!mode.direct && <>
+        {(!mode.direct || park) && <>
           <div className="catalog-field">
             <label htmlFor="player-nickname">닉네임</label>
             <input id="player-nickname" name="nickname" value={nickname}
@@ -57,11 +62,17 @@ export function StartScreen({
               placeholder="닉네임" minLength={2} maxLength={20}
               aria-describedby={error ? 'start-error' : undefined} required disabled={busy} />
           </div>
-          <GamePreferences backgroundId={backgroundId} onBackgroundChange={onBackgroundChange} />
+          {park ? <div className="catalog-field">
+            <label htmlFor="park-pin">확인번호 네 자리</label>
+            <input id="park-pin" name="pin" type="password" inputMode="numeric" autoComplete="off"
+              value={parkPin} onChange={(event) => onParkPinChange(event.target.value.replace(/[^0-9]/g, ''))}
+              pattern="[0-9]{4}" minLength={4} maxLength={4} required disabled={busy} />
+          </div> : <GamePreferences backgroundId={backgroundId} onBackgroundChange={onBackgroundChange} />}
         </>}
         {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
         <div className="intro-buttons">
-          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
+          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : park ? '이어서 접속' : '게임 시작'}</button>
+          {park && <button className="button" value="register" disabled={busy}>새 집사 등록</button>}
         </div>
       </form>}>
       {children}

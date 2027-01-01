@@ -21,7 +21,7 @@ public static class MochiChaseBuild
             PlayerSettings.WebGL.decompressionFallback = true;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/LivingRoom.unity" },
+                scenes = new[] { "Assets/LivingRoom.unity", "Assets/Skytrail/Skytrail.unity" },
                 locationPathName = temporary,
                 target = BuildTarget.WebGL,
                 options = BuildOptions.None,
@@ -29,7 +29,7 @@ public static class MochiChaseBuild
             if (report == null || report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException($"Web build failed: {report?.summary.result}");
 
-            File.WriteAllText(Path.Combine(temporary, "build.json"), "{\"entry\":\"index.html\"}");
+            File.WriteAllText(Path.Combine(temporary, "build.json"), "{\"entry\":\"index.html\",\"skytrail\":true,\"adventure\":true,\"park\":true}");
             File.Copy(Path.Combine(project, "OFL-NanumGothic.txt"), Path.Combine(temporary, "OFL-NanumGothic.txt"));
             ReplaceWebBuild(temporary, output, Path.Combine(project, "Library", Path.GetFileName(staging) + "-previous"));
             Debug.Log($"Mochi Chase Web build: {output}");

@@ -1,11 +1,13 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { BACKGROUND_IDS, CHASE_VERSUS, HAND_COLORS, findPartyMode } from '../game/modes.js';
-import { applyRoundInput, clearRoundInput, createRound, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
+import { applyRoundInput, clearRoundInput, createRound, moveCat, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
 import {
   applyChaseInput, chaseMatchWinner, chasePhase, chaseRoundResult, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound,
 } from '../game/partyChase.js';
 import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
 import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
+import { installPark } from './park.js';
+import { createParkOffers } from './parkOffers.js';
 
 const ROOM_CODES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_ROOMS = 80;
@@ -13,7 +15,7 @@ const TICK_MS = 50;
 const DISCONNECT_MS = 12_000;
 const ROOM_IDLE_MS = 30 * 60_000;
 
-export function installRooms(api, normalizeNickname, saveRanking) {
+export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, accounts) {
   const rooms = new Map();
 
   function codeForRoom() {
@@ -86,7 +88,8 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       code: room.code, mode: room.mode, character: room.character, background: room.background,
       hostId: room.hostId, phase, roundId: room.roundId,
       startedInMs: phase === 'countdown' ? Math.max(0, round.startedAt - now) : 0,
-      remainingMs: round?.deadline != null ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
+      remainingMs: round?.deadline === Infinity ? null
+        : round?.deadline != null ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
       cooldownMs: round?.cooldownUntil != null ? Math.max(0, round.cooldownUntil - now) : 0,
       cat: round?.cat ?? null, result: round?.result ?? null, rankingSave: round?.rankingSave ?? null,
       ...(chase && round ? {
@@ -94,6 +97,11 @@ export function installRooms(api, normalizeNickname, saveRanking) {
         chaseMatch: chaseMatchState(room, viewer),
       } : {}),
       turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
+      ...(room.wager ? { wager: { id: room.wager.id, amount: room.wager.amount } } : {}),
+      ...(room.park && round ? {
+        elapsedMs: Math.max(0, (round.result?.endedAt ?? now) - round.startedAt),
+        teamGoal: round.rules.teamGoal ?? null, parkOutcome: round.parkOutcomes?.get(viewer.id) ?? null,
+      } : {}),
       coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
       audience: audienceState(round, viewer.id, now),
       players: Array.from(room.players.values(), (member) => {
@@ -129,6 +137,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
   }
 
   function dropWaitingPlayer(room, player) {
+    room.wager = null;
     room.players.delete(player.id);
     if (!room.players.size) rooms.delete(room.code);
     else electHost(room);
@@ -147,6 +156,10 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     }));
     room.round = room.mode === CHASE_VERSUS ? createChaseRound(findPartyMode(room.mode), players, now)
       : createRound(room.mode, players, now);
+    if (room.park) {
+      room.round.deadline = Infinity;
+      if (room.mode === 'shared') room.round.rules = { ...room.round.rules, teamGoal: 180 };
+    }
     if (room.mode === CHASE_VERSUS) room.chaseReplay = new Set();
     room.round.rankingId = randomUUID();
     for (const member of members) member.seq = -1;
@@ -200,8 +213,57 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     publish(1);
   }
 
+  function publishWager(room, now) {
+    const bet = room.wager;
+    if (!bet?.verdicts || bet.saved || bet.saving || now < (bet.retryAt ?? 0)) return;
+    bet.saving = true;
+    Promise.all(bet.verdicts.map(({ hold, verdict }) => wagers.save(hold, verdict))).then(() => {
+      bet.saved = true;
+    }).catch((error) => {
+      console.error('Park wager settlement failed', error.code || error.name);
+      bet.retryAt = performance.now() + 1_000;
+    }).finally(() => { bet.saving = false; });
+  }
+
+  function settleParkQuest(room, now) {
+    const round = room.round;
+    const { reason } = round.result;
+    const winners = standoffMatch(room)?.winners ?? round.result.winners;
+    const members = round.players.filter(({ id, stopped }) => {
+      const member = room.players.get(id);
+      return member && !member.left && stopped !== 'left';
+    });
+    if (room.wager) {
+      room.wager.verdicts = round.players.map(({ id }) => ({
+        hold: room.players.get(id).parkHold,
+        verdict: members.length < 2 ? 'refund' : room.mode === 'shared' ? (reason === 'target' ? 'won' : 'lost')
+          : winners.length !== 1 ? 'refund' : winners.includes(id) ? 'pot' : 'lost',
+      }));
+      publishWager(room, now);
+    }
+    round.parkOutcomes = new Map();
+    for (const { id } of members) {
+      let outcome = 'draw';
+      if (room.mode === 'shared') {
+        if (members.length === 2 && reason === 'target') outcome = 'shared-won';
+        else if (members.length === 2) outcome = 'failed';
+      } else if (members.length === 2 && winners.length === 1) {
+        outcome = winners.includes(id) ? 'won' : 'failed';
+      }
+      round.parkOutcomes.set(id, { id: round.rankingId, outcome, staked: Boolean(room.wager) });
+    }
+  }
+
   function tickRoom(room, now) {
     if (!room.round) {
+      if (room.park) {
+        const members = [...room.players.values()];
+        if (members.length === 2 && members.every(({ stream, left }) => stream && !left)) {
+          beginRound(room, members, findPartyMode(room.mode).hasCatPlayer ? room.hostId : null, now);
+          broadcast(room, now);
+        }
+        return;
+      }
       let changed = false;
       for (const player of room.players.values()) {
         if (!player.stream && now - player.lastSeen > DISCONNECT_MS) {
@@ -214,6 +276,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     }
 
     if (room.round.result) {
+      publishWager(room, now);
       const host = room.players.get(room.hostId);
       if (host?.left || (!host?.stream && now - host?.lastSeen > DISCONNECT_MS)) electActiveHost(room);
       return;
@@ -229,15 +292,22 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     if (chase) stepChaseRound(room.round, now);
     else stepRound(room.round, now);
     if (room.round.result) {
-      if (!chase) persistRanking(room, room.round);
+      if (room.park && room.round.rules.targetPetMs && !room.firstHeat
+          && room.round.players.every(({ stopped }) => stopped !== 'left')) {
+        room.firstHeat = room.round.result;
+        beginRound(room, [...room.players.values()], room.firstHeat.sitter, now);
+      } else if (room.park) settleParkQuest(room, now);
+      else if (!chase) persistRanking(room, room.round);
       if (room.players.get(room.hostId)?.left) electActiveHost(room);
     }
   }
 
   const timer = setInterval(() => {
     const now = performance.now();
+    parkGames.prune(now);
     for (const room of rooms.values()) {
       if (now - room.lastActive > ROOM_IDLE_MS) {
+        if (room.park) parkGames.forget(room.offer);
         for (const player of room.players.values()) player.stream?.end();
         rooms.delete(room.code);
         continue;
@@ -272,6 +342,44 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     next();
   }
 
+  function createRoom(mode, background, park = false) {
+    const now = performance.now();
+    const room = {
+      code: codeForRoom(), mode, character: findPartyMode(mode).cat, background, players: new Map(),
+      round: null, roundId: 0, firstHeat: null, lastActive: now, lastHeartbeat: now, park,
+    };
+    rooms.set(room.code, room);
+    return room;
+  }
+
+  function cancelParkRoom(room) {
+    rooms.delete(room.code);
+    for (const player of room.players.values()) player.stream?.end();
+  }
+
+  const parkGames = createParkOffers(accounts, (offer) => {
+    if (rooms.size >= MAX_ROOMS) return null;
+    const room = createRoom(offer.mode, 'woods', true);
+    room.offer = offer.id;
+    room.wager = offer.amount > 0 ? { id: offer.id, amount: offer.amount } : null;
+    for (const account of [offer.owner, offer.guest]) {
+      const player = addPlayer(room, account.name);
+      player.parkOwner = account.id;
+      player.parkHold = account.hold;
+      room.hostId ??= player.id;
+    }
+    return room;
+  }, (room, owner) => {
+    const player = [...room.players.values()].find(({ parkOwner }) => parkOwner === owner);
+    return { ...identity(room, player), mode: room.mode };
+  }, cancelParkRoom);
+
+  installPark(api, accounts, parkGames, hall, wagers && ((ids) => {
+    const pending = new Set([...rooms.values()].filter(({ wager }) => wager && !wager.saved)
+      .flatMap(({ players }) => [...players.values()].map(({ parkHold }) => parkHold)));
+    return wagers.resolve(ids, (id) => pending.has(id) || parkGames.pending(id));
+  }));
+
   api.post('/api/rooms', (req, res) => {
     const { mode, background } = req.body ?? {};
     const name = normalizeNickname(req.body?.nickname);
@@ -281,20 +389,15 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     }
     if (rooms.size >= MAX_ROOMS) return fail(res, 503, '지금은 방이 가득 찼어요. 잠시 후 다시 시도해 주세요.');
 
-    const now = performance.now();
-    const room = {
-      code: codeForRoom(), mode, character: findPartyMode(mode).cat, background, players: new Map(),
-      round: null, roundId: 0, firstHeat: null, lastActive: now, lastHeartbeat: now,
-    };
+    const room = createRoom(mode, background);
     const player = addPlayer(room, name);
     room.hostId = player.id;
-    rooms.set(room.code, room);
     res.status(201).json(identity(room, player));
   });
 
   api.post('/api/rooms/:code/join', (req, res) => {
     const room = rooms.get(req.params.code.toUpperCase());
-    if (!room) return fail(res, 404, '방을 찾지 못했어요. 초대 코드를 확인해 주세요.');
+    if (!room || room.park) return fail(res, 404, '방을 찾지 못했어요. 초대 코드를 확인해 주세요.');
     const rules = findPartyMode(room.mode);
     const spectator = req.body?.spectator === true;
     if (spectator && !rules.spectatorMin) return fail(res, 409, '관객 난입 방에서 관객으로 참가할 수 있어요.');
@@ -355,7 +458,10 @@ export function installRooms(api, normalizeNickname, saveRanking) {
     if (action === 'leave') {
       player.left = true;
       player.stream?.end();
-      if (!room.round || player.spectator) dropWaitingPlayer(room, player);
+      if (!room.round && room.park) {
+        parkGames.forget(room.offer);
+        cancelParkRoom(room);
+      } else if (!room.round || player.spectator) dropWaitingPlayer(room, player);
       else tickRoom(room, now);
     } else if (action === 'color' && !room.round && !player.spectator && room.mode !== CHASE_VERSUS) {
       if (!HAND_COLORS[color] || !Number.isInteger(color)
@@ -367,7 +473,16 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       const next = room.players.get(req.body.playerId);
       if (!next?.stream) return fail(res, 409, '접속한 참가자에게 고양이 역할을 넘겨 주세요.');
       room.hostId = next.id;
-    } else if (action === 'start' && host && !room.round) {
+    } else if (action === 'cat-move' && room.mode !== CHASE_VERSUS && roundId === room.roundId && player.stream && room.round) {
+      const { x, y } = req.body;
+      const actor = room.round.players.find(({ id }) => id === player.id);
+      if (!actor?.survived || (room.round.rules.hasCatPlayer && actor.role !== 'cat')
+        || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 1 || y > 1) {
+        return fail(res, 409, '지금은 고양이를 이동시킬 수 없어요.');
+      }
+      tickRoom(room, now);
+      moveCat(room.round, x, y, now, true);
+    } else if (action === 'start' && !room.park && host && !room.round) {
       const rules = findPartyMode(room.mode);
       const connected = Array.from(room.players.values()).filter((member) => member.stream);
       const spectatorCount = connected.filter(({ spectator }) => spectator).length;
@@ -404,7 +519,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       if (connected.length !== 2) return fail(res, 409, '두 명이 모두 접속해야 역할을 교대할 수 있어요.');
       room.firstHeat = room.round.result;
       beginRound(room, connected, room.firstHeat.sitter, now);
-    } else if (action === 'rematch' && host && room.round?.result) {
+    } else if (action === 'rematch' && !room.park && host && room.round?.result) {
       room.round = null;
       room.firstHeat = null;
       for (const member of room.players.values()) {
