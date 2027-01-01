@@ -1,17 +1,26 @@
 export const SOLO_MODES = [
   { id: 'classic', name: '클래식', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.' },
-  { id: 'treat', name: '츄르 줍기', detail: '잠깐 나타나는 츄르를 누르면 25점을 받아요.' },
+  { id: 'treat', name: '츄르 줍기', detail: '위에서 떨어지는 츄르를 바닥에 닿기 전에 눌러 25점을 받아요.' },
   { id: 'timed', name: '30초 타임어택', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
   { id: 'tiger', name: '호랑이 출몰', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
   { id: 'bluff', name: '가짜 신호', detail: '첫 단계부터 가짜 💢가 뜨고 진짜 신호는 더 짧아요.', signals: { fakeFrom: 1, fakeChance: 1, warningScale: 0.72 } },
   { id: 'hearts', name: '세 목숨', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },
   { id: 'combo', name: '아슬아슬 콤보', detail: '아슬아슬 보너스를 연달아 받으면 최대 4배가 돼요.', combo: true },
+  { id: 'lullaby', name: '낮잠 재우기', detail: '등 위를 천천히 왕복해 잠들게 하세요. 너무 빠르면 잠이 깨요.' },
   { id: 'sprint', name: '5단계 스프린트', detail: '5단계를 통과하는 데 걸린 시간에 도전해요.', targetStage: 5 },
 ];
 
 export const PARTY_MODES = [
   { id: 'duel', name: '1:1 쓰담 대결', detail: '같은 고양이를 쓰다듬고, 35초 안에 더 높은 점수를 내세요.', min: 2, max: 2, seconds: 35 },
+  { id: 'relay', name: '릴레이 쓰담', detail: '차례대로 1초씩 쓰다듬고 손을 넘기세요. 45초 안에 팀 점수 180점에 도전해요.',
+    min: 2, max: 6, seconds: 45, teamGoal: 180 },
+  { id: 'shared', name: '한 손 두 집사', detail: '한 사람은 손을 움직이고 다른 사람은 눌러요. 함께 120점을 모으세요.',
+    min: 2, max: 2, seconds: 40, teamGoal: 120 },
   { id: 'hunt', name: '고양이 vs 집사', detail: '한 명이 고양이! 나머지 집사는 손 색을 골라 살아남아요.', min: 3, max: 8, seconds: 45, hasCatPlayer: true },
+  { id: 'rescue', name: '집사 구출대', detail: '들킨 친구를 발자국을 길게 눌러 구하세요. 팀은 두 번 구출할 수 있어요.',
+    min: 3, max: 8, seconds: 45, hasCatPlayer: true },
+  { id: 'audience', name: '관객 난입', detail: '집사는 3라운드 동안 점수를 모으고, 관객은 다음 라운드 효과에 투표해요.',
+    min: 2, max: 8, seconds: 36, spectatorMin: 1 },
   { id: 'standoff', name: '1:1 역할 교대전', detail: '고양이와 집사를 번갈아 맡아요. 집사는 60초 안에 20초를 쓰다듬어요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, targetPetMs: 20_000, turnLimit: 5, fakeLimit: 3 },
 ];
@@ -30,4 +39,10 @@ export const HAND_COLORS = [
   { name: '분홍', hex: '#e870bd', angle: 270 },
   { name: '민트', hex: '#3abebe', angle: 128 },
   { name: '주황', hex: '#ee8037', angle: 0 },
+];
+
+export const AUDIENCE_EFFECTS = [
+  { id: 'speed', name: '우다다', detail: '고양이가 1.55배 빠르게 움직여요.' },
+  { id: 'dark', name: '불 끄기', detail: '경기장에 불이 꺼져요.' },
+  { id: 'double', name: '더블 점수', detail: '이번 라운드 쓰다듬기 점수가 2배예요.' },
 ];

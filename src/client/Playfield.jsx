@@ -7,6 +7,7 @@ import { findCharacter } from './characters.js';
 import tiger1 from '../assets/tiger-walk-1.webp';
 import tiger2 from '../assets/tiger-walk-2.webp';
 import handBack from '../assets/hand-back.webp';
+import churuPacket from '../assets/churu-packet.webp';
 
 const tigerWalk = [tiger1, tiger2];
 const stoppedPoses = ['clear', 'retry', 'recover', 'caught'];
@@ -87,7 +88,7 @@ function hintFor(state, name) {
     default:
       if (state.missing) return { Icon: Hand, text: '고양이를 놓쳤어요! 따라가며 쓰다듬으세요.' };
       if (state.tiger) return { Icon: CircleAlert, text: '호랑이다! 닿지 않게 손을 피하세요.' };
-      if (state.treat) return { Icon: Sparkles, text: '츄르가 나타났어요! 눌러서 보너스를 받아요.' };
+      if (state.treat) return { Icon: Sparkles, text: '떨어지는 츄르를 바닥에 닿기 전에 눌러요!' };
       if (!state.started) return { Icon: Hand, text: `움직이는 ${name}를 길게 눌러 쓰다듬으세요.` };
       return state.reachedMinimum
         ? { Icon: PawPrint, text: '1초 달성! 돌아보기 전에 손을 떼세요.' }
@@ -211,7 +212,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     const now = performance.now();
     const treat = treatAt(now - startedAt);
     const side = extra.current;
-    if (!side.ended && treat && treat.id > side.treatId) {
+    if (!side.ended && treat && treat.y >= -3 && treat.y <= 100 && treat.id > side.treatId) {
       side.treatId = treat.id;
       side.treats += 1;
       side.treatUntil = now + 900;
@@ -253,8 +254,10 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       </button>
       {state.treat && !state.result && (
         <button type="button" className="treat-target" aria-label="츄르 줍기" onClick={collectTreat}
+          disabled={state.treat.y < -3 || state.treat.y > 100}
           style={{ left: `${state.treat.x}%`, top: `${state.treat.y}%` }}>
-          <span>츄르</span><b>+{TREAT_POINTS}</b>
+          <img src={churuPacket} alt="" draggable="false" />
+          <b>+{TREAT_POINTS}</b>
         </button>
       )}
       {state.tiger && !state.result && (

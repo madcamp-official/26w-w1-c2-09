@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Gamepad2, PawPrint, Trophy, Users } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
+import { LullabyGame } from './Lullaby.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Party } from './Party.jsx';
@@ -160,6 +161,7 @@ export function App() {
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const party = screen === 'party';
+  const Game = run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
   const showingStart = playing && !run;
   const pageClass = (showingStart || party) ? 'page page--arcade' : playing ? 'page page--game' : 'page';
   return (
@@ -210,11 +212,11 @@ export function App() {
               <strong>{run.mode.name}{run.mode.id === 'classic' ? ' · 비랭킹' : ''}</strong>
             </div>}
             <div className="arcade-board arcade-board--game">
-              <LiveGame key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode} onFinish={finishGame}>
+              <Game key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode} onFinish={finishGame}>
                 {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id, record.character.id)} busy={starting}
                   onRank={() => openScreen('ranking')} onLobby={returnToLobby}
                   onSave={() => saveRanking(record)} startError={startError} />}
-              </LiveGame>
+              </Game>
             </div>
           </div>
         ) : (
