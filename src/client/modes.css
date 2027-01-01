@@ -1,4 +1,4 @@
-.character-picker, .party-palette, .mode-list {
+.character-picker, .party-palette {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -32,7 +32,7 @@
   cursor: pointer;
 }
 
-.lobby-form .character-option input, .mode-option input {
+.lobby-form .character-option input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -43,10 +43,9 @@
 }
 
 .character-option img { display: block; width: 42px; height: 42px; object-fit: contain; }
-.character-option:has(input:checked), .mode-option:has(input:checked) { background: #edf4d8; border-color: #658447; }
-.character-option:has(input:focus-visible), .mode-option:has(input:focus-visible) { outline: 2px solid #487339; outline-offset: 2px; }
-.solo-mode-picker { display: grid; gap: 4px; }
-.solo-mode-picker select, .party-content input, .party-transfer select {
+.character-option:has(input:checked) { background: #edf4d8; border-color: #658447; }
+.character-option:has(input:focus-visible) { outline: 2px solid #487339; outline-offset: 2px; }
+.party-content input, .party-transfer select {
   width: 100%;
   min-height: 42px;
   padding: 7px 10px;
@@ -56,8 +55,6 @@
   color: #472f20;
   font: inherit;
 }
-.solo-mode-picker p { color: #655241; font-size: 12px; line-height: 1.4; margin: 0 2px; }
-.party-entry-button.button { margin-top: 11px; background: #fff6e0; color: #4d693c; border: 1px solid #c8d4a5; }
 
 .practice-heading {
   display: flex;
@@ -112,24 +109,8 @@
 .party-content h2, .party-content h3 { margin: 0; line-height: 1.2; }
 .party-content h2 { font-size: 19px; }
 .party-content label { font-size: 13px; font-weight: 800; }
-.party-nickname, .party-panel, .party-wait, .party-round, .party-result { display: grid; gap: 12px; }
-.party-nickname { gap: 4px; width: min(100%, 315px); }
-.party-entry-grid { display: grid; grid-template-columns: 1.2fr 1fr; align-items: start; gap: 12px; }
-.party-panel {
-  padding: clamp(13px, 2.5vw, 20px); border-radius: 13px;
-  background: #fffdf5; border: 1px solid #ded1b4;
-}
-.party-panel .button { justify-self: start; }
+.party-wait, .party-round, .party-result { display: grid; gap: 12px; }
 .party-setup { margin: 0; color: #695340; font-size: 13px; font-weight: 700; }
-.mode-list { display: grid; gap: 7px; }
-.mode-option {
-  display: block; position: relative; cursor: pointer;
-  background: #fff9e9; border: 1px solid #dacbad; border-radius: 9px;
-}
-.mode-option > span { display: grid; gap: 2px; padding: 8px 10px; }
-.mode-option strong { font-size: 14px; }
-.mode-option small { padding-left: 3px; font-weight: 750; color: #536e38; }
-.mode-option span span { color: #695340; font-size: 12px; font-weight: 650; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .party-invite {
@@ -220,7 +201,6 @@
 .party-result-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @media (max-width: 560px) {
-  .party-entry-grid { grid-template-columns: 1fr; }
   .party-roster { grid-template-columns: 1fr; }
   .scene.party-scene { min-height: 327px; aspect-ratio: .87; }
   .party-cat { width: 28%; }

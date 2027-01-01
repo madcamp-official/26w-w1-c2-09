@@ -192,6 +192,11 @@ export function App() {
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const party = screen === 'party';
+  function changeBackground(id) {
+    setBackgroundId(id);
+    saveBackground(id);
+  }
+
   const Game = run?.mode.id === 'treat' ? ChuruCatch : run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
   const showingStart = playing && !run;
   const pageClass = (showingStart || party) ? 'page page--arcade' : playing ? 'page page--game' : 'page';
@@ -205,7 +210,7 @@ export function App() {
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
             <button aria-current={screen === 'play' ? 'page' : undefined} onClick={returnToLobby}>
-              <Gamepad2 size={17} /> 플레이
+              <Gamepad2 size={17} /> 혼자 하기
             </button>
             {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => { setPartyMode(null); openScreen('party'); }}>
               <Users size={17} /> 함께하기
@@ -219,13 +224,12 @@ export function App() {
 
       <main className={pageClass}>
         {party ? (
-          <Party nickname={nickname} onNickname={setNickname} character={characterId}
-            background={backgroundId} onBack={returnToLobby} onRank={openRankings} initialMode={partyMode} />
+          <Party nickname={nickname} onNickname={setNickname} character={characterId} onCharacterChange={setCharacterId}
+            background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} />
         ) : showingStart ? (
-          <StartScreen backgroundId={backgroundId}
-            onBackgroundChange={(id) => { setBackgroundId(id); saveBackground(id); }}
+          <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             characterId={characterId} onCharacterChange={setCharacterId}
-            mode={findSoloMode(modeId)} onModeChange={setModeId} onParty={PARTY_MODES.length > 0 ? () => { setPartyMode(null); openScreen('party'); } : null}
+            mode={findSoloMode(modeId)} onModeChange={(id) => { setModeId(id); setStartError(''); }}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             onStart={startGame} onHelp={() => setDialog('help')} busy={starting || checking} error={startError}>
             <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
