@@ -10,16 +10,19 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private const double EscapeSeconds = 1.65;
     private const double FirstRestSeconds = 2.45;
     private const double RestSeconds = 1.9;
-    private const double AverageReactionSeconds = 3.2;
     private const float EscapeRange = 3.1f;
-    private const float PetRange = 1.2f;
+    // Match the server's contact and jump dimensions in src/game/partyChase.js.
+    private const float ContactRange = .60f;
+    private const float ContactHeight = .42f;
+    private const double JumpSeconds = .62;
+    private const float JumpHeight = .80f;
     private const float WalkSpeed = 2.4f;
     private const float RunSpeed = 5.0f;
     private const float SitterSpeed = 3.5f;
     private const float SprintMultiplier = 1.5f;
     private const float SprintSeconds = 3f;
     private const float RecoverSeconds = 6f;
-    private const int PointsPerSecond = 10;
+    private const int ContactPoints = 10;
 
     private enum CatState { Walking, Fleeing, Resting }
 
@@ -44,20 +47,22 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private Vector3[] route;
     private int corner;
     private int lastDestination;
-    private bool petting;
+    private bool scoredContact;
+    private int score;
+    private double lastContact;
+    private double jumpedAt;
+    private float sitterHeight;
+    private float catHeight;
     private int rests;
     private int escapeLegsLeft;
     private bool paused;
     private bool spaceArmed;
     private bool touchControls;
     private Vector2 touchMove;
-    private bool touchAction;
     private bool touchPressed;
     private double countdown;
     private double elapsed;
     private double stateEnds;
-    private double petSeconds;
-    private double reactionAt;
 
     private void Start()
     {
@@ -105,7 +110,10 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         finished = false;
         lastDestination = -1;
         rests = escapeLegsLeft = 0;
-        elapsed = petSeconds = 0;
+        elapsed = score = 0;
+        lastContact = jumpedAt = double.NegativeInfinity;
+        sitterHeight = catHeight = 0;
+        scoredContact = false;
         sitterStamina = 1;
         sitterPhase = catPhase = 0;
         chaseCamera.ResetView();
@@ -154,40 +162,25 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         bool left = Input.GetKey(KeyCode.LeftArrow);
         bool up = Input.GetKey(KeyCode.UpArrow);
         bool down = Input.GetKey(KeyCode.DownArrow);
-        bool moving = right || left || up || down || touchMove != Vector2.zero;
         bool keyboardSpace = Input.GetKey(KeyCode.Space);
         var direction = chaseCamera.MoveDirection((right ? 1 : 0) - (left ? 1 : 0) + touchMove.x,
             (up ? 1 : 0) - (down ? 1 : 0) + touchMove.y);
         bool freshPress = (spaceArmed && Input.GetKeyDown(KeyCode.Space)) || tapped;
         spaceArmed = !keyboardSpace;
-        AdvanceRound(dt, direction, moving, keyboardSpace || touchAction || tapped, freshPress, SprintHeld());
+        AdvanceRound(dt, direction, freshPress, SprintHeld());
     }
 
     private bool SprintHeld() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
         || touchMove.sqrMagnitude >= .91f * .91f;
 
-    private void AdvanceRound(double dt, Vector3 direction, bool moving, bool space, bool freshPress, bool sprint)
+    private void AdvanceRound(double dt, Vector3 direction, bool jump, bool sprint)
     {
         double now = System.Math.Min(RoundSeconds, elapsed + dt);
-        if (petting)
-        {
-            if (!space || moving || !WithinReach()) StartFleeing();
-            else
-            {
-                // Only award the part of this frame before the cat reacts or time runs out.
-                petSeconds += System.Math.Max(0, System.Math.Min(now, reactionAt) - elapsed);
-                if (reactionAt <= now && reactionAt < RoundSeconds)
-                {
-                    elapsed = reactionAt;
-                    StartFleeing();
-                }
-            }
-        }
-
         if (now >= RoundSeconds)
         {
             elapsed = RoundSeconds;
             finished = true;
+            sitterHeight = 0;
             ClearInput();
             Animate();
             return;
@@ -207,18 +200,21 @@ public sealed partial class MochiChaseGame : MonoBehaviour
             sitter.transform.rotation = Quaternion.RotateTowards(sitter.transform.rotation, heading, 1080 * movementSeconds);
         }
         float sitterDistance = Vector3.Distance(sitterBefore, sitter.transform.position);
+        if (jump && elapsed - jumpedAt >= JumpSeconds) jumpedAt = elapsed;
         elapsed = now;
-        if (freshPress && space && !moving && CanStartPet())
-        {
-            petting = true;
-            // Each pet has a chance of startling Mochi. There is no fixed duration or hold threshold.
-            reactionAt = elapsed - AverageReactionSeconds * System.Math.Log(1 - random.NextDouble());
-            var facing = mochi.position - sitter.transform.position;
-            facing.y = 0;
-            if (facing.sqrMagnitude > .001f) sitter.transform.rotation = Quaternion.LookRotation(facing);
-        }
+        var jumpProgress = Mathf.Clamp01((float)((now - jumpedAt) / JumpSeconds));
+        sitterHeight = 4 * JumpHeight * jumpProgress * (1 - jumpProgress);
         var mochiBefore = mochi.position;
         UpdateMochi(movementSeconds);
+        var separation = DistanceToSitter(mochi.position);
+        if (separation > .72f) scoredContact = false;
+        if (!scoredContact && separation <= ContactRange && sitterHeight <= ContactHeight && HasClearView())
+        {
+            scoredContact = true;
+            score += ContactPoints;
+            lastContact = now;
+            StartFleeing();
+        }
         Animate(sitterDistance, Vector3.Distance(mochiBefore, mochi.position));
     }
 
@@ -240,7 +236,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     {
         if (state == CatState.Resting)
         {
-            if (!petting && elapsed >= stateEnds)
+            if (elapsed >= stateEnds)
             {
                 state = CatState.Walking;
                 PickRoute(false);
@@ -276,7 +272,6 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private void StartFleeing()
     {
         state = CatState.Fleeing;
-        petting = false;
         escapeLegsLeft = (rests == 0 ? 2 : 1) + random.Next(2);
         BeginEscapeLeg();
     }
@@ -348,18 +343,15 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         return !Physics.Linecast(sitter.transform.position + lift, mochi.position + lift, ChaseRoom.ObstacleMask);
     }
 
-    private bool WithinReach() => DistanceToSitter(mochi.position) <= PetRange && HasClearView();
-    private bool CanStartPet() => state == CatState.Resting && elapsed < stateEnds && WithinReach();
-
     private void Animate(float sitterDistance = 0, float catDistance = 0)
     {
         sitterPhase = Mathf.Repeat(sitterPhase + sitterDistance * 12, 4 * Mathf.PI);
         catPhase = Mathf.Repeat(catPhase + catDistance * 23, 4 * Mathf.PI);
         float sitterStride = sitterDistance > .0008f ? Mathf.Sin(sitterPhase) * 28 : 0;
         float catStride = catDistance > .0008f ? Mathf.Sin(catPhase) * (state == CatState.Fleeing ? 32 : 22) : 0;
-        sitterModel.Pose(sitterStride, petting);
+        sitterModel.Pose(sitterStride, sitterHeight);
         bool resting = state == CatState.Resting;
-        catModel.Pose(resting ? (float)elapsed * 9 : catPhase, catStride, resting);
+        catModel.Pose(resting ? (float)elapsed * 9 : catPhase, catStride, resting, catHeight);
     }
 
     private void ClearInput()
@@ -368,13 +360,12 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         chaseCamera.CancelLook();
         spaceArmed = false;
         ClearTouchInput();
-        petting = false;
     }
 
     private void ClearTouchInput()
     {
         touchMove = Vector2.zero;
-        touchAction = touchPressed = false;
+        touchPressed = false;
         partyTapUntil = 0;
     }
 
@@ -415,14 +406,13 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     public void SetTouchInput(string input)
     {
         var values = input.Split(' ');
-        if (values.Length != 4
+        if (values.Length != 3
             || !float.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
             || !float.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
             || !float.IsFinite(x) || !float.IsFinite(y)) return;
 
         touchMove = Vector2.ClampMagnitude(new Vector2(x, y), 1);
-        touchAction = values[2] == "1";
-        touchPressed |= values[3] == "1";
+        touchPressed |= values[2] == "1";
     }
 
     public void OrbitFromBrowser(string deltas)
@@ -526,8 +516,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         }
         GUI.Box(new Rect(18, 12, 844, 52), "");
         GUI.Label(new Rect(34, 25, 220, 29), $"남은 시간  {System.Math.Ceiling(RoundSeconds - elapsed)}초");
-        GUI.Label(new Rect(264, 25, 200, 29), $"쓰다듬기  {petSeconds:0.00}초");
-        GUI.Label(new Rect(482, 25, 186, 29), $"점수  {petSeconds * PointsPerSecond:0.00}점");
+        GUI.Label(new Rect(264, 25, 200, 29), $"점수  {score}점");
         DrawStamina(new Rect(624, 25, 90, 26), sitterStamina);
         if (!paused && !finished && GUI.Button(new Rect(727, 23, 118, 29), "일시정지")) PauseRound();
 
@@ -538,7 +527,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
             if (finished)
             {
                 GUI.Label(new Rect(234, 195, 412, 35), "라운드 종료", center);
-                GUI.Label(new Rect(234, 235, 412, 36), $"쓰다듬기 {petSeconds:0.00}초   {petSeconds * PointsPerSecond:0.00}점", center);
+                GUI.Label(new Rect(234, 235, 412, 36), $"최종 점수  {score}점", center);
                 if (GUI.Button(new Rect(352, 292, 176, 35), touchControls ? "다시 하기" : "다시 하기 · Enter")) ResetRound();
             }
             else if (paused)
@@ -551,8 +540,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         else
         {
             DrawMochiIndicator();
-            var hint = petting ? "쓰다듬는 중… 초당 10점" : CanStartPet() ? (touchControls ? "멈춰서 쓰다듬기 버튼 누르기" : "멈춰서 Space 누르기")
-                : state == CatState.Resting ? "모찌가 숨을 골라요. 가까이 다가가세요." : "모찌를 따라가세요.";
+            var hint = elapsed - lastContact < 1 ? $"+{ContactPoints}점" : "모찌에게 닿으면 10점";
             GUI.Box(new Rect(18, 491, 844, 46), "");
             GUI.Label(new Rect(34, 501, 440, 30), hint);
 

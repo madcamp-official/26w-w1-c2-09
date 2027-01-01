@@ -2,7 +2,10 @@ import { COUNTDOWN_MS } from './party.js';
 
 const INPUT_MS = 300;
 const LOAD_TIMEOUT_MS = 90_000;
-const TAG_RANGE = 1.2;
+const CONTACT_RANGE = .60;
+const CONTACT_HEIGHT = .42;
+const JUMP_MS = 620;
+const JUMP_HEIGHT = .80;
 const DEGREES = 180 / Math.PI;
 const SPRINT_MULTIPLIER = 1.5;
 const SPRINT_MS = 3_000;
@@ -13,17 +16,20 @@ const furniture = [
   [6.475, 8.665, 10.825, 9.915], // Sofa
   [5.025, 5.26, 7.575, 6.44], // Coffee table
   [0, 5.47, .72, 7.77], // Bookcase
+  [2.32, 8.795, 2.98, 9.445], // Potted plant
+  [10.45, 3.13, 11.25, 3.95], // Pouf
+  [2.28, 3.10, 3.32, 3.80], // Side stand
 ];
 
 export function createChaseRound(rules, players, now) {
   return {
     rules, players: players.map(({ id, role }) => ({
-      id, role, connected: true, survived: true, totalHeldMs: 0, yaw: 0, stamina: 1,
+      id, role, connected: true, survived: true, totalHeldMs: 0, yaw: 0, stamina: 1, height: 0, jumpedAt: -Infinity,
       x: role === 'cat' ? 6.65 : 5.35,
       z: role === 'cat' ? 4.7 : 1.8,
     })),
     ready: new Set(), loadDeadline: now + LOAD_TIMEOUT_MS, startedAt: null,
-    deadline: null, lastTick: null, reachable: false, result: null,
+    deadline: null, lastTick: null, result: null,
   };
 }
 
@@ -41,11 +47,10 @@ export function readyChasePlayer(round, id, now) {
 }
 
 export function chaseSnapshot(round) {
-  const actor = ({ x, z, yaw, stamina }) => ({ x, z, yaw, stamina });
+  const actor = ({ x, z, yaw, stamina, height }) => ({ x, z, yaw, stamina, height });
   return {
     sitter: actor(round.players.find(({ role }) => role === 'sitter')),
     cat: actor(round.players.find(({ role }) => role === 'cat')),
-    reachable: round.reachable,
   };
 }
 
@@ -87,11 +92,11 @@ function move(actor, input, moveMs) {
   actor.yaw = Math.atan2(x, z) * DEGREES;
 }
 
-function canReach(sitter, cat) {
+function touching(sitter, cat) {
   const dx = cat.x - sitter.x;
   const dz = cat.z - sitter.z;
-  if (Math.hypot(dx, dz) > TAG_RANGE) return false;
-  // A slab intersection rejects tags through furniture even when both actors are close.
+  if (Math.hypot(dx, dz) > CONTACT_RANGE || Math.abs(sitter.height - cat.height) > CONTACT_HEIGHT) return false;
+  // A slab intersection rejects contact across furniture.
   return !furniture.some(([left, near, right, far]) => {
     if ((dx === 0 && (sitter.x < left || sitter.x > right))
       || (dz === 0 && (sitter.z < near || sitter.z > far))) return false;
@@ -103,15 +108,9 @@ function canReach(sitter, cat) {
   });
 }
 
-export function applyChaseInput(round, player, { x, z, down, sprint = false }, now) {
-  const pressed = player.role === 'sitter' && down;
-  const tag = pressed && !player.chaseInput?.down && x === 0 && z === 0;
-  player.chaseInput = { x, z, down: pressed, sprint, at: now };
-  if (!tag) return;
-  const cat = round.players.find(({ role }) => role === 'cat');
-  if (cat.connected && canReach(player, cat)) {
-    round.result = { reason: 'caught', winner: 'sitter', caughtMs: Math.round(now - round.startedAt) };
-  }
+export function applyChaseInput(player, { x, z, down, sprint = false }, now) {
+  if (down && !player.chaseInput?.down && now - player.jumpedAt >= JUMP_MS) player.jumpedAt = now;
+  player.chaseInput = { x, z, down, sprint, at: now };
 }
 
 export function stepChaseRound(round, now) {
@@ -134,10 +133,14 @@ export function stepChaseRound(round, now) {
     if (inputMs > 0) move(actor, input, Math.min(100, inputMs));
     const recoveryMs = input?.sprint ? elapsed - inputMs : elapsed;
     actor.stamina = Math.min(1, actor.stamina + recoveryMs / RECOVER_MS);
+    const jump = Math.min(1, (until - actor.jumpedAt) / JUMP_MS);
+    actor.height = 4 * JUMP_HEIGHT * jump * (1 - jump);
   }
   const cat = round.players.find(({ role }) => role === 'cat');
   const sitter = round.players.find(({ role }) => role === 'sitter');
-  round.reachable = cat.connected && canReach(sitter, cat);
   round.lastTick = until;
   if (now >= round.deadline) round.result = { reason: 'time', winner: 'cat' };
+  else if (cat.connected && sitter.connected && touching(sitter, cat)) {
+    round.result = { reason: 'caught', winner: 'sitter', caughtMs: Math.round(until - round.startedAt) };
+  }
 }

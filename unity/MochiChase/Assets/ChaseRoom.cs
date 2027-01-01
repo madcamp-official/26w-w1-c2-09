@@ -26,6 +26,7 @@ internal static class ChaseRoom
         AddSofa(room);
         AddCoffeeTable(room);
         AddBookcase(room);
+        AddLivingRoomProps(room);
         Physics.SyncTransforms();
 
         var surface = room.gameObject.AddComponent<NavMeshSurface>();
@@ -126,6 +127,33 @@ internal static class ChaseRoom
         }
     }
 
+    // Keep these collider footprints in sync with src/game/partyChase.js.
+    private static void AddLivingRoomProps(Transform room)
+    {
+        var plant = Furniture(room, "Potted plant", new Vector3(2.65f, 0, 9.12f), new Vector3(.66f, 1.25f, .65f));
+        Part(plant, "Terracotta pot", PrimitiveType.Cylinder, Vector3.up * .18f, new Vector3(.45f, .18f, .45f), 0xBB7358);
+        Part(plant, "Pot rim", PrimitiveType.Cylinder, Vector3.up * .35f, new Vector3(.51f, .035f, .51f), 0xD18B69);
+        Box(plant, "Stem", Vector3.up * .62f, new Vector3(.045f, .53f, .045f), 0x657D4A);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Part(plant, "Leaf", PrimitiveType.Sphere, new Vector3(side * .16f, .71f, .02f),
+                new Vector3(.34f, .16f, .26f), 0x658A64).localRotation = Quaternion.Euler(0, 14, side * 26);
+            Part(plant, "Upper leaf", PrimitiveType.Sphere, new Vector3(side * .095f, .94f, -.04f),
+                new Vector3(.27f, .18f, .24f), 0x8CA579).localRotation = Quaternion.Euler(0, -17, side * 37);
+        }
+
+        var pouf = Furniture(room, "Pouf", new Vector3(10.85f, 0, 3.54f), new Vector3(.8f, .48f, .82f));
+        Part(pouf, "Woven base", PrimitiveType.Cylinder, Vector3.up * .18f, new Vector3(.76f, .18f, .78f), 0xA67D58);
+        Part(pouf, "Seat cushion", PrimitiveType.Sphere, Vector3.up * .36f, new Vector3(.8f, .24f, .82f), 0xD8AB79);
+
+        var stand = Furniture(room, "Side stand", new Vector3(2.8f, 0, 3.45f), new Vector3(1.04f, .76f, .70f));
+        Box(stand, "Cabinet", Vector3.up * .36f, new Vector3(.96f, .62f, .64f), 0xAD8970);
+        Box(stand, "Cabinet top", Vector3.up * .70f, new Vector3(1.04f, .12f, .70f), 0xC5A083);
+        Box(stand, "Drawer front", new Vector3(0, .40f, -.332f), new Vector3(.81f, .31f, .045f), 0xC29C7C);
+        Box(stand, "Drawer pull", new Vector3(0, .43f, -.358f), new Vector3(.23f, .05f, .04f), 0x6D5343);
+        Box(stand, "Magazine", new Vector3(.25f, .78f, .10f), new Vector3(.36f, .043f, .29f), 0x718C9D);
+    }
+
     private static Transform Furniture(Transform parent, string name, Vector3 center, Vector3 size)
     {
         var piece = Group(parent, name, center);
@@ -157,7 +185,13 @@ internal static class ChaseRoom
         part.transform.SetParent(parent, false);
         part.transform.localPosition = position;
         part.transform.localScale = size;
-        Collider collider = shape == PrimitiveType.Sphere ? part.GetComponent<SphereCollider>() : part.GetComponent<BoxCollider>();
+        // Concrete references keep the primitive colliders in the stripped WebGL player.
+        Collider collider = shape switch
+        {
+            PrimitiveType.Sphere => part.GetComponent<SphereCollider>(),
+            PrimitiveType.Cylinder => part.GetComponent<CapsuleCollider>(),
+            _ => part.GetComponent<BoxCollider>(),
+        };
         collider.enabled = solid;
         if (solid) part.layer = ObstacleLayer;
         var colors = new MaterialPropertyBlock();
