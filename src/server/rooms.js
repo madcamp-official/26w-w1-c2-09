@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { BACKGROUND_IDS, CAT_IDS, HAND_COLORS, findPartyMode } from '../game/modes.js';
+import { BACKGROUND_IDS, HAND_COLORS, findPartyMode } from '../game/modes.js';
 import { applyRoundInput, clearRoundInput, createRound, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
 import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
 import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
@@ -245,17 +245,17 @@ export function installRooms(api, normalizeNickname, saveRanking) {
   }
 
   api.post('/api/rooms', (req, res) => {
-    const { mode, character, background } = req.body ?? {};
+    const { mode, background } = req.body ?? {};
     const name = normalizeNickname(req.body?.nickname);
     if (!name) return fail(res, 400, '닉네임은 2~20자로 입력해 주세요.');
-    if (!findPartyMode(mode) || !CAT_IDS.includes(character) || !BACKGROUND_IDS.includes(background)) {
-      return fail(res, 400, '모드와 고양이, 배경을 골라 주세요.');
+    if (!findPartyMode(mode) || !BACKGROUND_IDS.includes(background)) {
+      return fail(res, 400, '모드와 배경을 골라 주세요.');
     }
     if (rooms.size >= MAX_ROOMS) return fail(res, 503, '지금은 방이 가득 찼어요. 잠시 후 다시 시도해 주세요.');
 
     const now = performance.now();
     const room = {
-      code: codeForRoom(), mode, character, background, players: new Map(),
+      code: codeForRoom(), mode, character: findPartyMode(mode).cat, background, players: new Map(),
       round: null, roundId: 0, firstHeat: null, lastActive: now, lastHeartbeat: now,
     };
     const player = addPlayer(room, name);

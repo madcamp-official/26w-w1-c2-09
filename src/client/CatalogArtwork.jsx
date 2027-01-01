@@ -192,13 +192,21 @@ export function CatalogArtwork({ modeId }) {
   return (
     <span className="catalog-artwork" aria-hidden="true" style={{ '--cover-color': color, '--cover-accent': accent }}>
       <img className="catalog-artwork-backdrop" src={scene} alt="" draggable="false" loading="lazy" />
-      {sprites.map(({ src, x, y, width, angle, flip, tint }) => (
-        <img key={`${src}-${x}`} className="catalog-artwork-sprite" src={src} alt="" draggable="false" loading="lazy"
-          style={{
-            left: `${x}%`, top: `${y}%`, width: `${width}%`,
-            rotate: `${angle}deg`, scale: flip ? '-1 1' : '1 1', '--sprite-tint': tint,
-          }} />
-      ))}
+      {sprites.map(({ src, x, y, width, angle, flip, tint }) => {
+        const pose = {
+          left: `${x}%`, top: `${y}%`, width: `${width}%`,
+          rotate: `${angle}deg`, scale: flip ? '-1 1' : '1 1', '--sprite-tint': tint,
+        };
+        // 걷는 모찌는 꼬리 그림이 따로 있어 함께 그린다.
+        return src === mochi.walk[0] ? (
+          <span key={`${src}-${x}`} className="catalog-artwork-sprite catalog-artwork-sprite--walk" style={pose}>
+            <span className="cat-tail cat-tail--walk" />
+            <img src={src} alt="" draggable="false" loading="lazy" />
+          </span>
+        ) : (
+          <img key={`${src}-${x}`} className="catalog-artwork-sprite" src={src} alt="" draggable="false" loading="lazy" style={pose} />
+        );
+      })}
     </span>
   );
 }
