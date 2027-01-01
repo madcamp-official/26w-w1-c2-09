@@ -38,8 +38,12 @@ export function createRound(mode, players, now) {
   };
 }
 
-export function moveCat(round, x, y, now) {
-  if (!round.rules.hasCatPlayer || round.result || now < round.startedAt) return;
+export function moveCat(round, x, y, now, allowManual = false) {
+  if ((!round.rules.hasCatPlayer && !allowManual) || round.result || now < round.startedAt) return;
+  if (!round.rules.hasCatPlayer) {
+    round.manualCat = true;
+    round.rest ??= new CatRest(now);
+  }
   round.destination = { x: clamp(x, 0.15, 0.85), y: clamp(y, 0.38, 0.76) };
 }
 
@@ -127,7 +131,8 @@ function updateCat(round, at, elapsed) {
     cat.walking = false;
     return;
   }
-  if (!round.rules.hasCatPlayer) {
+  const roaming = !round.rules.hasCatPlayer && !round.manualCat;
+  if (roaming) {
     const speed = round.audience?.effect === 'speed' ? 1.55 : 1;
     round.stroll.advance(at, elapsed, roundPhase(round, at) === 'warning');
     cat.motion = (cat.motion ?? 0) + elapsed * speed * round.stroll.pace;
@@ -143,7 +148,7 @@ function updateCat(round, at, elapsed) {
     cat.y += dy * progress;
   }
   if (Math.abs(cat.x - previousX) > 0.001) cat.direction = Math.sign(cat.x - previousX);
-  if (round.stroll) {
+  if (roaming) {
     cat.walking = round.stroll.pace > 0;
     cat.pose = round.stroll.pose;
   } else {
@@ -228,5 +233,12 @@ export function stepRound(round, now) {
     finish(round, at, sitters.every(({ stopped }) => stopped === 'left') ? 'left' : 'caught');
   } else if (round.rules.targetPetMs && sitters.some(({ totalHeldMs }) => totalHeldMs >= round.rules.targetPetMs)) {
     finish(round, at, 'target');
+  } else if (round.rules.id === 'duel' && round.deadline === Infinity) {
+    const stopped = sitters.find((player) => !player.survived);
+    const active = sitters.find((player) => player.survived);
+    if (stopped?.stopped === 'left') finish(round, at, 'left');
+    else if (stopped && active && Math.floor(active.score + 0.00001) > Math.floor(stopped.score + 0.00001)) {
+      finish(round, at, 'caught');
+    }
   } else if (now >= round.deadline) finish(round, at, 'time');
 }

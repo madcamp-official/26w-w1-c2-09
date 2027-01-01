@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using UnityEngine.Scripting;
+
+public sealed partial class SkytrailGame
+{
+    [Serializable]
+    private sealed class ParkPlayer
+    {
+        public string id, name;
+        public float x, y, z, yaw;
+        public int coat;
+    }
+
+    [Serializable]
+    private sealed class ParkSnapshot { public ParkPlayer[] players; }
+
+    [Serializable]
+    private sealed class Greeting
+    {
+        public string id, cat, name, kind;
+        public bool received;
+    }
+
+    [Serializable]
+    private sealed class ParkGreetings { public Greeting[] greetings; }
+
+    [Serializable]
+    private sealed class ParkOutcome { public string id, outcome; public bool staked; }
+
+    [Serializable]
+    private sealed class WagerRequest { public string id; public int amount; }
+
+    [Serializable]
+    private sealed class WagerVerdict { public string id, verdict; }
+
+    [Serializable]
+    private sealed class WagerResults { public WagerVerdict[] wagers; }
+
+    private sealed class Guest
+    {
+        internal Transform cat;
+        internal MochiModel model;
+        internal ParkPlayer data;
+        internal float stride;
+        internal float greetingUntil;
+        internal string greeting;
+    }
+
+    private readonly Dictionary<string, Guest> guests = new();
+    private readonly HashSet<string> presentGuests = new();
+    private readonly List<string> departedGuests = new();
+    private readonly HashSet<string> seenGreetings = new();
+    private readonly Queue<string> greetingOrder = new();
+    private bool parkPaused;
+    private bool reportedQuestActive;
+    private float nextParkPosition;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] private static extern void MochiParkPosition(
+        float x, float y, float z, float heading, int coat, int hearts, int cleared, int coins, string wagers, int inRange, int inQuest);
+    [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
+    [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
+    [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
+#endif
+
+    private bool ParkQuestActive => runningToken != 0 || rangeActive || summitActive;
+
+    private Guest NearbyGuest()
+    {
+        Guest nearest = null;
+        float distance = 3.25f * 3.25f;
+        foreach (var guest in guests.Values)
+        {
+            var offset = guest.cat.position - CatPosition;
+            if (Mathf.Abs(offset.y) > 1.15f) continue;
+            float squared = offset.x * offset.x + offset.z * offset.z;
+            if (squared > distance) continue;
+            nearest = guest;
+            distance = squared;
+        }
+        return nearest;
+    }
+
+    internal string NearbyGuestName => NearbyGuest()?.data.name;
+
+    internal void GreetGuest(string kind)
+    {
+        if (AdventureBlocksInput || JournalOpen || rangeActive || Health == 0) return;
+        var guest = NearbyGuest();
+        if (guest == null) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkGreet(guest.data.id, kind);
+#endif
+    }
+
+    [Preserve]
+    public void ApplyParkGreetings(string json)
+    {
+        var packet = JsonUtility.FromJson<ParkGreetings>(json);
+        if (packet?.greetings == null) return;
+        foreach (var greeting in packet.greetings)
+        {
+            if (!seenGreetings.Add(greeting.id)) continue;
+            greetingOrder.Enqueue(greeting.id);
+            if (greetingOrder.Count > 48) seenGreetings.Remove(greetingOrder.Dequeue());
+            string label = greeting.kind == "heart" ? "♥" : "안녕!";
+            if (guests.TryGetValue(greeting.cat, out var guest))
+            {
+                guest.greeting = label;
+                guest.greetingUntil = Time.unscaledTime + 2.8f;
+            }
+            Announce(greeting.received ? $"{greeting.name} 님이 보냈어요  {label}" : $"{greeting.name} 님에게 보냈어요  {label}", 3);
+        }
+    }
+
+    [Preserve]
+    public void ShowParkGreetingMessage(string message) => Announce(message);
+
+    private void UpdateParkPresence()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        bool questActive = ParkQuestActive;
+        if (Time.unscaledTime >= nextParkPosition || questActive != reportedQuestActive)
+        {
+            nextParkPosition = Time.unscaledTime + .27f;
+            reportedQuestActive = questActive;
+            var p = CatPosition;
+            var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
+            MochiParkPosition(p.x, p.y, p.z, motor.transform.eulerAngles.y, Wallet.equipped, Health,
+                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0);
+        }
+#endif
+        foreach (var guest in guests.Values)
+        {
+            var point = new Vector3(guest.data.x, guest.data.y, guest.data.z);
+            var delta = point - guest.cat.position;
+            float alpha = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 9);
+            guest.cat.position = delta.sqrMagnitude > 36f ? point : Vector3.Lerp(guest.cat.position, point, alpha);
+            guest.cat.rotation = Quaternion.Slerp(guest.cat.rotation, Quaternion.Euler(0, guest.data.yaw, 0), alpha);
+            guest.stride += Time.unscaledDeltaTime * 16;
+            guest.model.Pose(guest.stride, delta.sqrMagnitude > .015f ? Mathf.Sin(guest.stride) * 24f : 0, false, 0);
+        }
+    }
+
+    [Preserve]
+    public void ApplyParkPlayers(string json)
+    {
+        var snapshot = JsonUtility.FromJson<ParkSnapshot>(json);
+        if (snapshot?.players == null) return;
+        presentGuests.Clear();
+        foreach (var player in snapshot.players)
+        {
+            if (string.IsNullOrEmpty(player.id) || !presentGuests.Add(player.id)) continue;
+            if (!guests.TryGetValue(player.id, out var guest))
+            {
+                var cat = ChaseRoom.Group(transform, "마을에 온 고양이", new Vector3(player.x, player.y, player.z));
+                guest = new Guest { cat = cat, model = new MochiModel(cat) };
+                guests.Add(player.id, guest);
+            }
+            guest.data = player;
+        }
+
+        departedGuests.Clear();
+        foreach (var (id, guest) in guests)
+        {
+            if (presentGuests.Contains(id)) continue;
+            Destroy(guest.cat.gameObject);
+            departedGuests.Add(id);
+        }
+        foreach (var id in departedGuests) guests.Remove(id);
+    }
+
+    internal void DrawParkNames(Font font)
+    {
+        if (parkPaused || !view || guests.Count == 0) return;
+        parkNameStyle ??= new GUIStyle(GUI.skin.label)
+        {
+            font = font, fontSize = 13, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold,
+            normal = { textColor = new Color32(63, 39, 30, 255) }
+        };
+        foreach (var guest in guests.Values)
+        {
+            var point = view.WorldToScreenPoint(guest.cat.position + Vector3.up * .93f);
+            if (point.z < .2f || point.z > 19f || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height) continue;
+            if (Physics.Linecast(view.transform.position, guest.cat.position + Vector3.up * .7f, ChaseRoom.ObstacleMask)) continue;
+            var title = new Rect(point.x - 72, Screen.height - point.y - 12, 144, 23);
+            var contents = new GUIContent(guest.data.name);
+            float width = Mathf.Min(144, parkNameStyle.CalcSize(contents).x + 12);
+            var color = GUI.color;
+            GUI.color = new Color32(255, 238, 213, 224);
+            GUI.DrawTexture(new Rect(point.x - width / 2, title.y, width, title.height), Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.Label(title, contents, parkNameStyle);
+            if (Time.unscaledTime < guest.greetingUntil)
+            {
+                var greeting = new Rect(point.x - 32, title.y - 25, 64, 22);
+                GUI.color = new Color32(255, 214, 176, 242);
+                GUI.DrawTexture(greeting, Texture2D.whiteTexture);
+                GUI.color = color;
+                GUI.Label(greeting, guest.greeting, parkNameStyle);
+            }
+        }
+    }
+
+    private GUIStyle parkNameStyle;
+
+    [Preserve]
+    public void SetParkPaused(string value)
+    {
+        parkPaused = value == "1";
+        stick = steeringInput = Vector2.zero;
+        touchJump = false;
+        cameraDrag = false;
+        JournalOpen = false;
+        CloseAdventurePanel();
+    }
+
+    [Preserve]
+    public void PrepareParkMatch(string id)
+    {
+        bool ready = Guid.TryParse(id, out _) && profileLoaded && !ParkQuestActive && Health > 0;
+        if (ready) SetParkPaused("1");
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkMatchAck(id, ready ? 1 : 0);
+#endif
+    }
+
+    [Preserve]
+    public void ApplyParkOutcome(string json)
+    {
+        var outcome = JsonUtility.FromJson<ParkOutcome>(json);
+        if (outcome == null || outcome.outcome is not ("shared-won" or "won" or "failed" or "draw")
+            || !Wallet.AcceptSettlement(outcome.id)) return;
+
+        switch (outcome.outcome)
+        {
+            case "shared-won" when !outcome.staked:
+                Wallet.leaves += SkytrailWallet.QuestReward;
+                Announce("협업 완료 · 간식 코인 +1", 4);
+                break;
+            case "won" when !outcome.staked:
+                Wallet.leaves += SkytrailWallet.QuestReward;
+                Announce("대결 승리 · 간식 코인 +1", 4);
+                break;
+            case "failed" when !outcome.staked:
+                ChangeHealth(-1);
+                Announce("도전 실패 · 하트 -1", 4);
+                break;
+        }
+        Wallet.Save();
+    }
+
+    [Preserve]
+    public void ReserveParkWager(string json)
+    {
+        var request = JsonUtility.FromJson<WagerRequest>(json);
+        if (request == null || !Guid.TryParse(request.id, out _) || request.amount <= 0) return;
+        var existing = Wallet.wagers.Find(hold => hold.id == request.id);
+        bool accepted = existing != null ? existing.amount == request.amount
+            : request.amount <= Wallet.leaves && Wallet.wagers.Count < 16 && Health > 0;
+        if (accepted && existing == null)
+        {
+            Wallet.leaves -= request.amount;
+            Wallet.wagers.Add(new SkytrailWallet.Hold { id = request.id, amount = request.amount });
+            Wallet.Save();
+        }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkWagerAck(request.id, accepted ? 1 : 0);
+#endif
+    }
+
+    [Preserve]
+    public void ApplyParkWagers(string json)
+    {
+        var result = JsonUtility.FromJson<WagerResults>(json);
+        if (result?.wagers == null) return;
+        foreach (var item in result.wagers)
+        {
+            if (item.verdict is not ("won" or "pot" or "lost" or "refund")) continue;
+            int index = Wallet.wagers.FindIndex(hold => hold.id == item.id);
+            if (index < 0) continue;
+            int amount = Wallet.wagers[index].amount;
+            Wallet.wagers.RemoveAt(index);
+            switch (item.verdict)
+            {
+                case "won":
+                    Wallet.leaves += amount + SkytrailWallet.QuestReward;
+                    Announce($"협업 완료 · 건 코인 {amount}개 반환 · 보상 +1", 4);
+                    break;
+                case "pot":
+                    Wallet.leaves += amount * 2 + SkytrailWallet.QuestReward;
+                    Announce($"대결 승리 · 건 코인 {amount * 2}개 · 보상 +1", 4);
+                    break;
+                case "lost":
+                    ChangeHealth(-1);
+                    Announce($"게임 실패 · 건 코인 {amount}개 차감 · 하트 -1", 4);
+                    break;
+                case "refund":
+                    Wallet.leaves += amount;
+                    Announce($"건 코인 {amount}개 반환", 4);
+                    break;
+            }
+            Wallet.Save();
+        }
+    }
+}

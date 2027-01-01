@@ -2,6 +2,31 @@ mergeInto(LibraryManager.library, {
   MochiPartyReady: function () {
     window.dispatchEvent(new Event('mochi-unity-ready'));
   },
+  MochiParkPosition: function (x, y, z, yaw, coat, hearts, cleared, coins, wagers, inRange, inQuest) {
+    document.body.classList.toggle("target-range", inRange !== 0);
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'park-position', position: { x: x, y: y, z: z, yaw: yaw, coat: coat, hearts: hearts, cleared: cleared, coins: coins, inRange: inRange !== 0, inQuest: inQuest !== 0, wagers: wagers ? UTF8ToString(wagers).split(",").filter(Boolean) : [] } }, location.origin);
+    }
+  },
+  MochiParkWagerAck: function (id, accepted) {
+    window.parent.postMessage({ type: 'park-wager-ack', id: UTF8ToString(id), accepted: accepted !== 0 }, location.origin);
+  },
+  MochiParkMatchAck: function (id, ready) {
+    window.parent.postMessage({ type: 'park-match-ack', id: UTF8ToString(id), ready: ready !== 0 }, location.origin);
+  },
+  MochiParkProgress: function (wallet) {
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'park-progress', wallet: JSON.parse(UTF8ToString(wallet)) }, location.origin);
+    }
+  },
+  MochiParkGreet: function (target, kind) {
+    window.parent.postMessage({ type: 'park-greet', target: UTF8ToString(target), kind: UTF8ToString(kind) }, location.origin);
+  },
+  MochiSkytrailQuest: function (payload) {
+    if (window.parent === window) return 0;
+    window.parent.postMessage({ type: 'skytrail-quest', quest: JSON.parse(UTF8ToString(payload)) }, location.origin);
+    return 1;
+  },
   MochiPartyInput: function (x, z, down, sprint) {
     window.dispatchEvent(new CustomEvent('mochi-unity-input', { detail: { x: x, z: z, down: down !== 0, sprint: sprint !== 0 } }));
   },

@@ -31,7 +31,7 @@ const sections = {
 };
 
 // 쓰다듬기 규칙이 없는 게임. 나머지는 기본 규칙을 먼저 보여준다.
-const WITHOUT_BASICS = ['treat', 'treat-timed', 'water', 'water-timed', 'chase', CHASE_VERSUS];
+const WITHOUT_BASICS = ['treat', 'treat-timed', 'water', 'water-timed', 'chase', 'skytrail', CHASE_VERSUS];
 
 // *별표*는 할 일과 점수, *!별표*는 위험으로 강조한다.
 const emphasize = (text) => text.split('*').map((part, i) => {

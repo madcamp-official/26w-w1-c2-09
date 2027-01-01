@@ -1,4 +1,6 @@
-# 모찌 술래잡기
+# 쓰담쓰담 Unity 게임
+
+## 모찌 술래잡기
 
 3인칭 시점으로 거실을 돌아다니는 웹 미니게임입니다. 혼자 하기에서는 60초 동안 모찌에게 닿을 때마다 10점을 받습니다. 함께하기에서는 두 사람이 모찌와 집사를 맡아 술래잡기를 합니다.
 
@@ -61,10 +63,46 @@ PC 브라우저에서 [localhost:5173](http://127.0.0.1:5173/)을 열고 **혼�
 | [`MochiChase.jsx`](../../src/client/MochiChase.jsx) | 쓰담쓰담 안에서 Unity 플레이 화면 연결 |
 | [`partyChase.js`](../../src/game/partyChase.js) | 함께하기 이동 충돌과 잡기·시간 초과 승패를 서버에서 판정 |
 
+## 쓰담쓰담 마을
+
+Unity Hub에서 이 프로젝트를 **Unity 6.3 LTS (`6000.3.31f1`)**로 연 뒤 [구름길 씬](Assets/Skytrail/Skytrail.unity)을 열고 **Play**를 누른다. Web Build Support가 설치된 환경에서 **Mochi Chase → Build for Sseudam Web**을 실행하면 두 게임을 포함한 빌드가 `public/mochi-chase/`에 생성된다. 쓰담쓰담에서 **혼자 하기 → 쓰담쓰담 마을**로 실행한다.
+
+| 파일 | 구현 |
+| --- | --- |
+| [SkytrailGame.cs](Assets/Skytrail/SkytrailGame.cs) | 고양이 방향을 따라가는 카메라, 방향키 회전 속도, 이동과 점프, 충돌, 하트, 체크포인트 |
+| [SkytrailRoute.cs](Assets/Skytrail/SkytrailRoute.cs) | 블록 발판, 숨은 츄르 갈림길, 숫자 발판, 수집품과 결승점 |
+| [SkytrailHud.cs](Assets/Skytrail/SkytrailHud.cs) | 하트, 목표 추적, 퀘스트 일지, 피해 피드백, 재시도와 완주 화면 |
+| [SkytrailWorld.cs](Assets/Skytrail/SkytrailWorld.cs) | 광장과 다섯 지역, 순환 연결로, 퀘스트 안내소, 상점과 표적장 |
+| [SkytrailTerrain.cs](Assets/Skytrail/SkytrailTerrain.cs) | 산과 강이 이어진 블록 지형, 해변, 바다 경계와 지도 지형 색 |
+| [SkytrailAdventure.cs](Assets/Skytrail/SkytrailAdventure.cs) | 지역 발견과 빠른 이동, 퀘스트 수락·결과 처리, 구매와 장착, 응원권 효과 |
+| [SkytrailWorldHud.cs](Assets/Skytrail/SkytrailWorldHud.cs) | 상단 지도, 큰 지도, 퀘스트 수락창, 상점과 가방 |
+| [SkytrailWallet.cs](Assets/Skytrail/SkytrailWallet.cs) | 서버에 보낼 진행 기록, 구름길 체크포인트, 기존 브라우저 저장 가져오기 |
+| [SkytrailPark.cs](Assets/Skytrail/SkytrailPark.cs) | 동시 접속 고양이와 인사, 게임방 코인 보관과 정산, 하트 |
+| [SkytrailQuest.jsx](../../src/client/SkytrailQuest.jsx) | 제한시간 없이 플레이하는 점수 퀘스트, 목표 달성 결과와 마을 복귀 |
+| [WebGL 템플릿](Assets/WebGLTemplates/MochiChase/index.html) | Unity 게임 로딩, 키보드 포커스, 모바일 조이스틱·점프·시점 입력 |
+
+화면 UI에는 프로젝트에서 사용 중인 IMGUI를 썼고, 고양이 이동과 점프는 CharacterController로 처리했다. [Unity IMGUI 컨트롤](https://docs.unity.com/en-us/engine/6000.3/manual/uitoolkits/ui-imgui/gui-controls) · [Unity CharacterController.Move](https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/charactercontroller/move)
+
+PC와 모바일의 3인칭 이동 조작은 Poki의 게임 안내를 참고했다. [Going Up Cat Runner 3D 조작 안내](https://poki.com/kr/g/going-up-cat-runner-3d)
+
+### 실행 환경
+
+Unity Editor의 Play로 블록 마을, 지역 지도, 과녁 놀이터와 구름길 퀘스트를 실행한다. 츄르 먹기·물 피하기·쓰다듬기와 실시간 협업·대결은 쓰담쓰담 웹에서 실행한다. 웹 서버는 마을 접속자와 두 명의 방을 관리하고, 방 엔진이 결과를 확정한 뒤 참가자의 Unity 세션에 전달한다. 진행 기록과 명예의 전당 등록은 닉네임으로 인증한 집사 계정에 저장된다.
+
+웹 퀘스트와 결과 화면이 열려 있는 동안에도 마을 캔버스 크기를 유지한다. 마을을 다시 표시한 뒤 현재 퀘스트의 결과와 복귀 신호를 전달하며, Unity는 같은 결과를 한 번만 지갑에 반영한다.
+
+### 검증
+
+협업 보상과 대결 하트 차감은 함께하기 엔진의 라운드 결과를 사용한다. 하트와 코인은 Unity 저장 데이터에서 함께 갱신된다. 제안자와 수락자가 각자 건 코인은 지갑에 보관 상태로 기록된다. 서버가 게임 결과에 따라 반환·지급·차감하며, 성립하지 않은 판에서는 반환한다.
+
+- Unity 플레이 모드에서 구름길 퀘스트 수락과 완주, 결과 중복 차단, 부활 시 코인 절반 차감을 검사했다.
+- 과녁 장난감에서 시점과 모찌 위치가 고정된 상태로 좌우 키만 조준을 바꾸는지 확인했다. 과녁 세 개를 맞힌 참가자에게 코인 1개를 지급한다.
+- 두 별도 브라우저에서 각자 코인 1개를 걸었다. 협업 성공 뒤 건 코인과 기본 보상 1개가 각 지갑에 들어오는 것을 확인했다. 서버에서 실패 차감과 시작 전 취소 반환도 검사했다.
+
 ## 배포하기
 
-저장소 루트에서 `npm run build`로 사이트를 빌드하고 `npm start`로 운영 서버를 실행합니다. 기본 주소는 [localhost:3000](http://127.0.0.1:3000/)입니다. 카드에서 게임이 열리는지 확인한 뒤 배포하세요.
+저장소 루트에서 `npm run build`로 사이트를 빌드하고 `npm start`로 운영 서버를 실행합니다. 기본 주소는 [localhost:3000](http://127.0.0.1:3000/)입니다. 두 Unity 카드에서 게임이 열리는지 확인한 뒤 배포하세요.
 
 Railway의 빌드 명령은 `npm ci --include=dev && npm run build`, 시작 명령은 `npm start`입니다. `NODE_ENV=production`을 지정하면 32자 이상의 무작위 `JWT_SECRET`도 설정해야 합니다. Vite가 커밋된 `public/mochi-chase/`를 `dist/mochi-chase/`로 복사하고, Unity 로더가 Brotli로 압축된 파일을 해제합니다. Railway에서 Unity를 따로 빌드하지 않습니다.
 
-카드에 **Unity Web 빌드가 필요해요**가 표시되면 사용 중인 브랜치에 `public/mochi-chase/build.json`과 `public/mochi-chase/Build/`가 있는지 확인하세요. 쓰담쓰담 전체 환경 변수와 운영 절차는 [저장소 README](../../README.md#railway-배포와-모찌-술래잡기-web-빌드)를 참고하세요.
+카드에 **Unity Web 빌드가 필요해요**가 표시되면 사용 중인 브랜치에 `public/mochi-chase/build.json`과 `public/mochi-chase/Build/`가 있는지 확인하세요. 쓰담쓰담 전체 환경 변수와 운영 절차는 [저장소 README](../../README.md#railway-배포와-unity-web-빌드)를 참고하세요.

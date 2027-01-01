@@ -32,10 +32,11 @@ export function fewestTreats(score, firstCaught = true) {
 }
 
 export class ChuruGame {
-  // seconds를 주면 간식을 놓쳐도 이어 가고 그 시간이 지나면 끝난다.
-  constructor({ seconds = Infinity, random = Math.random } = {}) {
+  constructor({ seconds = Infinity, random = Math.random, fallScale = 1, targetScore } = {}) {
     this.random = random;
     this.limit = seconds * 1_000;
+    this.targetScore = targetScore;
+    this.fallScale = fallScale;
     this.endAt = Infinity;
     // 받거나 놓쳐서 지나간 간식 수
     this.turn = 0;
@@ -65,7 +66,7 @@ export class ChuruGame {
   }
 
   snapshot(now, cat, width, height, catWidth) {
-    const progress = (now - this.dropAt) / churuFallTime(this.caught);
+    const progress = (now - this.dropAt) / (churuFallTime(this.caught) * this.fallScale);
     let packet = null;
     if (!this.result && now >= this.endAt) {
       this.result = { score: this.score, treats: this.caught, reason: 'time' };
@@ -80,7 +81,7 @@ export class ChuruGame {
         x: LANES[this.turn % LANES.length] + drift,
         y: CHURU_FLOOR * fall - packetHeight / 2,
       };
-      if (progress >= 1 && this.limit === Infinity) {
+      if (progress >= 1 && this.limit === Infinity && !this.targetScore) {
         this.result = { score: this.score, treats: this.caught, reason: 'churu-missed' };
       } else if (progress >= 1) {
         this.next(now, { x: packet.x, y: packet.y, missed: true });
@@ -93,7 +94,11 @@ export class ChuruGame {
         if (touches) {
           this.caught += 1;
           this.score += treat.points;
-          this.next(now, { ...packet, points: treat.points });
+          if (this.targetScore && this.score >= this.targetScore) {
+            this.result = { score: this.score, treats: this.caught, reason: 'target' };
+          } else {
+            this.next(now, { ...packet, points: treat.points });
+          }
           packet = null;
         }
       }

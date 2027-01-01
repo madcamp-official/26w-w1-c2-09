@@ -1,0 +1,131 @@
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const derive = promisify(scrypt);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const cooldown = 5 * 60_000;
+const integer = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
+
+function validProgress(wallet) {
+  if (!wallet || wallet.version !== 2 || !integer(wallet.hearts, 3)
+    || !integer(wallet.leaves, 1_000_000) || !integer(wallet.arrows, 1_000_000)
+    || !integer(wallet.clothes, 3) || ![0, 1, 2].includes(wallet.equipped)
+    || !integer(wallet.discovered, 255) || !integer(wallet.cleared, 255)
+    || !integer(wallet.shelter, 7) || wallet.shelter === 6 || !integer(wallet.bestSeconds, 1_000_000)
+    || !['bow', 'blessing', 'blessingActive'].every((key) => typeof wallet[key] === 'boolean')) return false;
+  const run = wallet.summit;
+  return (!run || integer(run.seeds, 63) && integer(run.seals, 7) && integer(run.hearts, 3)
+      && integer(run.puzzle, 3) && integer(run.seconds, 1_000_000) && typeof run.hidden === 'boolean'
+      && typeof run.active === 'boolean')
+    && Array.isArray(wallet.best) && [7, 8].includes(wallet.best.length) && wallet.best.every((score) => integer(score, 10_000))
+    && Array.isArray(wallet.parkSettlements) && wallet.parkSettlements.length <= 24
+    && wallet.parkSettlements.every((id) => typeof id === 'string' && uuid.test(id))
+    && Array.isArray(wallet.wagers) && wallet.wagers.length <= 24
+    && wallet.wagers.every((hold) => hold && typeof hold.id === 'string' && uuid.test(hold.id)
+      && integer(hold.amount, 1_000_000) && hold.amount > 0);
+}
+
+export function installParkAccounts(api, db, normalizeNickname, secret, identifyLegacy) {
+  const attempts = new Map();
+  const pinHash = (pin, salt) => derive(`${pin}:${secret}`, salt, 32);
+  const unavailable = (res) => res.status(401).json({ message: '닉네임과 확인번호를 다시 입력해 주세요.' });
+  const limited = (res) => res.status(429).json({ message: '입력 시도가 많아요. 잠시 뒤 다시 시도해 주세요.' });
+
+  async function identify(token) {
+    if (typeof token !== 'string' || !uuid.test(token)) return null;
+    const [account] = await db.all('SELECT id, nickname FROM park_accounts WHERE session_id = ?', token);
+    return account ?? null;
+  }
+
+  function tokenFor(req) {
+    const header = req.get('authorization');
+    return header?.startsWith('Bearer ') ? header.slice(7) : null;
+  }
+
+  api.post('/api/park/access', async (req, res) => {
+    const nickname = normalizeNickname(req.body?.nickname);
+    const { pin, action } = req.body ?? {};
+    if (!nickname || typeof pin !== 'string' || !/^[0-9]{4}$/.test(pin) || !['register', 'login'].includes(action)) {
+      return res.status(400).json({ message: '닉네임과 숫자 네 자리 확인번호를 입력해 주세요.' });
+    }
+    const now = Date.now();
+    if (attempts.size >= 4_096) {
+      for (const [ip, entry] of attempts) if (entry.until <= now) attempts.delete(ip);
+    }
+    let ip = attempts.get(req.ip);
+    if (!ip || ip.until <= now) {
+      if (!ip && attempts.size >= 4_096) return limited(res);
+      ip = { until: now + cooldown, count: 0 };
+      attempts.set(req.ip, ip);
+    }
+    if (ip.count >= 24) return limited(res);
+    ip.count += 1;
+
+    const key = nickname.toLowerCase();
+    const token = randomUUID();
+    if (action === 'register') {
+      const duplicate = () => res.status(409).json({ message: '이미 쓰고 있는 닉네임이에요. 다른 닉네임을 골라 주세요.' });
+      if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
+      const salt = randomBytes(24).toString('hex');
+      const hash = (await pinHash(pin, salt)).toString('hex');
+      const legacyId = identifyLegacy(req);
+      let id = legacyId && !(await db.all('SELECT id FROM park_accounts WHERE id = ?', legacyId)).length
+        ? legacyId : randomUUID();
+      const insert = () => db.run(`INSERT INTO park_accounts (id, nickname, nickname_key, pin_salt, pin_hash, session_id)
+        VALUES (?, ?, ?, ?, ?, ?)`, id, nickname, key, salt, hash, token);
+      try {
+        await insert();
+      } catch (error) {
+        if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
+        if (id !== legacyId || !(await db.all('SELECT id FROM park_accounts WHERE id = ?', id)).length) throw error;
+        id = randomUUID();
+        try { await insert(); } catch (retryError) {
+          if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
+          throw retryError;
+        }
+      }
+      ip.count -= 1;
+      return res.status(201).json({ id, nickname, token, revision: 0, saveId: null, progress: null });
+    }
+
+    const [account] = await db.all(`SELECT id, nickname, pin_salt AS salt, pin_hash AS hash
+      FROM park_accounts WHERE nickname_key = ?`, key);
+    if (!account) {
+      await pinHash(pin, key);
+      return unavailable(res);
+    }
+    const attempt = await db.run(`UPDATE park_accounts SET login_tries = CASE WHEN login_until <= ? THEN 1 ELSE login_tries + 1 END,
+      login_until = CASE WHEN login_until <= ? THEN ? ELSE login_until END
+      WHERE id = ? AND (login_until <= ? OR login_tries < 5)`, now, now, now + cooldown, account.id, now);
+    if (!attempt.changes) return limited(res);
+    const matches = timingSafeEqual(await pinHash(pin, account.salt), Buffer.from(account.hash, 'hex'));
+    if (!matches || account.nickname !== nickname) return unavailable(res);
+    await db.run('UPDATE park_accounts SET session_id = ?, login_tries = 0, login_until = 0 WHERE id = ?', token, account.id);
+    const [snapshot] = await db.all('SELECT revision, save_id AS saveId, progress FROM park_accounts WHERE session_id = ?', token);
+    if (!snapshot) return unavailable(res);
+    ip.count -= 1;
+    return res.json({ id: account.id, nickname: account.nickname, token, revision: snapshot.revision,
+      saveId: snapshot.saveId, progress: snapshot.progress ? JSON.parse(snapshot.progress) : null });
+  });
+
+  api.put('/api/park/progress', async (req, res) => {
+    const token = tokenFor(req);
+    if (!token || !uuid.test(token)) return unavailable(res);
+    const { revision, saveId, progress } = req.body ?? {};
+    if (!integer(revision, Number.MAX_SAFE_INTEGER - 1) || typeof saveId !== 'string' || !uuid.test(saveId) || !validProgress(progress)) {
+      return res.status(400).json({ message: '마을 진행 기록 형식이 올바르지 않아요.' });
+    }
+    const updated = await db.run(`UPDATE park_accounts SET revision = revision + 1, save_id = ?, progress = ?
+      WHERE session_id = ? AND revision = ? AND (save_id IS NULL OR save_id <> ?)`, saveId, JSON.stringify(progress), token, revision, saveId);
+    if (updated.changes) return res.json({ revision: revision + 1 });
+    const [account] = await db.all('SELECT revision, save_id AS saveId FROM park_accounts WHERE session_id = ?', token);
+    if (!account) return unavailable(res);
+    if (account.saveId === saveId) return res.json({ revision: account.revision });
+    return res.status(409).json({ message: '다른 접속에서 더 최근 기록을 저장했어요. 다시 접속해 주세요.' });
+  });
+
+  return { identify, tokenFor, async wallet(token) {
+    const [account] = await db.all('SELECT progress FROM park_accounts WHERE session_id = ?', token);
+    return account?.progress ? JSON.parse(account.progress) : null;
+  } };
+}

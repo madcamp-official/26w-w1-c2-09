@@ -43,3 +43,33 @@ CREATE TABLE IF NOT EXISTS party_rankings (
 
 CREATE INDEX IF NOT EXISTS idx_party_rankings_mode
   ON party_rankings(mode_id, division, score, duration_ms, ended_at);
+
+CREATE TABLE IF NOT EXISTS park_accounts (
+  id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL,
+  nickname_key TEXT NOT NULL UNIQUE,
+  pin_salt TEXT NOT NULL,
+  pin_hash TEXT NOT NULL,
+  session_id TEXT NOT NULL UNIQUE,
+  login_until INTEGER NOT NULL DEFAULT 0,
+  login_tries INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0,
+  save_id TEXT,
+  progress TEXT
+);
+
+CREATE TABLE IF NOT EXISTS park_hall (
+  player_id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL,
+  costume INTEGER NOT NULL,
+  buddy INTEGER NOT NULL,
+  solo INTEGER NOT NULL,
+  registered_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_park_hall_order ON park_hall (registered_at DESC, player_id);
+
+CREATE TABLE IF NOT EXISTS park_wagers (
+  id TEXT PRIMARY KEY,
+  verdict TEXT NOT NULL
+);

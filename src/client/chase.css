@@ -1,4 +1,5 @@
 .mochi-chase {
+  position: relative;
   width: min(100%, 880px);
   margin-inline: auto;
 }
@@ -25,6 +26,13 @@
   container-type: inline-size;
 }
 
+.chase-frame--covered {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .chase-unity {
   display: block;
   width: 100%;
@@ -40,3 +48,111 @@
   .chase-keyboard-hint { display: none; }
   .chase-touch-hint { display: inline; }
 }
+
+@media (any-pointer: coarse) {
+  .chase-frame--skytrail .chase-unity { height: calc(max(305px, 68cqw) + 100px); }
+}
+
+.skytrail-quest { margin-block-start: 1rem; }
+.skytrail-quest-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.2rem;
+  margin-block-end: .8rem;
+  border: 1px solid #bc9d6c;
+  border-radius: 12px;
+  background: #edf1df;
+  color: #243c32;
+}
+.skytrail-quest-header h2, .skytrail-quest-header p { margin: 0; }
+.skytrail-quest-header p { margin-block-start: .25rem; }
+.skytrail-quest-result {
+  padding: 2rem;
+  border: 1px solid #b5ad8a;
+  border-radius: 12px;
+  background: #f8f2e3;
+  color: #283b33;
+}
+.skytrail-quest-result strong { font-size: 1.6rem; }
+
+.skytrail-park-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block: .75rem;
+  padding: .65rem .85rem;
+  border: 1px solid #d4bfa7;
+  border-radius: .75rem;
+  background: #f6ecdb;
+  color: #4d3428;
+}
+.skytrail-park-bar [role="alert"] { width: 100%; }
+
+.skytrail-hall-rule { margin: 0 0 1rem; color: #6d5042; }
+.skytrail-hall-empty {
+  margin: 0;
+  padding: 1.1rem;
+  border: 1px dashed #d8c7b5;
+  border-radius: .6rem;
+  text-align: center;
+  background: #fbf5eb;
+}
+.skytrail-hall-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(55vh, 32rem);
+  overflow: auto;
+}
+.skytrail-hall-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem 1rem;
+  border-block-start: 1px solid #e6d9cb;
+  padding: .65rem .35rem;
+}
+.skytrail-hall-list small { display: block; color: #71574c; }
+.skytrail-hall-player { min-width: 0; overflow-wrap: anywhere; }
+.skytrail-hall-self {
+  margin-inline-start: .35rem;
+  color: #8b4b22;
+  font-size: .78em;
+}
+.skytrail-hall-outfit, .skytrail-hall-pages {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.skytrail-hall-outfit {
+  flex: 0 0 auto;
+  border: 1px solid #e1d4c6;
+  border-radius: .55rem;
+  padding: .35rem .55rem;
+  color: var(--outfit-color);
+  background: #fffaf3;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.skytrail-hall-pages { justify-content: center; margin-top: .85rem; }
+
+.skytrail-wager {
+  margin-block: .85rem;
+  padding-block: .65rem;
+  border-block: 1px solid #d8c8ac;
+}
+.skytrail-wager p { margin: .2rem 0 .4rem; }
+form.skytrail-wager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.skytrail-wager input { width: 6rem; }
+.skytrail-wager label { display: flex; align-items: center; gap: .45rem; }
+.skytrail-wager select { max-width: 100%; padding: .35rem; border-radius: .45rem; }

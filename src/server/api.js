@@ -8,6 +8,9 @@ import { RANKED_SOLO_MODES } from '../game/modes.js';
 import { findRankingMode } from '../game/rankings.js';
 import { openDatabase } from './database.js';
 import { installRooms } from './rooms.js';
+import { installParkAccounts } from './parkAccounts.js';
+import { createParkHall } from './parkHall.js';
+import { createParkWagers } from './parkWagers.js';
 import { listRankings, savePartyRanking, soloBest, timeForDb, validSoloResult } from './rankings.js';
 
 const PLAYER_COOKIE = 'sseudam_player';
@@ -185,7 +188,10 @@ export async function createApi() {
     res.json(await listRankings(db, mode, division));
   });
 
-  installRooms(api, normalizedNickname, (record) => savePartyRanking(db, record));
+  const accounts = installParkAccounts(api, db, normalizedNickname, secret,
+    (req) => verifyToken(readCookie(req, PLAYER_COOKIE), secret, 'sseudam-player')?.sub ?? null);
+  installRooms(api, normalizedNickname, (record) => savePartyRanking(db, record),
+    createParkHall(db), createParkWagers(db), accounts);
 
   api.use('/api', (_req, res) => res.status(404).json({ message: '요청한 주소가 없어요.' }));
   api.use((error, _req, res, next) => {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
-import { CatWalk, Stroll } from '../game/walk.js';
+import { advanceCatGait, CatWalk, Stroll } from '../game/walk.js';
+import { catArrows, catPoint } from './catControls.js';
 import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
@@ -54,7 +55,7 @@ function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 
   );
 }
 
-function Scene({ state, background, character, mode, scratching, children }) {
+function Scene({ state, background, character, mode, scratching, controls, children }) {
   return (
     <section className="game-cabinet" aria-labelledby="game-location">
       <header className="game-toolbar">
@@ -70,7 +71,7 @@ function Scene({ state, background, character, mode, scratching, children }) {
           </div>
         </dl>
       </header>
-      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''} ${scratching ? 'scene--scratch' : ''} ${state.tiger && !state.result ? 'scene--tiger' : ''}`}>
+      <div {...controls} className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''} ${scratching ? 'scene--scratch' : ''} ${state.tiger && !state.result ? 'scene--tiger' : ''}`}>
         <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
@@ -123,6 +124,9 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   const pointer = useRef(null);
   const target = useRef(null);
   const walkingSprite = useRef(null);
+  const board = useRef(null);
+  const manual = useRef({ keys: new Set(), point: null, active: false, y: 0 });
+  const canMove = mode.id !== 'classic';
   const tigerTarget = useRef(null);
   const hitTiger = useRef(false);
   finishRef.current = onFinish;
@@ -145,6 +149,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     let frame;
     let lastFrame = performance.now();
     let tailSwing = 0;
+    if (canMove) board.current?.focus({ preventScroll: true });
 
     function render(now) {
       const elapsed = now - startedAt;
@@ -156,8 +161,37 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         const lookingBack = engine.transition && now < engine.transition.until;
         const { phase } = current.current;
         stroll.advance(now, frameTime, phase === 'warning' || phase === 'fake');
-        walk.advance(engine.stage, Math.min(frameTime, 100) * stroll.pace, cat.parentElement.clientWidth, cat.offsetWidth,
-          !engine.result && !lookingBack && stroll.pace > 0);
+        const move = manual.current;
+        if (canMove && move.active) {
+          const room = cat.parentElement;
+          const dt = Math.min(frameTime, 50);
+          const reach = Math.max(0, (room.clientWidth - cat.offsetWidth) / 2 - 2);
+          const baseline = room.clientHeight * .885 - cat.offsetHeight / 2;
+          let x = 0, y = 0;
+          for (const key of move.keys) {
+            x += catArrows[key][0];
+            y += catArrows[key][1];
+          }
+          const step = dt * .38;
+          let dx = x * step, dy = y * step;
+          if (!move.keys.size && move.point) {
+            dx = move.point.x * room.clientWidth - room.clientWidth * .5 - walk.offset;
+            dy = move.point.y * room.clientHeight - baseline - move.y;
+          }
+          const cap = Math.min(1, step / (Math.hypot(dx, dy) || 1));
+          const previousX = walk.offset, previousY = move.y;
+          if (!engine.result && !lookingBack) {
+            walk.offset = Math.max(-reach, Math.min(reach, previousX + dx * cap));
+            move.y = Math.max(-room.clientHeight * .26, Math.min(room.clientHeight * .17, previousY + dy * cap));
+          }
+          const distance = Math.hypot(walk.offset - previousX, move.y - previousY);
+          advanceCatGait(walk, walk.offset - previousX, distance, dt, cat.offsetWidth);
+          if (distance < .06) walk.frame = null;
+          cat.style.setProperty('--cat-y', `${move.y}px`);
+        } else {
+          walk.advance(engine.stage, Math.min(frameTime, 100) * stroll.pace, cat.parentElement.clientWidth, cat.offsetWidth,
+            !engine.result && !lookingBack && stroll.pace > 0);
+        }
         cat.style.setProperty('--cat-x', `${walk.offset}px`);
       }
       lastFrame = now;
@@ -166,7 +200,9 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       if (tiger && held && tigerTarget.current && onCat(tigerTarget.current, held.x, held.y)) hitTiger.current = true;
       const endTime = mode.seconds ? startedAt + mode.seconds * 1_000 : Infinity;
       const snapshot = engine.snapshot(Math.min(now, endTime));
-      const reason = hitTiger.current ? 'tiger' : timeLeft === 0 ? 'time' : snapshot.result ? 'caught' : null;
+      const reachedTarget = mode.targetScore && snapshot.score >= mode.targetScore;
+      const reason = reachedTarget ? 'target'
+        : hitTiger.current ? 'tiger' : timeLeft === 0 ? 'time' : snapshot.result ? 'caught' : null;
       const latest = {
         ...snapshot,
         phase: reason ? 'caught' : snapshot.phase,
@@ -207,6 +243,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     function releaseInput() {
       if (pointer.current?.touching) engine.release(performance.now());
       pointer.current = null;
+      manual.current.keys.clear();
     }
     document.addEventListener('visibilitychange', releaseInput);
     window.addEventListener('blur', releaseInput);
@@ -215,7 +252,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       document.removeEventListener('visibilitychange', releaseInput);
       window.removeEventListener('blur', releaseInput);
     };
-  }, [engine, walk, mode, startedAt]);
+  }, [engine, walk, mode, startedAt, canMove]);
 
   function end(id) {
     if (pointer.current?.id !== id) return;
@@ -223,10 +260,28 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     pointer.current = null;
   }
 
+  const controls = canMove ? {
+    ref: board, tabIndex: 0, 'aria-label': '바닥 클릭 또는 방향키로 고양이 이동',
+    onPointerDown(event) {
+      if (event.button !== 0 || state.result || event.target.closest('button, [role="dialog"]')) return;
+      board.current.focus({ preventScroll: true });
+      manual.current.active = true;
+      manual.current.point = catPoint(event.currentTarget, event);
+    },
+    onKeyDown(event) {
+      if (!Object.hasOwn(catArrows, event.key) || state.result) return;
+      event.preventDefault();
+      manual.current.active = true;
+      manual.current.point = null;
+      manual.current.keys.add(event.key);
+    },
+    onKeyUp: (event) => manual.current.keys.delete(event.key),
+    onBlur: () => manual.current.keys.clear(),
+  } : undefined;
   const { Icon, text } = hintFor(state, character.name);
   const scratching = character.id === 'mochi' && state.result?.reason === 'caught';
   return (
-    <Scene state={state} background={background} character={character} mode={mode} scratching={scratching}>
+    <Scene state={state} background={background} character={character} mode={mode} scratching={scratching} controls={controls}>
       <button
         type="button"
         className="cat-target"
@@ -239,6 +294,12 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         onPointerDown={(event) => {
           if (event.button !== 0 || pointer.current !== null) return;
           event.preventDefault();
+          if (canMove && !onCat(event.currentTarget, event.clientX, event.clientY)) {
+            board.current.focus({ preventScroll: true });
+            manual.current.active = true;
+            manual.current.point = catPoint(board.current, event);
+            return;
+          }
           pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, touching: false };
           event.currentTarget.setPointerCapture(event.pointerId);
           track(performance.now());

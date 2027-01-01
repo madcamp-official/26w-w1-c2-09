@@ -1,0 +1,268 @@
+using UnityEngine;
+
+internal sealed partial class SkytrailHud
+{
+    private Texture2D atlasPaths, valleyPaths;
+    private static readonly string[] ItemNames = {
+        "초록 스카프", "딸기 망토", "장난감 활", "장난감 화살 ×5", "츄르 응원권"
+    };
+    private static readonly string[] ItemDetails = {
+        "모찌의 목에 두르는 초록 스카프", "등에 장착하는 딸기색 망토", "과녁을 맞힐 수 있는 조준 폭 증가",
+        "연습 화살을 다 쓰면 표적장에서 사용", "미니게임 목표 점수 15% 감소"
+    };
+
+    private void DrawAdventureStatus(float width, float height)
+    {
+        if (game.RangeActive)
+        {
+            DrawRangeStatus(width, height);
+            return;
+        }
+        if (game.Cleared || game.Health == 0 || game.JournalOpen || game.Panel != SkytrailGame.AdventurePanel.None) return;
+        var map = new Rect((width - 124) / 2, 20, 124, 108);
+        Panel(map);
+        DrawWorldMap(new Rect(map.x + 8, map.y + 7, 108, 71), true);
+        if (Button(new Rect(map.x + 8, map.y + 79, 108, 22), game.TouchControls ? "지도" : "지도  [M]", false))
+            game.TogglePanel(SkytrailGame.AdventurePanel.Map);
+
+        var bag = new Rect(width - 296, 124, 276, 31);
+        Fill(bag, Ink);
+        Label(new Rect(bag.x + 11, bag.y, 95, bag.height), $"간식 코인  {game.Wallet.leaves}", 14, Amber, true);
+        if (Button(new Rect(bag.xMax - 168, bag.y + 3, 78, 25), game.TouchControls ? "가방" : "가방 [I]", false))
+            game.TogglePanel(SkytrailGame.AdventurePanel.Bag);
+        if (Button(new Rect(bag.xMax - 86, bag.y + 3, 79, 25), game.TouchControls ? "상점" : "상점 [E]", false))
+            game.TogglePanel(SkytrailGame.AdventurePanel.Shop);
+
+        var guest = game.NearbyGuestName;
+        if (guest != null)
+        {
+            var social = new Rect((width - 316) / 2, height - 157, 316, 33);
+            Fill(social, Ink);
+            Label(new Rect(social.x + 9, social.y, 128, social.height), guest, 14, Paper, true);
+            if (Button(new Rect(social.x + 138, social.y + 3, 83, 27), game.TouchControls ? "인사" : "인사 [F]", false)) game.GreetGuest("wave");
+            if (Button(new Rect(social.x + 225, social.y + 3, 83, 27), game.TouchControls ? "하트" : "하트 [G]", false)) game.GreetGuest("heart");
+        }
+        if (game.Nearby != -1)
+        {
+            string name = SkytrailWorld.Regions[game.Nearby].Quest;
+            string key = game.TouchControls ? "" : "  [Enter]";
+            if (Button(new Rect((width - 264) / 2, height - 116, 264, 34), name + key, true)) game.Interact();
+        }
+    }
+
+    private void DrawRangeStatus(float width, float height)
+    {
+        var bar = new Rect(width - 363, 20, 343, 61);
+        Panel(bar);
+        Label(new Rect(bar.x + 12, bar.y + 7, bar.width - 24, 23),
+            $"과녁  {game.RangeScore}/{game.RangeGoal}   ·   남은 화살  {game.TrainingArrows + game.Wallet.arrows}",
+            18, Paper, true, true);
+        Label(new Rect(bar.x + 12, bar.y + 31, bar.width - 24, 20),
+            game.TouchControls ? "좌우 버튼으로 조준 · 멈추면 자동 발사" : "← → 로 조준 · 멈추면 자동 발사", 13, Mist, false, true);
+        var aim = game.RangeReticle;
+        float x = aim.x * width, y = aim.y * height;
+        Fill(new Rect(x - 9, y - 1, 18, 2), Amber);
+        Fill(new Rect(x - 1, y - 9, 2, 18), Amber);
+        if (game.Panel != SkytrailGame.AdventurePanel.None) return;
+
+        if (Button(new Rect(width - 107, 91, 87, 27), game.TouchControls ? "상점" : "상점 [E]", false))
+            game.TogglePanel(SkytrailGame.AdventurePanel.Shop);
+
+        if (game.TouchControls)
+        {
+            var left = new Rect(24, height - 62, 76, 43);
+            var right = new Rect(width - 100, height - 62, 76, 43);
+            Fill(left, Line);
+            Fill(right, Line);
+            if (GUI.RepeatButton(left, "←", action)) game.SteerRangeFromTouch(-1);
+            if (GUI.RepeatButton(right, "→", action)) game.SteerRangeFromTouch(1);
+        }
+        if (Button(new Rect((width - 130) / 2, height - 49, 130, 32), "도전 중단", false)) game.CancelRange();
+    }
+
+    private void DrawAdventurePanel(float width, float height)
+    {
+        var screen = new Rect(0, 0, width, height);
+        Fill(screen, new Color(.035f, .08f, .09f, .72f));
+        float panelWidth = Mathf.Min(width - 38, 640);
+        float panelHeight = game.Panel == SkytrailGame.AdventurePanel.Quest ? 238 : 394;
+        var area = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
+        Panel(area);
+        switch (game.Panel)
+        {
+            case SkytrailGame.AdventurePanel.Map: DrawAtlas(area); break;
+            case SkytrailGame.AdventurePanel.Quest: DrawOffer(area); break;
+            case SkytrailGame.AdventurePanel.Shop: DrawItems(area, true); break;
+            case SkytrailGame.AdventurePanel.Bag: DrawItems(area, false); break;
+        }
+        if (Button(new Rect(area.xMax - 90, area.y + 15, 70, 28), "닫기", false)) game.CloseAdventurePanel();
+    }
+
+    private void DrawAtlas(Rect area)
+    {
+        float x = area.x + 21;
+        Label(new Rect(x, area.y + 13, area.width - 112, 34), "쓰담쓰담 마을 지도", 23, Paper, true);
+        Label(new Rect(x, area.y + 47, area.width - 40, 21),
+            $"현재  {SkytrailWorld.Regions[game.CurrentRegion].Name}  ·  방문한 지역으로 바로 이동", 14, Mist);
+        var drawing = new Rect(x, area.y + 81, area.width * .45f - 19, 277);
+        DrawWorldMap(drawing, false);
+        float list = drawing.xMax + 15;
+        float right = area.xMax - 20;
+        for (int i = 0; i < SkytrailWorld.Regions.Length; i++)
+        {
+            var region = SkytrailWorld.Regions[i];
+            float rowY = area.y + 80 + i * 36;
+            bool summit = i == SkytrailWorld.SummitId;
+            bool found = !summit && game.Wallet.Found(i);
+            Fill(new Rect(list, rowY, right - list, 1), Line);
+            var marker = new Rect(list + 2, rowY + 14, 8, 8);
+            Fill(marker, summit && game.SummitLit || game.Wallet.Cleared(i) ? Jade : RegionColour(region));
+            Label(new Rect(list + 15, rowY + 4, right - list - 82, 28), region.Name, 15, Paper, true);
+            if (found)
+            {
+                if (Button(new Rect(right - 61, rowY + 8, 61, 26), "이동", false)) game.Travel(i);
+            }
+            else
+                Label(new Rect(right - 82, rowY + 4, 82, 28), summit ? (game.SummitLit ? "점화 완료" : "등반 경로") : "미방문", 13, Mist, false, true);
+        }
+        Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), "◆ 내 위치     ■ 퀘스트 지역", 12, Mist);
+    }
+
+    private void DrawWorldMap(Rect view, bool compact)
+    {
+        bool valley = compact && game.CatPosition.z < SkytrailTerrain.MapNorth;
+        float maxZ = valley ? SkytrailTerrain.MapNorth : 64;
+
+        if (valley && !valleyPaths) valleyPaths = BakePaths(maxZ);
+        if (!valley && !atlasPaths) atlasPaths = BakePaths(maxZ);
+        DrawTexture(view, valley ? valleyPaths : atlasPaths, Color.white);
+
+        Vector2 Plot(Vector3 point)
+        {
+            var uv = MapPoint(point, maxZ);
+            return new Vector2(view.x + uv.x * view.width, view.yMax - uv.y * view.height);
+        }
+
+        for (int i = 0; i < SkytrailWorld.Regions.Length; i++)
+        {
+            var region = SkytrailWorld.Regions[i];
+            if (region.Centre.z > maxZ) continue;
+            var point = Plot(region.Centre);
+            float size = compact ? 5 : 10;
+            Fill(new Rect(point.x - size / 2, point.y - size / 2, size, size),
+                game.Wallet.Cleared(i) ? Jade : RegionColour(region));
+        }
+        var entry = Plot(SkytrailWorld.ClimbEntrance);
+        if (!compact) Fill(new Rect(entry.x - 3, entry.y - 3, 6, 6), Paper);
+        var shop = Plot(SkytrailWorld.Shop);
+        if (!compact) Fill(new Rect(shop.x - 3, shop.y - 3, 6, 6), Amber);
+        var player = Plot(game.CatPosition);
+        int radius = compact ? 3 : 5;
+        for (int y = -radius; y <= radius; y++)
+        {
+            float halfWidth = radius - Mathf.Abs(y);
+            Fill(new Rect(player.x - halfWidth, player.y + y, halfWidth * 2 + 1, 1), Paper);
+        }
+    }
+
+    private static Vector2 MapPoint(Vector3 point, float maxZ) => new(
+        Mathf.Lerp(.07f, .93f, Mathf.InverseLerp(-SkytrailTerrain.MapHalfWidth, SkytrailTerrain.MapHalfWidth, point.x)),
+        Mathf.Lerp(.08f, .92f, Mathf.InverseLerp(SkytrailTerrain.MapSouth, maxZ, point.z)));
+
+    private Texture2D BakePaths(float maxZ)
+    {
+        const int size = 256;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "쓰담쓰담 마을 지도 경로" };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float worldX = Mathf.LerpUnclamped(-SkytrailTerrain.MapHalfWidth, SkytrailTerrain.MapHalfWidth, ((float)x / (size - 1) - .07f) / .86f);
+            float worldZ = Mathf.LerpUnclamped(SkytrailTerrain.MapSouth, maxZ, ((float)y / (size - 1) - .08f) / .84f);
+            pixels[y * size + x] = SkytrailTerrain.MapColour(worldX, worldZ);
+        }
+
+        void LineBetween(Vector3 from, Vector3 to, Color32 color)
+        {
+            var a = MapPoint(from, maxZ) * (size - 1);
+            var b = MapPoint(to, maxZ) * (size - 1);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b)));
+            for (int i = 0; i <= steps; i++)
+            {
+                var point = Vector2.Lerp(a, b, (float)i / steps);
+                int x = Mathf.RoundToInt(point.x), y = Mathf.RoundToInt(point.y);
+                for (int column = -1; column <= 1; column++)
+                    for (int row = -1; row <= 1; row++)
+                        pixels[(y + row) * size + x + column] = color;
+            }
+        }
+
+        foreach (var path in SkytrailWorld.Paths)
+            for (int i = 1; i < path.Length; i++)
+                LineBetween(path[i - 1], path[i], new Color32(158, 180, 161, 255));
+        var route = game.SummitSteps;
+        for (int i = 1; i < route.Length && route[i - 1].z < maxZ; i++)
+            LineBetween(route[i - 1], route[i], Amber);
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
+    private static Color RegionColour(SkytrailWorld.Region region) =>
+        new Color32((byte)(region.Colour >> 16), (byte)(region.Colour >> 8), (byte)region.Colour, 255);
+
+    private void DrawOffer(Rect area)
+    {
+        var region = SkytrailWorld.Regions[game.SelectedRegion];
+        float x = area.x + 22;
+        float available = area.width - 44;
+        Label(new Rect(x, area.y + 18, available - 85, 24), region.Name, 14, Amber, true);
+        Label(new Rect(x, area.y + 47, available, 41), region.Quest, 28, Paper, true);
+        Label(new Rect(x, area.y + 99, available, 22), region.Hint, 15, Mist);
+        bool climbing = game.SelectedRegion == SkytrailWorld.SummitId;
+        bool ranged = game.SelectedRegion == SkytrailWorld.RangeId;
+        string reward = $"완료 보상 간식 코인 +{SkytrailWallet.QuestReward}";
+        string goal = climbing ? "결승점 도착" : ranged ? "과녁 3개 명중"
+            : $"목표 {game.QuestGoal(game.SelectedRegion)}점";
+        Label(new Rect(x, area.y + 128, available, 32),
+            $"{goal}     {reward}{(!climbing && game.Wallet.blessingActive ? "     응원 효과 적용" : "")}",
+            15, Amber, true);
+        if (Button(new Rect(x, area.yMax - 56, available, 36),
+            game.TouchControls ? "퀘스트 수락" : "퀘스트 수락  [Enter]", true)) game.BeginQuest();
+    }
+
+    private void DrawItems(Rect area, bool shop)
+    {
+        float x = area.x + 22;
+        float right = area.xMax - 22;
+        Label(new Rect(x, area.y + 13, area.width - 120, 35), shop ? "모찌네 가게" : "모찌의 가방", 24, Paper, true);
+        Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개     ·     장난감 화살 {game.Wallet.arrows}발",
+            16, Amber, true);
+        for (int i = 0; i < (shop ? 5 : ItemNames.Length); i++)
+        {
+            float y = area.y + 85 + i * (shop ? 57 : 48);
+            Fill(new Rect(x, y, right - x, 1), Line);
+            Label(new Rect(x + 5, y + 6, right - x - 130, 22), ItemNames[i], 16, Paper, true);
+            Label(new Rect(x + 5, y + 29, right - x - 128, 18), ItemDetails[i], 13, Mist);
+            var actionBounds = new Rect(right - 108, y + 13, 108, 30);
+            if (shop)
+            {
+                bool sale = i == 3 || !game.HasItem(i);
+                bool canBuy = sale && game.Wallet.leaves >= game.ItemPrice(i);
+                if (canBuy)
+                {
+                    if (Button(actionBounds, $"{game.ItemPrice(i)} 간식 코인", true)) game.Buy(i);
+                }
+                else Label(actionBounds, sale ? $"{game.ItemPrice(i)} 간식 코인" : "보유 중", 13, Mist, true, true);
+            }
+            else if (game.HasItem(i) && i is 0 or 1 or 4 or 5)
+            {
+                bool equipped = i == 4 ? game.Wallet.blessingActive : game.Wallet.equipped == i + 1;
+                if (Button(actionBounds, equipped ? (i == 4 ? "응원 끄기" : "벗기") : (i == 4 ? "응원 켜기" : "장착"), !equipped))
+                    game.Equip(i);
+            }
+            else
+                Label(actionBounds, game.HasItem(i) ? (i == 2 ? "장착 중" : $"{game.Wallet.arrows}발") : (i == 5 ? "협업 전용" : "미보유"), 13, Mist, true, true);
+        }
+    }
+}
