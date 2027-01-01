@@ -1,3 +1,5 @@
+import { advanceCatGait } from './walk.js';
+
 export const CHURU_POINTS = 25;
 export const CHURU_HEIGHT = 0.18;
 export const CHURU_FLOOR = 0.90;
@@ -17,7 +19,7 @@ export class ChuruGame {
     this.result = null;
   }
 
-  snapshot(now, cursor, width, height) {
+  snapshot(now, cat, width, height, catWidth) {
     const progress = (now - this.dropAt) / CHURU_FALL_MS;
     let packet = null;
     if (!this.result && progress >= 0) {
@@ -29,10 +31,10 @@ export class ChuruGame {
       };
       if (progress >= 1) {
         this.result = { score: this.caught * CHURU_POINTS, treats: this.caught, reason: 'churu-missed' };
-      } else if (cursor && width > 0 && height > 0) {
+      } else if (cat && width > 0 && height > 0) {
         const halfWidth = CHURU_HEIGHT * height * PACKET_ASPECT / 2;
-        const touches = Math.abs(cursor.x - packet.x) * width <= halfWidth + 9
-          && Math.abs(cursor.y - packet.y) * height <= CHURU_HEIGHT * height / 2 + 5;
+        const touches = Math.abs(cat.x - packet.x) * width <= halfWidth + catWidth * 0.32
+          && Math.abs(cat.y - packet.y) * height <= CHURU_HEIGHT * height / 2 + catWidth * 0.26;
         if (touches) {
           this.caught += 1;
           this.bonus = packet;
@@ -46,5 +48,49 @@ export class ChuruGame {
       packet, bonus: now < this.bonusUntil ? this.bonus : null,
       caught: this.caught, score: this.caught * CHURU_POINTS, result: this.result,
     };
+  }
+}
+
+const clamp = (value) => Math.min(1, Math.max(0, value));
+
+export class ChuruCat {
+  constructor() {
+    this.x = 0.5;
+    this.y = 0.70;
+    this.destination = { x: this.x, y: this.y };
+    this.distance = 0;
+    this.direction = 1;
+    this.frame = null;
+    this.angle = 0;
+  }
+
+  aim(x, y) {
+    this.destination = { x: clamp(x), y: clamp(y) };
+  }
+
+  advance(elapsed, width, height, catWidth) {
+    const dx = (this.destination.x - this.x) * width;
+    const dy = (this.destination.y - this.y) * height;
+    const remaining = Math.hypot(dx, dy);
+    const time = Math.max(0, Math.min(elapsed, 100));
+    if (!remaining || width <= 0 || height <= 0) {
+      advanceCatGait(this, 0, 0, time, catWidth);
+      this.frame = null;
+      return;
+    }
+
+    const speed = Math.max(320, Math.min(840, width * 0.9));
+    const travel = Math.min(remaining, speed * time / 1_000);
+    const fraction = travel / remaining;
+    if (travel === remaining) {
+      this.x = this.destination.x;
+      this.y = this.destination.y;
+    } else {
+      this.x += dx * fraction / width;
+      this.y += dy * fraction / height;
+    }
+
+    // Keep the four walking frames readable at the pace needed to catch falling packets.
+    advanceCatGait(this, dx * fraction, Math.min(travel, time * 0.14), time, catWidth);
   }
 }
