@@ -1,9 +1,8 @@
 import { TREATS } from './churu.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
-import { LULLABY_MS } from './lullaby.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 
-const { timed, hearts, sprint } = Object.fromEntries(['timed', 'hearts', 'sprint'].map((id) => [id, findSoloMode(id)]));
+const { timed, hearts } = Object.fromEntries(['timed', 'hearts'].map((id) => [id, findSoloMode(id)]));
 const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
   ['duel', 'relay', 'shared', 'hunt', 'rescue', 'standoff'].map((id) => [id, findPartyMode(id)]),
 );
@@ -44,26 +43,9 @@ export const MODE_GUIDE = {
     '클래식 규칙에 호랑이가 더해져요. 화면을 가로지르며 여러 번 나타나요.',
     '고양이를 누른 손이 호랑이에 닿으면 바로 끝나요. 지나갈 때까지 손을 떼세요.',
   ],
-  bluff: [
-    '첫 단계부터 가짜 💢가 떠요. 가짜일 때는 돌아보지 않으니 계속 쓰다듬어도 돼요.',
-    '진짜 신호는 클래식보다 짧아서 더 빨리 손을 떼야 해요.',
-  ],
   hearts: [
     `목숨이 ${hearts.lives}개예요. 들키면 하나를 잃고 점수를 지킨 채 같은 단계에 다시 도전해요.`,
     '마지막 목숨에서 들키면 끝나요.',
-  ],
-  combo: [
-    '아슬아슬 보너스를 연달아 받으면 보너스가 2배, 3배, 최대 4배로 커져요.',
-    '보너스 없이 단계를 넘기면 콤보가 처음으로 돌아가요.',
-  ],
-  lullaby: [
-    `${LULLABY_MS / 1_000}초 안에 고양이 등을 누른 채 좌우로 천천히 쓸어 잠들기 게이지를 채워요.`,
-    '너무 빠르면 게이지가 줄고, 손을 오래 멈춰도 조금씩 줄어요.',
-    '가장 많이 채운 게이지가 기록돼요. 이 게임에는 💢 신호가 없어요.',
-  ],
-  sprint: [
-    `클래식 규칙으로 ${sprint.targetStage}단계까지 통과하는 시간을 재요. 빠를수록 순위가 높아요.`,
-    '중간에 들키면 끝나고, 완주하지 못한 판은 랭킹에 올라가지 않아요.',
   ],
   duel: [
     `같은 고양이를 ${duel.seconds}초 동안 쓰다듬어요.`,
@@ -121,26 +103,9 @@ export const MODE_SUMMARY = {
     '고양이만 쓰다듬어요',
     '호랑이에 닿으면 끝!',
   ],
-  bluff: [
-    '가짜 💢가 섞여 나와요',
-    '진짜면 얼른 손 떼기!',
-  ],
   hearts: [
     `목숨은 ${hearts.lives}개`,
     '들키면 하나씩 줄어요',
-  ],
-  combo: [
-    '돌아보기 직전에 손 떼기',
-    '연달아 하면 최대 4배',
-  ],
-  lullaby: [
-    '등을 천천히 쓸어 줘요',
-    '너무 빠르면 잠이 깨요',
-    `${LULLABY_MS / 1_000}초 안에 재우기`,
-  ],
-  sprint: [
-    `${sprint.targetStage}단계까지 빨리 가기`,
-    '중간에 들키면 끝!',
   ],
   chase: [
     '방향키로 따라가요',

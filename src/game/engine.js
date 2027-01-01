@@ -23,12 +23,10 @@ export function difficultyFor(stage) {
 }
 
 export class PetGame {
-  constructor(random = Math.random, { lives = 1, signals = {}, combo = false } = {}) {
+  constructor(random = Math.random, { lives = 1, signals = {} } = {}) {
     this.random = random;
     this.lives = lives;
     this.signals = signals;
-    this.comboEnabled = combo;
-    this.combo = 0;
     this.stage = 1;
     this.banked = 0;
     this.attempt = null;
@@ -44,11 +42,11 @@ export class PetGame {
     if (!this.attempt) {
       this.nearMissBonus = 0;
       const { min, max, warning: standardWarning } = difficultyFor(this.stage);
-      const { fakeFrom = 3, fakeChance = 0.68, warningScale = 1 } = this.signals;
+      const { warningScale = 1 } = this.signals;
       const warning = standardWarning * warningScale;
       const delay = min + Math.floor(this.random() * (max - min + 1));
       const signalAt = now + delay;
-      const fakeAt = this.stage >= fakeFrom && this.random() < fakeChance
+      const fakeAt = this.stage >= 3 && this.random() < 0.68
         ? now + Math.floor(450 + this.random() * (delay - 850))
         : Infinity;
 
@@ -124,10 +122,6 @@ export class PetGame {
     if (cleared) {
       const timeLeft = turnAt - lastReleasedAt;
       this.nearMissBonus = NEAR_MISS_TIERS.find(({ maxMs }) => timeLeft > 0 && timeLeft <= maxMs)?.points ?? 0;
-      if (this.comboEnabled) {
-        this.combo = this.nearMissBonus ? this.combo + 1 : 0;
-        this.nearMissBonus *= Math.min(4, Math.max(1, this.combo));
-      }
       this.banked += score + this.nearMissBonus;
       this.stage += 1;
     }

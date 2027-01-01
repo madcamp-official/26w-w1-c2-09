@@ -1,7 +1,6 @@
 import arena from '../assets/catalog/backgrounds/arena.webp';
 import cafe from '../assets/catalog/backgrounds/cafe.webp';
 import garden from '../assets/catalog/backgrounds/garden.webp';
-import moonroom from '../assets/catalog/backgrounds/moonroom.webp';
 import stage from '../assets/catalog/backgrounds/stage.webp';
 import sunroom from '../assets/catalog/backgrounds/sunroom.webp';
 import track from '../assets/catalog/backgrounds/track.webp';
@@ -40,7 +39,7 @@ const covers = {
     sprites: [
       prop('fish', 82, 30, 28, { angle: 12 }),
       prop('sparkles', 19, 48, 22),
-      sprite(mochi.turn, 54, 57, 68),
+      sprite(gray.turn, 54, 57, 56),
       sprite(churu, 31, 28, 7, { angle: -29 }),
     ],
   },
@@ -62,52 +61,14 @@ const covers = {
       sprite(siamese.turn, 21, 68, 40),
     ],
   },
-  bluff: {
-    color: '#b49bcf',
-    scene: stage,
-    sprites: [
-      prop('paw', 19, 25, 22, { angle: -17 }),
-      sprite(siamese.turn, 47, 59, 56),
-      prop('question', 77, 32, 37, { angle: 13 }),
-      prop('question', 23, 53, 17, { angle: -14, tint: 'saturate(.55)' }),
-    ],
-  },
   hearts: {
     color: '#e799a0',
     scene: garden,
     sprites: [
-      sprite(gray.idle, 53, 60, 56),
+      sprite(siamese.idle, 53, 60, 56),
       prop('heart', 24, 37, 21, { angle: -22 }),
       prop('heart', 39, 23, 27, { angle: 7 }),
       prop('heart', 70, 23, 19, { angle: 20 }),
-    ],
-  },
-  combo: {
-    color: '#efb56e',
-    scene: arena,
-    sprites: [
-      sprite(mochi.warning, 50, 49, 72),
-      sprite(hand, 79, 59, 35, { angle: -53, flip: true }),
-      prop('lightning', 26, 29, 35, { angle: -12 }),
-      prop('sparkles', 72, 27, 22),
-    ],
-  },
-  lullaby: {
-    color: '#9b9fc7',
-    scene: moonroom,
-    sprites: [
-      prop('sparkles', 25, 32, 24, { angle: -13 }),
-      prop('moon', 74, 27, 32, { angle: 5 }),
-      sprite(mochi.petting, 49, 40, 81),
-    ],
-  },
-  sprint: {
-    color: '#9abc79',
-    scene: track,
-    sprites: [
-      prop('flag', 75, 29, 40, { angle: 6 }),
-      prop('paw', 21, 35, 19, { angle: -30 }),
-      sprite(siamese.walk[0], 48, 49, 72),
     ],
   },
   chase: {

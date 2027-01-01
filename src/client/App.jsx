@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
-import { LullabyGame } from './Lullaby.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
 import { MochiChase } from './MochiChase.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
@@ -201,8 +200,7 @@ export function App() {
       const { bestScore } = await request('/nickname/games/' + result.gameId, {
         method: 'PUT',
         body: {
-          score: result.score, stage: result.mode.targetStage ? result.mode.targetStage + 1 : result.stage ?? 1,
-          elapsedMs: result.mode.targetStage ? Math.round(result.elapsed) : undefined, ticket: result.ticket,
+          score: result.score, stage: result.stage ?? 1, ticket: result.ticket,
         },
       });
       setRecord((current) => current?.key === result.key
@@ -217,10 +215,9 @@ export function App() {
   }
 
   function finishGame(score) {
-    const eligible = !run.mode.targetStage || score.reason === 'clear';
-    const result = { ...run, ...score, save: eligible ? 'saving' : 'ineligible' };
+    const result = { ...run, ...score, save: 'saving' };
     setRecord(result);
-    if (eligible) saveRanking(result);
+    saveRanking(result);
   }
 
   const rankingsProps = {
@@ -238,7 +235,7 @@ export function App() {
     saveBackground(id);
   }
 
-  const Game = run?.mode.id === 'treat' ? ChuruCatch : run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
+  const Game = run?.mode.id === 'treat' ? ChuruCatch : LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
@@ -303,9 +300,8 @@ export function App() {
             <div className="ranking-page-head">
               <div>
                 <h1><Trophy size={38} /> 미니게임 랭킹</h1>
-                <p>{modeInfo.id === 'sprint' ? '가장 빠른 완주 시간 20개를 보여줘요.'
-                  : modeInfo.id === 'standoff' ? '두 라운드를 완료한 집사의 쓰다듬기 시간 상위 20개를 보여줘요.'
-                    : '선택한 미니게임의 상위 기록 20개를 보여줘요.'}</p>
+                <p>{modeInfo.id === 'standoff' ? '두 라운드를 완료한 집사의 쓰다듬기 시간 상위 20개를 보여줘요.'
+                  : '선택한 미니게임의 상위 기록 20개를 보여줘요.'}</p>
               </div>
               <button className="button button-primary" onClick={challengeRanking} disabled={starting || checking}>
                 <PawPrint size={18} /> 랭킹 도전

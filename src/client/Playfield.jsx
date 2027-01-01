@@ -63,10 +63,8 @@ function Scene({ state, background, character, mode, scratching, children }) {
         </h1>
         <dl className="game-stats" aria-label="게임 현황">
           {mode.seconds && <div className="game-stat"><dt>시간</dt><dd>{state.seconds ?? mode.seconds}초</dd></div>}
-          {mode.combo && <div className="game-stat"><dt>콤보</dt><dd>{state.combo ?? 0}</dd></div>}
-          {mode.targetStage && <div className="game-stat"><dt>경과</dt><dd>{state.elapsedSeconds ?? 0}초</dd></div>}
           {mode.id === 'hearts' && <div className="game-stat"><dt>목숨</dt><dd>{state.lives ?? 3}</dd></div>}
-          <div className="game-stat"><dt>단계</dt><dd>{Math.min(state.stage, mode.targetStage ?? state.stage)}{mode.targetStage ? ` / ${mode.targetStage}` : ''}</dd></div>
+          <div className="game-stat"><dt>단계</dt><dd>{state.stage}</dd></div>
           <div className="game-stat game-stat--score">
             <dt>점수</dt><dd>{state.score.toLocaleString('ko-KR')}</dd>
           </div>
@@ -168,18 +166,17 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       if (tiger && held && tigerTarget.current && onCat(tigerTarget.current, held.x, held.y)) hitTiger.current = true;
       const endTime = mode.seconds ? startedAt + mode.seconds * 1_000 : Infinity;
       const snapshot = engine.snapshot(Math.min(now, endTime));
-      const cleared = mode.targetStage && snapshot.stage > mode.targetStage;
-      const reason = hitTiger.current ? 'tiger' : timeLeft === 0 ? 'time' : cleared ? 'clear' : snapshot.result ? 'caught' : null;
+      const reason = hitTiger.current ? 'tiger' : timeLeft === 0 ? 'time' : snapshot.result ? 'caught' : null;
       const latest = {
         ...snapshot,
         phase: reason ? 'caught' : snapshot.phase,
         holding: !reason && snapshot.holding,
-        lives: engine.lives, combo: engine.combo, elapsedSeconds: mode.targetStage ? Math.floor(elapsed / 1_000) : null,
+        lives: engine.lives,
         seconds: timeLeft === null ? null : Math.ceil(timeLeft / 1_000),
         missing: Boolean(held && !held.touching),
         tiger,
         restPose: stroll.pose,
-        result: reason ? { score: snapshot.score, stage: Math.min(snapshot.stage, mode.targetStage ?? snapshot.stage), elapsed, reason } : null,
+        result: reason ? { score: snapshot.score, stage: snapshot.stage, reason } : null,
       };
       if (cat) {
         const walking = walk.frame !== null && !stoppedPoses.includes(latest.phase);
