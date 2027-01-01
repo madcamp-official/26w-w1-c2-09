@@ -24,6 +24,15 @@ function prop(name, x, y, width, pose) {
 }
 
 const covers = {
+  petting: {
+    color: '#dcaa71',
+    scene: sunroom,
+    sprites: [
+      sprite(tiger, 17, 47, 56),
+      sprite(mochi.idle, 66, 54, 62),
+      sprite(hand, 86, 42, 36, { angle: -48, flip: true }),
+    ],
+  },
   classic: {
     color: '#dcaa71',
     scene: sunroom,
@@ -38,7 +47,6 @@ const covers = {
     scene: cafe,
     sprites: [
       prop('fish', 82, 30, 28, { angle: 12 }),
-      prop('sparkles', 19, 48, 22),
       sprite(gray.turn, 54, 57, 56),
       sprite(churu, 31, 28, 7, { angle: -29 }),
     ],
@@ -49,7 +57,6 @@ const covers = {
     sprites: [
       sprite(gray.walk[0], 64, 52, 67, { flip: true }),
       prop('stopwatch', 21, 35, 32, { angle: -13 }),
-      prop('sparkles', 84, 26, 16),
     ],
   },
   tiger: {
@@ -123,7 +130,6 @@ const covers = {
       sprite(gray.turn, 57, 57, 58),
       prop('paw', 21, 31, 21, { angle: -16 }),
       prop('bandage', 24, 66, 35, { angle: 8 }),
-      prop('sparkles', 82, 27, 18),
     ],
   },
   audience: {

@@ -136,7 +136,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   return (
     <section className="game-cabinet churu-cabinet" aria-labelledby="churu-title">
       <header className="game-toolbar">
-        <h1 className="game-location" id="churu-title"><span><Fish size={17} aria-hidden="true" /></span> 츄르 줍기</h1>
+        <h1 className="game-location" id="churu-title"><span><Fish size={17} aria-hidden="true" /></span> 츄르 먹기</h1>
         <dl className="game-stats" aria-label="게임 현황">
           <div className="game-stat"><dt>잡은 간식</dt><dd>{state.caught}개</dd></div>
           <div className="game-stat game-stat--score"><dt>점수</dt><dd>{state.score.toLocaleString('ko-KR')}</dd></div>

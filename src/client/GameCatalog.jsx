@@ -5,9 +5,7 @@ export function modeCapacity(mode) {
   return mode.min === mode.max ? `${mode.max}인` : `${mode.min}–${mode.max}인`;
 }
 
-export function GameCatalog({ title, id, modes, featuredModeId, onSelect, action }) {
-  const featured = modes.find((mode) => mode.id === featuredModeId);
-
+export function GameCatalog({ title, id, modes, featured, onSelect, action }) {
   return (
     <section className="game-catalog" aria-labelledby={`${id}-title`}>
       <header className="catalog-heading">
@@ -25,12 +23,12 @@ export function GameCatalog({ title, id, modes, featuredModeId, onSelect, action
             </span>
           </span>
           <span className="catalog-feature-art" aria-hidden="true">
-            <CatalogArtwork modeId={featured.id} />
+            <CatalogArtwork modeId={featured.art ?? featured.id} />
           </span>
         </button>
       )}
-      <ul className="catalog-grid" aria-label={`${title} 게임`}>
-        {modes.filter((mode) => mode !== featured).map((mode) => (
+      <ul className={featured ? 'catalog-grid catalog-grid--wide' : 'catalog-grid'} aria-label={`${title} 게임`}>
+        {modes.map((mode) => (
           <li key={mode.id}>
             <button className="catalog-card" type="button" onClick={() => onSelect(mode.id)}>
               <span className="catalog-cover"><CatalogArtwork modeId={mode.id} /></span>
