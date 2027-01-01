@@ -58,3 +58,9 @@ DerivedDataCache/
 # 쓰담쓰담
 dist/
 data/
+
+# Mochi Chase staging and local Editor artifacts
+/.mochi-chase-build-*/
+/unity/MochiChase/Logs/
+/unity/MochiChase/obj/
+/unity/MochiChase/MemoryCaptures/

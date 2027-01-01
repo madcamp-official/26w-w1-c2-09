@@ -110,6 +110,11 @@ const covers = {
       sprite(siamese.walk[0], 48, 49, 72),
     ],
   },
+  chase: {
+    color: '#dcaa71',
+    scene: sunroom,
+    sprites: [sprite(mochi.walk[0], 54, 50, 72)],
+  },
   duel: {
     color: '#cba9ca',
     accent: '#e9ab91',

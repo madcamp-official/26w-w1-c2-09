@@ -8,7 +8,10 @@ export const SOLO_MODES = [
   { id: 'combo', name: '아슬아슬 콤보', detail: '아슬아슬 보너스를 연달아 받으면 최대 4배가 돼요.', combo: true },
   { id: 'lullaby', name: '낮잠 재우기', detail: '등 위를 천천히 왕복해 잠들게 하세요. 너무 빠르면 잠이 깨요.' },
   { id: 'sprint', name: '5단계 스프린트', detail: '5단계를 통과하는 데 걸린 시간에 도전해요.', targetStage: 5 },
+  { id: 'chase', name: '모찌 술래잡기', detail: '3인칭 거실에서 모찌를 따라가며 60초 동안 점수를 모아요.', direct: true },
 ];
+
+export const RANKED_SOLO_MODES = SOLO_MODES.filter(({ direct }) => !direct);
 
 export const PARTY_MODES = [
   { id: 'duel', name: '1:1 쓰담 대결', detail: '같은 고양이를 쓰다듬고, 35초 안에 더 높은 점수를 내세요.', min: 2, max: 2, seconds: 35 },

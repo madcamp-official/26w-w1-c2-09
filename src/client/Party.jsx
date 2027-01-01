@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Copy, Hand, KeyRound, PawPrint, Play, RotateCcw, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, Copy, Hand, KeyRound, PawPrint, Play, RotateCcw, Trophy, Users, Zap } from 'lucide-react';
 import { AUDIENCE_EFFECTS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
@@ -22,7 +22,7 @@ const colorStyle = (color) => ({
 
 function PartyEntry({
   nickname, onNickname, character, onCharacterChange, background, onBackgroundChange,
-  onEnter, notice, initialMode, onRank,
+  onEnter, notice, initialMode, onRank, onHelp,
 }) {
   const [modeId, setModeId] = useState(() => findPartyMode(initialMode)?.id ?? PARTY_MODES[0].id);
   const [code, setCode] = useState(inviteCode);
@@ -72,14 +72,17 @@ function PartyEntry({
   return (
     <GameCatalog title="함께하기" id="party-catalog" modes={PARTY_MODES}
       selected={joining ? null : modeId} onSelect={choose} busy={busy}
-      action={<button type="button" className="button catalog-secondary" disabled={busy} aria-controls="party-game-setup"
+      action={<div className="catalog-actions"><button type="button" className="button catalog-secondary" onClick={() => onHelp(modeId)}>
+        <CircleHelp size={17} /> 게임 방법
+      </button>
+      <button type="button" className="button catalog-secondary" disabled={busy} aria-controls="party-game-setup"
         onClick={() => {
           if (joining) joinForm.current?.scrollIntoView({ block: 'nearest' });
           else setJoining(true);
           setError('');
         }}>
         <KeyRound size={17} /> 코드로 참가
-      </button>}
+      </button></div>}
       setup={<form className="catalog-setup lobby-form" id="party-game-setup" ref={joinForm} onSubmit={enter}>
         <div className="catalog-setup-heading">
           <h2>{joining ? '초대 코드로 참가' : mode.name}</h2>
@@ -140,7 +143,7 @@ function PlayerList({ players, me, hostId, active, showScores = false }) {
   );
 }
 
-function PartyWaiting({ room, me, canAct, command }) {
+function PartyWaiting({ room, me, canAct, command, onHelp }) {
   const [copied, setCopied] = useState(false);
   const link = useRef(null);
   const rules = findPartyMode(room.mode);
@@ -189,6 +192,9 @@ function PartyWaiting({ room, me, canAct, command }) {
       )}
       <p className="party-setup">{rules.spectatorMin ? `집사 ${playerCount}명 · 관객 ${audienceCount}명`
         : `${room.players.length}/${rules.max}명`} · {rules.detail}</p>
+      <button type="button" className="text-button party-guide" onClick={() => onHelp(room.mode)}>
+        <CircleHelp size={16} /> 이 게임 방법 보기
+      </button>
       {rules.spectatorMin && !allPresent && <p className="party-setup">집사 2명과 관객 1명이 모이면 시작할 수 있어요.</p>}
       {host ? <button className="button button-primary" disabled={!canAct || !allPresent} onClick={() => command('start')}>대결 시작</button>
         : <p className="party-setup">방장이 시작할 때까지 기다려 주세요.</p>}
@@ -521,7 +527,7 @@ function PartyResult({ room, me, command, connected, leave, onRank }) {
 }
 
 export function Party({
-  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange, onRank, initialMode,
+  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange, onRank, initialMode, onHelp,
 }) {
   const [session, setSession] = useState(() => savedRoom(inviteCode()));
   const [room, setRoom] = useState(null);
@@ -584,7 +590,7 @@ export function Party({
     return (
       <PartyEntry initialMode={initialMode} nickname={nickname} onNickname={onNickname}
         character={character} onCharacterChange={onCharacterChange} background={background}
-        onBackgroundChange={onBackgroundChange} notice={error} onRank={onRank}
+        onBackgroundChange={onBackgroundChange} notice={error} onRank={onRank} onHelp={onHelp}
         onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
     );
   }
@@ -597,7 +603,7 @@ export function Party({
           <h1><Hand aria-hidden="true" />{room ? findPartyMode(room.mode).name : '방에 연결 중'}</h1>
           {!connected && <p role="status" className="party-setup">연결을 기다리고 있어요…</p>}
           {error && <p role="alert" className="form-error">{error}</p>}
-          {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} />}
+          {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={onHelp} />}
           {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
             <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
           )}

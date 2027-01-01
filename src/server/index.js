@@ -7,6 +7,6 @@ const dist = fileURLToPath(new URL('../../dist', import.meta.url));
 app.use(express.static(dist));
 app.get('/', (_req, res) => res.sendFile('index.html', { root: dist }));
 
-const host = process.env.HOST || '127.0.0.1';
+const host = process.env.HOST || (process.env.RAILWAY_ENVIRONMENT_ID ? '0.0.0.0' : '127.0.0.1');
 const port = Number(process.env.PORT || 3000);
 app.listen(port, host, () => console.log(`쓰담쓰담 · http://${host}:${port}`));

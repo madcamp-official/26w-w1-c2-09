@@ -1,6 +1,6 @@
-import { PARTY_MODES, SOLO_MODES } from './modes.js';
+import { PARTY_MODES, RANKED_SOLO_MODES } from './modes.js';
 
-export const RANKING_MODES = [...SOLO_MODES, ...PARTY_MODES];
+export const RANKING_MODES = [...RANKED_SOLO_MODES, ...PARTY_MODES];
 export const findRankingMode = (id) => RANKING_MODES.find((mode) => mode.id === id);
 
 export function rankingUnit(mode, division = '') {

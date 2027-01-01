@@ -11,8 +11,8 @@ export function GameCatalog({ title, id, modes, selected, onSelect, action, setu
   const panel = useRef(null);
 
   function pick(mode) {
-    onSelect(mode);
-    if (window.matchMedia('(max-width: 790px)').matches) {
+    onSelect(mode.id);
+    if (!mode.direct && window.matchMedia('(max-width: 790px)').matches) {
       panel.current.scrollIntoView({ block: 'start' });
       panel.current.focus({ preventScroll: true });
     }
@@ -31,7 +31,7 @@ export function GameCatalog({ title, id, modes, selected, onSelect, action, setu
             return (
               <li key={mode.id}>
                 <button className="catalog-card" type="button" aria-pressed={active}
-                  disabled={busy} onClick={() => pick(mode.id)}>
+                  disabled={busy} onClick={() => pick(mode)}>
                   <span className="catalog-cover">
                     <CatalogArtwork modeId={mode.id} />
                     {active && <span className="catalog-card-check" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>}
