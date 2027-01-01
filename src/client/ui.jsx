@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
+import { ArrowRight, PawPrint, RotateCcw, Trophy, X } from 'lucide-react';
 import { MochiPortrait } from './CatSprites.jsx';
 import { formatRankScore, rankingUnit } from '../game/rankings.js';
 
@@ -29,25 +29,6 @@ export function Dialog({ title, onClose, children, kind }) {
         {children}
       </div>
     </dialog>
-  );
-}
-
-export function Steps() {
-  const steps = [
-    [Hand, '길게 누르기', '모찌를 쓰다듬으면 점수가 올라가요.'],
-    [Move, '모찌 따라가기', '모찌가 움직여요. 손이 벗어나면 점수가 오르지 않아요.'],
-    [CircleAlert, '눈치 보고 손 떼기', '💢가 뜨면 곧 돌아봐요. 돌아볼 때 손이 닿아 있으면 끝!'],
-    [Timer, '누적 1초 채우기', '안전하게 1초를 채우면 다음 단계로 넘어가요.'],
-  ];
-  return (
-    <ol className="steps">
-      {steps.map(([Icon, title, detail]) => (
-        <li key={title}>
-          <span className="step-icon"><Icon size={17} /></span>
-          <span><strong>{title}</strong><span>{detail}</span></span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

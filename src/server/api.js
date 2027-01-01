@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { config } from 'dotenv';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { SOLO_MODES } from '../game/modes.js';
+import { RANKED_SOLO_MODES } from '../game/modes.js';
 import { findRankingMode } from '../game/rankings.js';
 import { openDatabase } from './database.js';
 import { installRooms } from './rooms.js';
@@ -60,7 +60,7 @@ function normalizedNickname(value) {
   return nickname.length >= 2 && nickname.length <= 20 && !/[\p{Cc}\p{Cf}]/u.test(nickname) ? nickname : '';
 }
 
-const soloMode = (id = 'classic') => SOLO_MODES.find((mode) => mode.id === id);
+const soloMode = (id = 'classic') => RANKED_SOLO_MODES.find((mode) => mode.id === id);
 
 export async function createApi() {
   config({ quiet: true });

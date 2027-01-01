@@ -3,14 +3,16 @@ import { ArrowLeft, Gamepad2, PawPrint, Trophy, Users } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { LullabyGame } from './Lullaby.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
+import { MochiChase } from './MochiChase.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Party } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
 import { findCharacter } from './characters.js';
-import { PARTY_MODES, SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
+import { PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
-import { Dialog, PersonalBest, RankingPreview, Rankings, ResultCard, Steps } from './ui.jsx';
+import { GameGuide } from './GameGuide.jsx';
+import { PersonalBest, RankingPreview, Rankings, ResultCard } from './ui.jsx';
 
 const emptyRanking = { list: [], loading: true, error: '' };
 
@@ -37,7 +39,7 @@ async function request(path, options = {}) {
 
 export function App() {
   const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
-  const [dialog, setDialog] = useState(null);
+  const [guideMode, setGuideMode] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
   const [nicknameProfile, setNicknameProfile] = useState(null);
@@ -78,7 +80,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (screen !== 'party') reloadRankings(visibleMode, division);
+    if (screen === 'play' || screen === 'ranking') reloadRankings(visibleMode, division);
   }, [screen, visibleMode, division, reloadRankings]);
 
   useEffect(() => {
@@ -125,6 +127,15 @@ export function App() {
     } else {
       setModeId(rankingMode);
       returnToLobby();
+    }
+  }
+
+  function selectSoloMode(id) {
+    const mode = findSoloMode(id);
+    if (mode.direct) openScreen(mode.id);
+    else {
+      setModeId(mode.id);
+      setStartError('');
     }
   }
 
@@ -192,6 +203,7 @@ export function App() {
   const rankingNickname = run?.nickname || nicknameProfile?.nickname;
   const playing = screen === 'play';
   const party = screen === 'party';
+  const chasing = screen === 'chase';
   function changeBackground(id) {
     setBackgroundId(id);
     saveBackground(id);
@@ -199,9 +211,9 @@ export function App() {
 
   const Game = run?.mode.id === 'treat' ? ChuruCatch : run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
   const showingStart = playing && !run;
-  const pageClass = (showingStart || party) ? 'page page--arcade' : playing ? 'page page--game' : 'page';
+  const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
   return (
-    <div className={playing || party ? 'app app--arcade' : 'app'}>
+    <div className={playing || chasing || party ? 'app app--arcade' : 'app'}>
       <header className="site-header">
         <div className="header-inner">
           <button className="wordmark" onClick={returnToLobby} aria-label="쓰담쓰담 시작 화면으로">
@@ -209,7 +221,7 @@ export function App() {
             <span>쓰담쓰담</span>
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
-            <button aria-current={screen === 'play' ? 'page' : undefined} onClick={returnToLobby}>
+            <button aria-current={playing || chasing ? 'page' : undefined} onClick={returnToLobby}>
               <Gamepad2 size={17} /> 혼자 하기
             </button>
             {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => { setPartyMode(null); openScreen('party'); }}>
@@ -225,13 +237,15 @@ export function App() {
       <main className={pageClass}>
         {party ? (
           <Party nickname={nickname} onNickname={setNickname} character={characterId} onCharacterChange={setCharacterId}
-            background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} />
+            background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} onHelp={setGuideMode} />
+        ) : chasing ? (
+          <MochiChase onLobby={returnToLobby} onHelp={() => setGuideMode('chase')} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             characterId={characterId} onCharacterChange={setCharacterId}
-            mode={findSoloMode(modeId)} onModeChange={(id) => { setModeId(id); setStartError(''); }}
+            mode={findSoloMode(modeId)} onModeChange={selectSoloMode}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
-            onStart={startGame} onHelp={() => setDialog('help')} busy={starting || checking} error={startError}>
+            onStart={startGame} onHelp={() => setGuideMode(modeId)} busy={starting || checking} error={startError}>
             <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
               onOpen={() => openRankings()} />
             {personalBest != null && <PersonalBest nickname={activeNickname} best={personalBest} mode={visibleMode} />}
@@ -273,7 +287,7 @@ export function App() {
                   setRankingMode(event.target.value);
                   setRankingDivision('sitter');
                 }}>
-                  <optgroup label="혼자 하기">{SOLO_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
+                  <optgroup label="혼자 하기">{RANKED_SOLO_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
                   {PARTY_MODES.length > 0 && <optgroup label="함께하기">
                     {PARTY_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                   </optgroup>}
@@ -296,13 +310,7 @@ export function App() {
         )}
       </main>
 
-      {dialog === 'help' && (
-        <Dialog title="게임 방법" onClose={() => setDialog(null)}>
-          <Steps />
-          <p className="help-note">모찌는 이리저리 움직여요. 손이 모찌에서 벗어나면 점수가 오르지 않아요. 💢 신호부터 돌아보기까지는 클래식 1단계 기준 0.9초이고, 다음 단계마다 직전보다 10% 짧아져요. 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 40점의 아슬아슬 보너스를 받아요. 기록은 각 미니게임의 랭킹에 올라가요.</p>
-          <button className="button button-primary dialog-confirm" onClick={() => setDialog(null)}>확인</button>
-        </Dialog>
-      )}
+      {guideMode && <GameGuide modeId={guideMode} onClose={() => setGuideMode(null)} />}
     </div>
   );
 }

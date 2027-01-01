@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>모찌 술래잡기</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #f4ebdd; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #status { position: absolute; top: 45%; width: 100%; text-align: center; font: 17px system-ui; }
+    #status[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="chase" width="880" height="550" tabindex="0" aria-label="집사와 모찌가 있는 거실"></canvas>
+  <div id="status" role="status">게임 불러오는 중…</div>
+  <script>
+    const canvas = document.querySelector('#chase');
+    const loadingMessage = document.querySelector('#status');
+    const loader = document.createElement('script');
+    const build = 'Build/';
+    let instance;
+    let lostFocus = false;
+    let orbitFrame = 0;
+    let orbitX = 0;
+    let orbitY = 0;
+    function pause() {
+      lostFocus = true;
+      cancelAnimationFrame(orbitFrame);
+      orbitFrame = orbitX = orbitY = 0;
+      instance?.SendMessage('Mochi Chase', 'PauseFromBrowser');
+    }
+    window.addEventListener('blur', pause);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    canvas.addEventListener('pointerdown', (event) => {
+      canvas.focus({ preventScroll: true });
+      if (event.button === 2) canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    canvas.addEventListener('wheel', (event) => {
+      if (!instance || event.ctrlKey || !document.hasFocus()) return;
+      event.preventDefault();
+      const mode = event.deltaMode;
+      const height = Math.max(1, canvas.clientHeight);
+      const degreesPerPixel = 175 / height;
+      const xUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientWidth : 1;
+      const yUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? height : 1;
+      orbitX += event.deltaX * xUnits * degreesPerPixel;
+      orbitY += event.deltaY * yUnits * degreesPerPixel;
+      if (!orbitFrame) {
+        orbitFrame = requestAnimationFrame(() => {
+          instance.SendMessage('Mochi Chase', 'OrbitFromBrowser', `${orbitX.toFixed(3)} ${orbitY.toFixed(3)}`);
+          orbitFrame = orbitX = orbitY = 0;
+        });
+      }
+    }, { passive: false });
+    canvas.addEventListener('keydown', (event) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Escape', 'Enter', 'NumpadEnter'].includes(event.code)) {
+        event.preventDefault();
+      }
+    });
+    function showError() { loadingMessage.textContent = 'Unity 게임을 불러오지 못했어요.'; }
+    loader.src = build + 'mochi-chase.loader.js';
+    loader.onerror = showError;
+    loader.onload = async () => {
+      try {
+        instance = await createUnityInstance(canvas, {
+          dataUrl: build + 'mochi-chase.data.unityweb',
+          frameworkUrl: build + 'mochi-chase.framework.js.unityweb',
+          codeUrl: build + 'mochi-chase.wasm.unityweb',
+          streamingAssetsUrl: 'StreamingAssets',
+          companyName: 'Sseudam',
+          productName: 'Mochi Chase',
+          productVersion: '0.4',
+        });
+        loadingMessage.hidden = true;
+        if (lostFocus || document.hidden) pause();
+        else canvas.focus({ preventScroll: true });
+      } catch {
+        showError();
+      }
+    };
+    if (document.hasFocus() && !document.hidden) canvas.focus({ preventScroll: true });
+    document.body.append(loader);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Keep generated Unity data and the upstream font license as emitted.
+/public/mochi-chase/Build/*.unityweb binary
+/public/mochi-chase/OFL-NanumGothic.txt whitespace=-blank-at-eol
+/unity/MochiChase/OFL-NanumGothic.txt whitespace=-blank-at-eol
+/unity/MochiChase/Assets/**/*.meta whitespace=-blank-at-eol
+/unity/MochiChase/ProjectSettings/*.asset whitespace=-blank-at-eol
