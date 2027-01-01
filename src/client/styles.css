@@ -485,7 +485,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .lobby-form .form-error { margin: 1px 3px; }
 .background-picker {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
   margin: 0 0 4px;
@@ -649,6 +649,13 @@ h1 em { color: var(--accent); font-style: normal; }
 .dialog-close { position: absolute; top: 16px; right: 16px; }
 .dialog-confirm { width: 100%; margin-top: 17px; }
 .dialog-guide { width: min(560px, 100% - 30px); }
+.dialog-mode { width: min(420px, 100% - 30px); }
+.mode-guide-cover { position: relative; display: block; overflow: hidden; border-radius: 12px; aspect-ratio: 2.5; }
+.mode-guide-basics, .mode-guide-rules { display: grid; gap: 7px; margin: 16px 0 0; padding-left: 19px; font-size: 15px; line-height: 1.5; word-break: keep-all; }
+.mode-guide-basics { font-weight: 750; }
+.mode-guide-basics + .mode-guide-rules { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* 규칙이 길어 스크롤이 생겨도 버튼은 늘 보인다. */
+.mode-guide-confirm { position: sticky; bottom: 14px; margin-top: 18px; }
 .guide-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; background: #f4ecdd; }
 .guide-tabs button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
 .guide-tabs button[aria-pressed="true"] { background: #fffdf7; color: var(--ink); box-shadow: 0 1px 4px #4837232b; }

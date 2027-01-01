@@ -11,7 +11,7 @@ import { inviteCode } from './partyClient.js';
 import { findCharacter } from './characters.js';
 import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
-import { GameGuide } from './GameGuide.jsx';
+import { GameGuide, ModeGuide } from './GameGuide.jsx';
 import { PersonalBest, RankingPreview, Rankings, ResultCard } from './ui.jsx';
 
 const emptyRanking = { list: [], loading: true, error: '' };
@@ -39,6 +39,7 @@ async function request(path, options = {}) {
 
 export function App() {
   const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
+  // 열려 있는 게임 방법 창. modeId가 있으면 그 게임만, 없으면 전체를 보여준다. starting이면 확인한 뒤 게임을 시작한다.
   const [guide, setGuide] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
@@ -151,14 +152,29 @@ export function App() {
     returnToLobby(id);
   }
 
+  function validNickname(value) {
+    const name = value.normalize('NFKC').trim();
+    const valid = name.length >= 2 && name.length <= 20;
+    setStartError(valid ? '' : '닉네임은 2~20자로 입력해 주세요.');
+    return valid ? name : null;
+  }
+
+  // 게임 화면으로 넘어가기 전에 그 게임의 방법을 먼저 띄운다.
+  function showGuideBeforeStart() {
+    if (introId && (findSoloMode(introId).direct || validNickname(nickname))) setGuide({ modeId: introId, starting: true });
+  }
+
+  function startFromGuide() {
+    const { modeId: id } = guide;
+    setGuide(null);
+    if (findSoloMode(id).direct) openScreen(id);
+    else startGame(nickname, id);
+  }
+
   async function startGame(value = nickname, selectedMode = modeId) {
     if (startingRef.current || checking) return;
-    const name = value.normalize('NFKC').trim();
-    setStartError('');
-    if (name.length < 2 || name.length > 20) {
-      setStartError('닉네임은 2~20자로 입력해 주세요.');
-      return;
-    }
+    const name = validNickname(value);
+    if (!name) return;
     const mode = findSoloMode(selectedMode);
     const settings = { mode, character: findCharacter(mode.cat) };
     startingRef.current = true;
@@ -251,15 +267,15 @@ export function App() {
       <main className={pageClass}>
         {party ? (
           <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit}
-            onHelp={(modeId) => setGuide({ modeId, section: 'party' })} />
+            onHelp={() => setGuide({ section: 'party' })} />
         ) : chasing ? (
-          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase', section: 'solo' })} />
+          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase' })} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             mode={introMode} onModeChange={openIntro} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
-            onStart={() => (introMode.direct ? openScreen(introMode.id) : startGame())}
-            onHelp={() => setGuide({ modeId: introId, section: 'solo' })} busy={starting || checking} error={startError}>
+            onStart={showGuideBeforeStart}
+            onHelp={() => setGuide({ section: 'solo' })} busy={starting || checking} error={startError}>
             {introMode && !introMode.direct && <>
               <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
                 onOpen={() => openRankings()} />
@@ -326,7 +342,9 @@ export function App() {
         )}
       </main>
 
-      {guide && <GameGuide {...guide} onClose={() => setGuide(null)} />}
+      {guide && (guide.modeId
+        ? <ModeGuide modeId={guide.modeId} onClose={() => setGuide(null)} onStart={guide.starting ? startFromGuide : undefined} />
+        : <GameGuide section={guide.section} onClose={() => setGuide(null)} />)}
     </div>
   );
 }
