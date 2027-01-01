@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import mochiTurnBody from '../assets/mochi-turn-body.webp';
 
 export function MochiPortrait({ className = '' }) {
@@ -21,7 +22,7 @@ export function WalkingSprites({ character, spriteRef, step }) {
 }
 
 // 멈춘 고양이의 자세들. 꼬리는 휘는 모습 24장을 이어 붙인 이미지라 몸과 나눠 그린다.
-export function RestingSprites({ character, pose }) {
+export const RestingSprites = memo(function RestingSprites({ character, pose }) {
   const { loaf, lie, floorTail, rump, rumpTail } = character.rest;
   const poses = { sit: [character.idle], rump: [rump, rumpTail], loaf: [loaf, floorTail], lie: [lie, floorTail] };
   return (
@@ -34,4 +35,4 @@ export function RestingSprites({ character, pose }) {
       ))}
     </span>
   );
-}
+});

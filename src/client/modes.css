@@ -1,50 +1,17 @@
-.character-picker, .party-palette {
+.party-palette {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.character-picker {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.character-picker legend, .party-palette legend {
+.party-palette legend {
   margin: 0 0 5px;
   color: #5d4532;
   font-size: 13px;
   font-weight: 850;
 }
 
-.lobby-form .character-option {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 4px 2px 6px;
-  border: 1px solid #dbcbb0;
-  border-radius: 11px;
-  background: #fffcf4;
-  line-height: 1.2;
-  text-align: center;
-  cursor: pointer;
-}
-
-.lobby-form .character-option input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.character-option img { display: block; width: 42px; height: 42px; object-fit: contain; }
-.character-option:has(input:checked) { background: #edf4d8; border-color: #658447; }
-.character-option:has(input:focus-visible) { outline: 2px solid #487339; outline-offset: 2px; }
 .party-content input, .party-transfer select {
   width: 100%;
   min-height: 42px;
@@ -89,14 +56,10 @@
   padding: 4px 8px; font-size: 12px; font-weight: 850; white-space: nowrap; pointer-events: none;
 }
 
-.party-board.arcade-board { width: min(100%, 900px); }
+.party-board.arcade-board { width: min(100%, 900px); padding: 0; background: none; }
 .party-shell {
   width: 100%;
-  background: #fff9e9;
-  border: 1px solid #d4c29e;
-  border-radius: 17px;
-  padding: clamp(12px, 3vw, 26px);
-  color: #482e20;
+  color: var(--ink);
 }
 
 .party-back { margin: 0 0 15px; }
@@ -257,7 +220,7 @@
 @keyframes nap-breath { 50% { transform: scaleY(1.025); } }
 @media (prefers-reduced-motion: reduce) { .nap-cat-art { animation: none; } }
 
-.churu-cabinet { scroll-margin-top: 8px; }
+.game-cabinet { scroll-margin-top: 8px; }
 .scene.churu-scene { cursor: default; touch-action: manipulation; }
 @media (max-width: 900px) and (max-height: 550px) {
   .scene.churu-scene {
@@ -277,12 +240,12 @@
 }
 .churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; pointer-events: none; }
 .churu-packet {
-  z-index: 4; width: auto;
-  translate: -50% -50%; filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
+  z-index: 4; left: 0; top: 0; width: auto; visibility: hidden; will-change: translate;
+  filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
 }
 .churu-cat {
   z-index: 3; left: 0; top: 0; width: clamp(66px, 11%, 108px); aspect-ratio: 1; will-change: translate;
-  isolation: isolate; filter: drop-shadow(0 2px 3px #281a1560);
+  isolation: isolate;
 }
 .cat-rest, .rest-pose, .rest-pose img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cat-rest { transform: perspective(650px) rotateY(var(--walk-angle, 0deg)); transform-origin: 50% 87%; }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, CircleHelp, Copy, Hand, KeyRound, PawPrint, Play, RotateCcw, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, Copy, Hand, PawPrint, RotateCcw, Zap } from 'lucide-react';
 import { AUDIENCE_EFFECTS, CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
-import { GameCatalog, modeCapacity } from './GameCatalog.jsx';
+import { GameCatalog } from './GameCatalog.jsx';
+import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { PartyChaseArena } from './MochiChase.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
@@ -22,23 +23,18 @@ const colorStyle = (color) => ({
 });
 
 function PartyEntry({
-  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange,
-  onEnter, notice, initialMode, onRank, onHelp,
+  nickname, onNickname, background, onBackgroundChange,
+  onEnter, notice, initialMode, invited, onRank, onHelp,
 }) {
-  const [modeId, setModeId] = useState(() => findPartyMode(initialMode)?.id ?? PARTY_MODES[0].id);
+  const [modeId, setModeId] = useState(() => findPartyMode(initialMode)?.id ?? null);
   const [code, setCode] = useState(inviteCode);
-  const [joining, setJoining] = useState(() => Boolean(inviteCode()));
+  const [joining, setJoining] = useState(() => invited && Boolean(inviteCode()));
   const [spectate, setSpectate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const working = useRef(false);
-  const joinForm = useRef(null);
   const mode = findPartyMode(modeId);
   const chase = modeId === CHASE_VERSUS;
-
-  useEffect(() => {
-    if (joining) joinForm.current?.scrollIntoView({ block: 'nearest' });
-  }, [joining]);
 
   async function enter(event) {
     event.preventDefault();
@@ -55,10 +51,7 @@ function PartyEntry({
     try {
       const session = joining
         ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name, spectator: spectate })
-        : await partyRequest('', {
-          nickname: name, mode: modeId, character: chase ? 'mochi' : character,
-          background: chase ? 'living-room' : background,
-        });
+        : await partyRequest('', { nickname: name, mode: modeId, background: chase ? 'living-room' : background });
       onEnter(session);
     } catch (error) {
       setError(error.message);
@@ -68,37 +61,39 @@ function PartyEntry({
     }
   }
 
-  function choose(id) {
+  function open(id, join = false) {
     setModeId(id);
-    setJoining(false);
+    setJoining(join);
     setError('');
+    window.scrollTo({ top: 0 });
+  }
+
+  if (!mode && !joining) {
+    return (
+      <>
+        {notice && <p role="alert" className="form-error party-notice">{notice}</p>}
+        <GameCatalog title="함께하기" id="party-catalog" modes={PARTY_MODES} onSelect={open}
+          action={<div className="catalog-actions">
+            <button type="button" className="button catalog-secondary" onClick={() => onHelp(PARTY_MODES[0].id)}>
+              게임 방법
+            </button>
+            <button type="button" className="button catalog-secondary" onClick={() => open(null, true)}>
+              코드로 참가
+            </button>
+          </div>} />
+      </>
+    );
   }
 
   return (
-    <GameCatalog title="함께하기" id="party-catalog" modes={PARTY_MODES}
-      selected={joining ? null : modeId} onSelect={choose} busy={busy}
-      action={<div className="catalog-actions"><button type="button" className="button catalog-secondary" onClick={() => onHelp(modeId)}>
-        <CircleHelp size={17} /> 게임 방법
-      </button>
-      <button type="button" className="button catalog-secondary" disabled={busy} aria-controls="party-game-setup"
-        onClick={() => {
-          if (joining) joinForm.current?.scrollIntoView({ block: 'nearest' });
-          else setJoining(true);
-          setError('');
-        }}>
-        <KeyRound size={17} /> 코드로 참가
-      </button></div>}
-      setup={<form className="catalog-setup lobby-form" id="party-game-setup" ref={joinForm} onSubmit={enter}>
-        <div className="catalog-setup-heading">
-          <h2>{joining ? '초대 코드로 참가' : mode.name}</h2>
-          {!joining && <><span className="catalog-setup-capacity"><Users size={14} aria-hidden="true" /> {modeCapacity(mode)}</span>
-            <p>{mode.detail}</p></>}
-        </div>
+    <GameIntro {...(joining ? { title: '코드로 참가' } : { mode, background: chase ? 'living-room' : background })}
+      onBack={() => open(null)} busy={busy}
+      setup={<form className="intro-setup lobby-form" onSubmit={enter}>
         <div className="catalog-field">
           <label htmlFor="party-nickname">닉네임</label>
           <input id="party-nickname" value={nickname} required minLength={2} maxLength={20} autoComplete="nickname"
             onChange={(event) => { onNickname(event.target.value); setError(''); }}
-            disabled={busy} placeholder="예: 모찌집사" />
+            disabled={busy} placeholder="닉네임" />
         </div>
         {joining ? (
           <>
@@ -113,15 +108,17 @@ function PartyEntry({
               관객으로 참가 · 관객 난입 모드
             </label>}
           </>
-        ) : !chase && <GamePreferences characterId={character} onCharacterChange={onCharacterChange}
-          backgroundId={background} onBackgroundChange={onBackgroundChange} busy={busy} />}
+        ) : !chase && <GamePreferences backgroundId={background} onBackgroundChange={onBackgroundChange} />}
         {(error || notice) && <p role="alert" className="form-error">{error || notice}</p>}
-        <button className="button button-primary catalog-primary" disabled={busy}>
-          {joining ? <KeyRound size={17} /> : <Play size={17} fill="currentColor" />}
-          {busy ? '연결 중…' : joining ? '방 참가' : '방 만들기'}
-        </button>
-        {!joining && mode.ranked !== false && <button className="text-button catalog-rank-link" type="button" disabled={busy}
-          onClick={() => onRank(modeId)}><Trophy size={15} /> 이 게임 랭킹 보기</button>}
+        <div className="intro-buttons">
+          <button className="intro-start" disabled={busy}>
+            {busy ? '연결 중…' : joining ? '방 참가' : '방 만들기'}
+          </button>
+          {!joining && <>
+            <button type="button" className="intro-link" onClick={() => onHelp(modeId)}>게임 방법</button>
+            {mode.ranked !== false && <button type="button" className="intro-link" disabled={busy} onClick={() => onRank(modeId)}>랭킹</button>}
+          </>}
+        </div>
       </form>}
     />
   );
@@ -152,7 +149,6 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
   const [copied, setCopied] = useState(false);
   const link = useRef(null);
   const rules = findPartyMode(room.mode);
-  const chase = room.mode === CHASE_VERSUS;
   const host = room.hostId === me;
   const audienceCount = room.players.filter(({ role }) => role === 'spectator').length;
   const playerCount = room.players.length - audienceCount;
@@ -186,7 +182,7 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
           </select>
         </label>
       )}
-      {mine?.role === 'sitter' && !chase && (
+      {mine?.role === 'sitter' && room.mode !== CHASE_VERSUS && (
         <fieldset className="party-palette" disabled={!canAct}>
           <legend>손 색</legend>
           {HAND_COLORS.map(({ name }, index) => (
@@ -552,7 +548,7 @@ function PartyResult({ room, me, command, connected, leave, onRank }) {
 }
 
 export function Party({
-  nickname, onNickname, character, onCharacterChange, background, onBackgroundChange, onRank, initialMode, onHelp,
+  nickname, onNickname, background, onBackgroundChange, onRank, initialMode, visit, onHelp,
 }) {
   const [session, setSession] = useState(() => savedRoom(inviteCode()));
   const [room, setRoom] = useState(null);
@@ -613,8 +609,8 @@ export function Party({
 
   if (!session) {
     return (
-      <PartyEntry initialMode={initialMode} nickname={nickname} onNickname={onNickname}
-        character={character} onCharacterChange={onCharacterChange} background={background}
+      <PartyEntry key={visit} initialMode={initialMode} invited={visit === 0} nickname={nickname} onNickname={onNickname}
+        background={background}
         onBackgroundChange={onBackgroundChange} notice={error} onRank={onRank} onHelp={onHelp}
         onEnter={(next) => { rememberRoom(next); setError(''); setSession(next); }} />
     );
