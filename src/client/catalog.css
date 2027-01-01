@@ -186,7 +186,6 @@
   border-radius: 9px;
 }
 .catalog-field input[pattern] { letter-spacing: .075em; }
-.intro-setup .party-spectator-choice input { width: 16px; height: 16px; min-height: 16px; accent-color: #507246; }
 .catalog-grid.catalog-grid--wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-grid--wide .catalog-card-caption strong { font-size: 19px; }
 

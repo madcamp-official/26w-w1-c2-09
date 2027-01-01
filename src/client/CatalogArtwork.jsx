@@ -1,7 +1,6 @@
 import arena from '../assets/catalog/backgrounds/arena.webp';
 import cafe from '../assets/catalog/backgrounds/cafe.webp';
 import garden from '../assets/catalog/backgrounds/garden.webp';
-import stage from '../assets/catalog/backgrounds/stage.webp';
 import sunroom from '../assets/catalog/backgrounds/sunroom.webp';
 import track from '../assets/catalog/backgrounds/track.webp';
 import woods from '../assets/catalog/backgrounds/woods.webp';
@@ -115,25 +114,6 @@ const covers = {
       prop('trophy', 50, 31, 34),
     ],
   },
-  relay: {
-    color: '#8bbdab',
-    scene: track,
-    sprites: [
-      prop('paw', 51, 32, 27, { angle: -29 }),
-      sprite(siamese.walk[0], 29, 66, 47),
-      sprite(gray.walk[1], 72, 56, 48),
-      prop('cat', 18, 24, 23, { angle: -9 }),
-    ],
-  },
-  shared: {
-    color: '#a5bae0',
-    scene: sunroom,
-    sprites: [
-      sprite(gray.idle, 43, 56, 58),
-      sprite(hand, 66, 50, 38, { angle: -41, flip: true }),
-      prop('handshake', 80, 24, 29, { angle: 9 }),
-    ],
-  },
   hunt: {
     color: '#cdb28b',
     accent: '#a0c3a5',
@@ -152,16 +132,6 @@ const covers = {
       sprite(gray.turn, 57, 57, 58),
       prop('paw', 21, 31, 21, { angle: -16 }),
       prop('bandage', 24, 66, 35, { angle: 8 }),
-    ],
-  },
-  audience: {
-    color: '#d6a3ba',
-    scene: stage,
-    sprites: [
-      sprite(gray.idle, 24, 47, 42),
-      sprite(siamese.turn, 78, 48, 42),
-      prop('ballot', 52, 32, 37, { angle: -4 }),
-      sprite(mochi.turn, 48, 67, 53),
     ],
   },
   standoff: {

@@ -1,7 +1,7 @@
 import { catArrows } from './catControls.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleHelp, Copy, Hand, PawPrint, RotateCcw, Zap } from 'lucide-react';
-import { AUDIENCE_EFFECTS, CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
+import { CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { usesTouch } from './device.js';
 import { findCharacter } from './characters.js';
@@ -9,6 +9,7 @@ import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
 import { ModeGuide } from './GameGuide.jsx';
 import { GameIntro } from './GameIntro.jsx';
+import { StandoffControls, StandoffEffects, StandoffGauge, standoffHint } from './StandoffPanel.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { PartyChaseArena } from './MochiChase.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
@@ -35,7 +36,6 @@ function PartyEntry({
   const [modeId, setModeId] = useState(() => findPartyMode(initialMode)?.id ?? null);
   const [code, setCode] = useState(inviteCode);
   const [joining, setJoining] = useState(() => invited && Boolean(inviteCode()));
-  const [spectate, setSpectate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const working = useRef(false);
@@ -56,7 +56,7 @@ function PartyEntry({
     setError('');
     try {
       const session = joining
-        ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name, spectator: spectate })
+        ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name })
         : await partyRequest('', { nickname: name, mode: modeId, background: chase ? CHASE_BACKGROUND : background });
       onEnter(session);
     } catch (error) {
@@ -109,10 +109,6 @@ function PartyEntry({
                 onChange={(event) => { setCode(event.target.value.toUpperCase().replace(/[^A-Z2-9]/g, '')); setError(''); }}
                 spellCheck={false} autoComplete="off" placeholder="6자리 코드" disabled={busy} />
             </div>
-            {PARTY_MODES.some(({ spectatorMin }) => spectatorMin) && <label className="party-spectator-choice">
-              <input type="checkbox" checked={spectate} onChange={(event) => setSpectate(event.target.checked)} disabled={busy} />
-              관객으로 참가 · 관객 난입 모드
-            </label>}
           </>
         ) : !chase && <GamePreferences backgroundId={background} onBackgroundChange={onBackgroundChange} />}
         {(error || notice) && <p role="alert" className="form-error">{error || notice}</p>}
@@ -127,9 +123,9 @@ function PartyEntry({
   );
 }
 
-const roleNames = { cat: '고양이', guide: '손 이동', press: '쓰다듬기', spectator: '관객' };
+const roleNames = { cat: '고양이', guide: '손 이동', press: '쓰다듬기' };
 
-function PlayerList({ players, me, hostId, active, showScores = false }) {
+function PlayerList({ players, me, hostId, showScores = false }) {
   return (
     <ul className="party-roster" aria-label={showScores ? '실시간 점수' : '참가자 목록'}>
       {players.map((player) => (
@@ -138,10 +134,10 @@ function PlayerList({ players, me, hostId, active, showScores = false }) {
           <strong>{player.name}</strong>
           <span className="party-player-note">
             {player.id === me ? '나 · ' : ''}{!player.connected ? '연결 끊김'
-              : active === player.id ? '쓰다듬는 차례' : !player.survived ? '탈락'
+              : !player.survived ? '탈락'
                 : roleNames[player.role] ?? (player.id === hostId ? '방장' : '집사')}
           </span>
-          {showScores && player.role !== 'spectator' && <b className="party-player-score">{player.score}{player.role === 'cat' ? '명' : '점'}</b>}
+          {showScores && <b className="party-player-score">{player.score}{player.role === 'cat' ? '번' : '점'}</b>}
         </li>
       ))}
     </ul>
@@ -153,9 +149,7 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
   const link = useRef(null);
   const rules = findPartyMode(room.mode);
   const host = room.hostId === me;
-  const audienceCount = room.players.filter(({ role }) => role === 'spectator').length;
-  const playerCount = room.players.length - audienceCount;
-  const allPresent = playerCount >= rules.min && audienceCount >= (rules.spectatorMin ?? 0)
+  const allPresent = room.players.length >= rules.min
     && room.players.every(({ connected }) => connected);
   const mine = room.players.find(({ id }) => id === me);
   const invite = new URL(window.location.origin + window.location.pathname);
@@ -195,12 +189,13 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
           ))}
         </fieldset>
       )}
-      <p className="party-setup">{rules.spectatorMin ? `집사 ${playerCount}명 · 관객 ${audienceCount}명`
-        : `${room.players.length}/${rules.max}명`} · {rules.detail}</p>
+      <p className="party-setup">{room.players.length}/{rules.max}명 · {rules.detail}</p>
+      {rules.duoPetMs && room.players.length <= 2 && <p className="party-setup">
+        둘이 하면 집사는 <strong>{rules.seconds}초 안에 {rules.duoPetMs / 1_000}초</strong>를 쓰다듬어야 이겨요.
+      </p>}
       <button type="button" className="text-button party-guide" onClick={onHelp}>
         <CircleHelp size={16} /> 이 게임 방법 보기
       </button>
-      {rules.spectatorMin && !allPresent && <p className="party-setup">집사 2명과 관객 1명이 모이면 시작할 수 있어요.</p>}
       {host ? <button className="button button-primary" disabled={!canAct || !allPresent} onClick={() => command('start')}>대결 시작</button>
         : <p className="party-setup">방장이 시작할 때까지 기다려 주세요.</p>}
     </div>
@@ -266,49 +261,14 @@ function SharedPress({ enabled, sendInput }) {
   </button>;
 }
 
-function CoopStatus({ room, self, connected, command }) {
+function CoopStatus({ room, self }) {
   const { coop } = room;
-  if (!coop) return null;
   const goal = room.teamGoal ?? findPartyMode(room.mode).teamGoal;
-  const shared = room.mode === 'shared';
-  const runner = room.players.find(({ id }) => id === coop.active);
   return (
     <section className="party-coop" aria-label="협동 현황">
       <div><strong>팀 점수</strong><b>{coop.score} / {goal}점</b></div>
       <progress aria-label="팀 점수 목표" value={coop.score} max={goal} />
-      {shared ? <p>내 역할 <strong>{roleNames[self?.role]}</strong> · 남은 기회 <strong>{coop.lives}회</strong></p>
-        : <>
-          <p>현재 차례 <strong>{runner?.name ?? '—'}</strong> · {Math.ceil(coop.turnMs / 1_000)}초 · 배율 <strong>×{coop.multiplier}</strong></p>
-          {coop.receiveMs > 0 && <p className="relay-receive">이어받기 {Math.ceil(coop.receiveMs / 1_000)}초</p>}
-          <button type="button" className="button button-primary relay-pass"
-            onClick={() => command('pass')}
-            disabled={!connected || self?.id !== coop.active || !coop.passReady || Boolean(self?.hand)}>
-            차례 넘기기
-          </button>
-        </>}
-    </section>
-  );
-}
-
-const effectName = (effect) => AUDIENCE_EFFECTS.find(({ id }) => id === effect)?.name ?? '기본 규칙';
-
-function AudienceVote({ audience, spectator, connected, command, countdown }) {
-  return (
-    <section className="party-ballot" aria-label="관객 투표">
-      <div><strong>{audience.heat}/3라운드</strong> · 적용 효과 <b>{effectName(audience.effect)}</b></div>
-      {audience.heat < 3 && <>
-        <p>{countdown ? '첫 라운드가 시작되면 관객 투표가 열려요.'
-          : `다음 라운드 투표 · ${Math.ceil(audience.votingMs / 1_000)}초`}</p>
-        <div className="party-ballot-options">
-          {AUDIENCE_EFFECTS.map(({ id, name, detail }) => (
-            <button key={id} type="button" className="button" title={detail}
-              aria-pressed={audience.vote === id} disabled={!spectator || !connected || audience.votingMs === 0}
-              onClick={() => command('vote', { effect: id, heat: audience.heat })}>
-              {name} <span>{audience.votes[id]}표</span>
-            </button>
-          ))}
-        </div>
-      </>}
+      <p>내 역할 <strong>{roleNames[self?.role]}</strong> · 남은 기회 <strong>{coop.lives}회</strong></p>
     </section>
   );
 }
@@ -322,12 +282,13 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
   const isCat = self?.role === 'cat';
   const guide = self?.role === 'guide';
   const press = self?.role === 'press';
-  const spectator = self?.role === 'spectator';
-  const relay = room.mode === 'relay';
   const shared = room.mode === 'shared';
-  const playing = connected && self?.survived && room.phase !== 'countdown' && room.phase !== 'finished';
-  const canAim = playing && !press && !spectator && (!relay || room.coop.active === me);
-  const canMove = playing && !spectator && (isCat || !findPartyMode(room.mode).hasCatPlayer);
+  const { rescue, standoff } = room;
+  // 둘이 하는 구출대에서 들킨 집사는 발자국을 눌러 스스로 돌아올 수 있다.
+  const escaping = Boolean(rescue?.solo && rescue.mark) && !isCat;
+  const playing = connected && (self?.survived || escaping) && room.phase !== 'countdown' && room.phase !== 'finished';
+  const canAim = playing && !press;
+  const canMove = playing && (isCat || !findPartyMode(room.mode).hasCatPlayer);
   useEffect(() => { arena.current?.focus({ preventScroll: true }); }, [room.roundId]);
   const character = findCharacter(room.character);
   const background = findBackground(room.background);
@@ -359,6 +320,13 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
       document.removeEventListener('visibilitychange', clear);
     };
   }, [canAim, isCat, room.roundId]);
+
+  // 휴대폰에서는 경기장과 아래 버튼이 한 화면에 들어오게 맞춘다.
+  const layout = useRef(null);
+  useEffect(() => {
+    const controls = layout.current.querySelector('.party-turn, .shared-press') ?? arena.current;
+    if (controls.getBoundingClientRect().bottom > window.innerHeight) layout.current.scrollIntoView({ block: 'start' });
+  }, [room.roundId]);
 
   const lastMove = useRef(0);
   function aim(event, opening) {
@@ -415,28 +383,27 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
     if (isCat || moveHand) sendInput(point, true);
     else command('cat-move', point);
   };
-  const sitter = room.match && room.players.find(({ role }) => role === 'sitter');
-  const { rescue, audience } = room;
+  const sitter = room.petGoal && room.players.find(({ role }) => role === 'sitter');
   const revival = rescue?.notice && room.players.find(({ id }) => id === rescue.notice.revived);
   const hands = room.players.filter((player) => player.role === 'sitter'
     && (player.id === me ? held && playing : player.hand));
   return (
-    <div className="party-round">
+    <div className="party-round" ref={layout}>
       <div className="party-hud">
         <h2>{character.name}의 {background.name}</h2>
         {room.remainingMs !== null && <span>남은 시간 <strong>{Math.ceil(room.remainingMs / 1_000)}초</strong></span>}
       </div>
-      <CoopStatus room={room} self={self} connected={connected} command={command} />
+      {shared && <CoopStatus room={room} self={self} />}
       {rescue && <div className="party-coop rescue-strip" aria-label="구출 현황">
-        <div><strong>남은 구출 {rescue.charges}회</strong><b>구출 성공 {rescue.total}회</b></div>
-        {revival ? <p role="status">{revival.name}님이 돌아왔어요! 구출 보너스 +15점</p>
+        <div><strong>남은 {rescue.solo ? '탈출' : '구출'} {rescue.charges}회</strong><b>성공 {rescue.total}회</b></div>
+        {revival ? <p role="status">{revival.name}님이 돌아왔어요!{rescue.solo ? '' : ' 구출 보너스 +15점'}</p>
+          : escaping || (rescue.solo && rescue.mark) ? <p role="status">{isCat ? '집사가 탈출해요! 발자국으로 가서 쫓아내세요.'
+            : '발자국을 길게 눌러 탈출하세요!'} {Math.ceil(rescue.escapeMs / 1_000)}초</p>
           : rescue.mark && <p>살아 있는 집사가 발자국을 0.8초 누르면 친구가 돌아와요.</p>}
       </div>}
-      {audience && <AudienceVote audience={audience} spectator={spectator} connected={connected} command={command}
-        countdown={room.phase === 'countdown'} />}
-      {sitter && <div className="party-goal">
-        <span>{room.match.heat}/2라운드 · 쓰다듬은 시간 <strong>{Math.min(20, sitter.petMs / 1_000).toFixed(1)} / 20초</strong></span>
-        <progress max={20_000} value={sitter.petMs} aria-label="20초 쓰다듬기 목표" />
+      {standoff ? <StandoffGauge room={room} sitter={sitter} goal={room.petGoal} /> : sitter && <div className="party-goal">
+        <span>쓰다듬은 시간 <strong>{Math.min(room.petGoal / 1_000, sitter.petMs / 1_000).toFixed(1)} / {room.petGoal / 1_000}초</strong></span>
+        <progress max={room.petGoal} value={sitter.petMs} aria-label={`${room.petGoal / 1_000}초 쓰다듬기 목표`} />
       </div>}
       {canMove && !isCat && (
         <button type="button" className="button party-cat-control" aria-pressed={catClickMode}
@@ -447,7 +414,7 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
           {catClickMode ? '고양이 이동 중 · 쓰다듬기로 전환' : '클릭으로 고양이 이동'}
         </button>
       )}
-      <div ref={arena} className={`scene party-scene ${warning ? 'scene--warning' : ''} ${audience?.effect === 'dark' ? 'party-scene--dark' : ''}`}
+      <div ref={arena} className={`scene party-scene ${warning ? 'scene--warning' : ''}`}
         tabIndex={0} aria-label={isCat ? '고양이 이동 영역. 화살표로도 움직일 수 있어요.'
           : guide ? '방향키로 고양이 이동, Shift와 방향키로 공용 손 이동' : '대결 경기장'}
         onKeyDown={nudge} onPointerDown={(event) => aim(event, true)} onPointerMove={(event) => aim(event, false)}
@@ -468,7 +435,7 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
         {rescue?.mark && <div className="rescue-mark" aria-label="구출 발자국"
           style={{ left: `${rescue.mark.x * 100}%`, top: `${rescue.mark.y * 100}%` }}>
           <PawPrint size={23} aria-hidden="true" />
-          <span>구출</span>
+          <span>{rescue.solo ? '탈출' : '구출'}</span>
           <progress aria-label="발자국 누른 시간" max={1} value={rescue.progress} />
         </div>}
         {shared && <span className={`party-hand party-hand--shared ${room.coop.touching ? 'party-hand--pet' : ''}`}
@@ -482,31 +449,29 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
             <img src={handAsset} alt="" draggable="false" /><b>{player.name}</b>
           </span>;
         })}
+        {standoff && <StandoffEffects room={room} role={self?.role} petting={self?.touching} />}
         {room.phase === 'countdown' && <div className="party-countdown" aria-live="polite">{Math.max(1, Math.ceil(room.startedInMs / 1_000))}</div>}
         <span className="party-hint">
-          {spectator ? '경기를 보면서 다음 라운드에 투표하세요.'
-            : !self?.survived ? (rescue?.charges ? '다른 집사가 발자국을 누르면 돌아올 수 있어요.'
-              : audience && audience.heat < 3 ? '다음 라운드에서 다시 쓰다듬을 수 있어요.' : '탈락했어요. 남은 집사들을 지켜보세요.')
-            : warning ? (isCat ? '돌아볼 준비 중!' : '곧 돌아봐요. 손을 떼세요!')
-              : catClickMode && canMove ? '바닥을 누르거나 방향키로 고양이를 옮기세요.'
-              : guide ? (usesTouch() ? '화면을 밀어 공용 손을 옮기세요.' : '포인터나 Shift와 방향키로 공용 손을 옮기세요.')
-                : press ? '손이 고양이에 닿으면 아래 버튼을 길게 누르세요.'
-                  : relay && !canAim ? '앞사람이 넘기면 고양이를 눌러 이어받으세요.'
-                    : isCat ? (usesTouch() ? '바닥을 눌러 움직이세요.' : '바닥을 누르거나 방향키로 움직이세요.') : '고양이를 길게 눌러 쓰다듬으세요.'}
+          {standoff && self ? standoffHint(room, self.role)
+            : escaping ? '발자국을 길게 눌러 탈출하세요!'
+              : !self?.survived ? (rescue?.charges ? '다른 집사가 발자국을 누르면 돌아올 수 있어요.' : '탈락했어요. 남은 집사들을 지켜보세요.')
+                : warning ? (isCat ? '돌아볼 준비 중!' : '곧 돌아봐요. 손을 떼세요!')
+                  : catClickMode && canMove ? '바닥을 누르거나 방향키로 고양이를 옮기세요.'
+                    : guide ? (usesTouch() ? '화면을 밀어 공용 손을 옮기세요.' : '포인터나 Shift와 방향키로 공용 손을 옮기세요.')
+                      : press ? '손이 고양이에 닿으면 아래 버튼을 길게 누르세요.'
+                        : isCat ? (usesTouch() ? '바닥을 눌러 움직이세요.' : '바닥을 누르거나 방향키로 움직이세요.') : '고양이를 길게 눌러 쓰다듬으세요.'}
         </span>
       </div>
       {press && <SharedPress enabled={playing} sendInput={sendInput} />}
-      {isCat && (
+      {standoff && <StandoffControls room={room} role={self?.role} playing={playing} command={command} />}
+      {isCat && !standoff && (
         <div className="party-turn">
-          <button className="button button-primary" disabled={!playing || room.cooldownMs > 0 || room.turnsLeft === 0} onClick={() => command('warn')}>
-            <Zap size={19} />{room.cooldownMs > 0 ? `다시 신호까지 ${(room.cooldownMs / 1_000).toFixed(1)}초`
-              : room.turnsLeft === null ? '💢 돌아보기' : `💢 돌아보기 (${room.turnsLeft})`}
+          <button className="button button-primary" disabled={!playing || room.cooldownMs > 0} onClick={() => command('warn')}>
+            <Zap size={19} />{room.cooldownMs > 0 ? `다시 신호까지 ${(room.cooldownMs / 1_000).toFixed(1)}초` : '💢 돌아보기'}
           </button>
-          {room.fakesLeft !== null && <button className="button" disabled={!playing || room.cooldownMs > 0 || !room.fakesLeft}
-            onClick={() => command('fake')}>가짜 신호 ({room.fakesLeft})</button>}
         </div>
       )}
-      <PlayerList players={room.players} me={me} hostId={room.hostId} active={room.coop?.active} showScores={!shared} />
+      <PlayerList players={room.players} me={me} hostId={room.hostId} showScores={!shared} />
     </div>
   );
 }
@@ -547,6 +512,9 @@ function ChaseResult({ room, me, command, connected, leave }) {
   );
 }
 
+const standoffRecord = ({ petMs, tookMs, reason }) => reason === 'target'
+  ? `${(tookMs / 1_000).toFixed(1)}초 만에 다 채움` : `${(petMs / 1_000).toFixed(1)}초 쓰다듬음`;
+
 function PartyResult({ room, me, command, connected, leave, onRank }) {
   if (room.mode === CHASE_VERSUS) {
     return <ChaseResult room={room} me={me} command={command} connected={connected} leave={leave} />;
@@ -554,35 +522,31 @@ function PartyResult({ room, me, command, connected, leave, onRank }) {
   const ordered = [...room.players].sort((a, b) => Number(a.role === 'cat') - Number(b.role === 'cat') || b.score - a.score);
   const names = (ids) => ids.map((id) => room.players.find((player) => player.id === id)?.name).filter(Boolean).join(', ');
   const { winners, survivors, last, reason } = room.result;
-  const coop = room.coop;
   const hunt = room.mode === 'hunt' || room.mode === 'rescue';
   const match = room.match;
+  const catWon = winners.length > 0 && room.players.find(({ id }) => id === winners[0])?.role === 'cat';
   const nextHeat = match?.heat === 1 && room.players.every(({ connected }) => connected);
   const showMatchWinners = match?.winners?.length > 1 ? '최종 무승부' : `최종 승리 · ${names(match?.winners ?? [])}`;
   return (
     <div className="party-result">
       <span className="result-paw"><PawPrint size={26} /></span>
       <h2>대결 결과</h2>
-      <p className="party-winner">{coop ? (reason === 'target' ? '팀 목표 달성!' : '협동 종료')
-        : winners.length === 0 ? '대결 종료'
+      <p className="party-winner">{winners.length === 0 ? '대결 종료'
         : match ? (match.winners ? showMatchWinners : `1라운드 승리 · ${names(winners)}`)
-          : hunt ? (reason === 'caught' ? `고양이 승리 · ${names(winners)}` : `집사 승리 · ${names(winners)}`)
+          : hunt ? (catWon ? `고양이 승리 · ${names(winners)}` : `집사 승리 · ${names(winners)}`)
           : (winners.length > 1 ? `공동 1위 · ${names(winners)}` : `승리 · ${names(winners)}`)}</p>
-      {hunt && <p className="party-last">마지막까지 살아남은 집사 <strong>{names(last) || '없음'}</strong>
+      {hunt && room.petGoal && <p className="party-last">{names([room.result.sitter])}님이 쓰다듬은 시간
+        <strong>{(Math.min(room.petGoal, room.result.petMs) / 1_000).toFixed(1)} / {room.petGoal / 1_000}초</strong></p>}
+      {hunt && !room.petGoal && <p className="party-last">마지막까지 살아남은 집사 <strong>{names(last) || '없음'}</strong>
         {!survivors.length && last.length > 0 && <small>전원 탈락 · 마지막 탈락 기준</small>}</p>}
-      {room.result.rescues != null && <p className="party-last">구출 성공 <strong>{room.result.rescues}회</strong></p>}
-      {room.audience && <p className="party-last">{room.audience.applied.map(({ heat, effect, votes }) => (
-        <span key={heat}>{heat}라운드 · {effectName(effect)}{votes ? ` (${votes}표)` : ''}</span>
-      ))}</p>}
+      {room.result.rescues != null && <p className="party-last">{room.rescue?.solo ? '탈출' : '구출'} 성공 <strong>{room.result.rescues}회</strong></p>}
       {match && <p className="party-last">
-        {match.first && <span>1라운드 집사 {names([match.first.sitter])} · {(match.first.petMs / 1_000).toFixed(2)}초</span>}
-        <span>{match.heat}라운드 집사 {names([room.result.sitter])} · {(room.result.petMs / 1_000).toFixed(2)}초</span>
+        {match.first && <span>1라운드 집사 {names([match.first.sitter])} · {standoffRecord(match.first)}</span>}
+        <span>{match.heat}라운드 집사 {names([room.result.sitter])} · {standoffRecord(room.result)}</span>
       </p>}
-      {coop && <p className="party-last">팀 최종 점수 <strong>{room.result.score}점</strong>
-        {room.mode === 'relay' && <span>이어받기 {coop.passes}회 · 최장 연속 {coop.bestStreak}회</span>}
-      </p>}
-      <h3>{room.mode === 'shared' ? '참가자' : '최종 점수'}</h3>
-      <PlayerList players={ordered} me={me} hostId={room.hostId} showScores={room.mode !== 'shared'} />
+      <h3>{match ? '이번 라운드' : '최종 점수'}</h3>
+      <PlayerList players={ordered} me={me} hostId={room.hostId} showScores />
+      {nextHeat && room.hostId !== me && <p role="status" className="party-setup">방장이 역할 교대하기를 누르면 2라운드가 시작돼요.</p>}
       {room.rankingSave === 'saving' && <p role="status" className="party-setup">랭킹 기록을 저장하고 있어요…</p>}
       {room.rankingSave === 'failed' && <p role="alert" className="form-error">랭킹 기록을 저장하지 못했어요.</p>}
       <div className="party-result-actions">

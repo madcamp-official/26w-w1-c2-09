@@ -54,7 +54,7 @@ export async function listRankings(db, mode, division) {
     : await db.all(
       `SELECT entry_id AS id, nickname, score, ended_at AS endedAt FROM party_rankings
        WHERE mode_id = ? AND division = ?
-       ORDER BY score DESC, ${mode.teamGoal ? 'duration_ms ASC,' : ''} ended_at ASC, entry_id ASC LIMIT 20`,
+       ORDER BY score DESC, ended_at ASC, entry_id ASC LIMIT 20`,
       mode.id, division,
     );
   return rows.map((row, index) => {
