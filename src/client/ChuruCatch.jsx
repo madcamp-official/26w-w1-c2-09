@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Fish, PawPrint, Sparkles } from 'lucide-react';
-import { CHURU_FLOOR, CHURU_HEIGHT, CHURU_POINTS, PACKET_ASPECT, ChuruCat, ChuruGame } from '../game/churu.js';
+import { CHURU_FLOOR, CHURU_HEIGHT, CHURU_MIN_HEIGHT, CHURU_POINTS, PACKET_ASPECT, ChuruCat, ChuruGame } from '../game/churu.js';
 import packetAsset from '../assets/churu-packet.webp';
 import { WalkingSprites } from './CatSprites.jsx';
 
@@ -13,6 +13,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const [cat] = useState(() => new ChuruCat());
   const [state, setState] = useState(() => game.snapshot(performance.now()));
   const [actor, setActor] = useState({ x: cat.x, y: cat.y, frame: cat.frame, angle: cat.angle, destination: cat.destination });
+  const cabinet = useRef(null);
   const scene = useRef(null);
   const sprite = useRef(null);
   const packet = useRef(null);
@@ -20,6 +21,13 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const grab = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
+
+  useLayoutEffect(() => {
+    const { top, bottom } = cabinet.current.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) {
+      cabinet.current.scrollIntoView({ block: 'start' });
+    }
+  }, []);
 
   useEffect(() => {
     let animationFrame;
@@ -105,7 +113,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   }
 
   return (
-    <section className="game-cabinet" aria-labelledby="churu-title">
+    <section className="game-cabinet churu-cabinet" ref={cabinet} aria-labelledby="churu-title">
       <header className="game-toolbar">
         <h1 className="game-location" id="churu-title"><span><Fish size={17} aria-hidden="true" /></span> 츄르 줍기</h1>
         <dl className="game-stats" aria-label="게임 현황">
@@ -116,7 +124,11 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       <div className="scene churu-scene" ref={scene} tabIndex={0}
         aria-label="츄르 경기장. 누르거나 고양이를 드래그하거나 방향키로 고양이를 움직이세요."
         onClick={aim} onKeyDown={steer}
-        style={{ '--churu-floor': `${CHURU_FLOOR * 100}%`, '--churu-height': `${CHURU_HEIGHT * 100}%`, '--churu-aspect': PACKET_ASPECT }}>
+        style={{
+          '--churu-floor': `${CHURU_FLOOR * 100}%`,
+          '--churu-height': `max(${CHURU_MIN_HEIGHT}px, ${CHURU_HEIGHT * 100}%)`,
+          '--churu-aspect': PACKET_ASPECT,
+        }}>
         <img src={background.image} className="scene-background" alt="" draggable="false" />
         <div className="scene-vignette" />
         <div className="churu-floor" aria-hidden="true" />

@@ -2,6 +2,7 @@ import { advanceCatGait } from './walk.js';
 
 export const CHURU_POINTS = 25;
 export const CHURU_HEIGHT = 0.24;
+export const CHURU_MIN_HEIGHT = 72;
 export const CHURU_FLOOR = 0.90;
 export const CHURU_START_MS = 1_500;
 export const CHURU_FALL_MS = 2_400;
@@ -35,16 +36,18 @@ export class ChuruGame {
     if (!this.result && progress >= 0) {
       const fall = Math.min(1, progress);
       const drift = Math.sin(Math.PI * fall) * (this.caught % 2 === 0 ? 0.04 : -0.04);
+      const packetHeight = height > 0 ? Math.max(CHURU_HEIGHT, CHURU_MIN_HEIGHT / height) : CHURU_HEIGHT;
       packet = {
         x: LANES[this.caught % LANES.length] + drift,
-        y: CHURU_FLOOR * fall - CHURU_HEIGHT / 2,
+        y: CHURU_FLOOR * fall - packetHeight / 2,
       };
       if (progress >= 1) {
         this.result = { score: this.caught * CHURU_POINTS, treats: this.caught, reason: 'churu-missed' };
       } else if (cat && width > 0 && height > 0) {
-        const halfWidth = CHURU_HEIGHT * height * PACKET_ASPECT / 2;
+        const halfHeight = packetHeight * height / 2;
+        const halfWidth = halfHeight * PACKET_ASPECT;
         const touches = Math.abs(cat.x - packet.x) * width <= halfWidth + catWidth * 0.32
-          && Math.abs(cat.y - packet.y) * height <= CHURU_HEIGHT * height / 2 + catWidth * 0.26;
+          && Math.abs(cat.y - packet.y) * height <= halfHeight + catWidth * 0.26;
         if (touches) {
           this.caught += 1;
           this.bonus = packet;
