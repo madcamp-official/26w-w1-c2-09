@@ -277,7 +277,7 @@
 }
 .churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; pointer-events: none; }
 .churu-packet {
-  z-index: 4; width: auto; height: var(--churu-height); aspect-ratio: var(--churu-aspect);
+  z-index: 4; width: auto;
   translate: -50% -50%; filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
 }
 .churu-cat {

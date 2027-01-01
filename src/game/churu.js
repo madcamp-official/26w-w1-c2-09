@@ -1,15 +1,18 @@
 import { advanceCatGait } from './walk.js';
 
 export const CHURU_POINTS = 25;
-export const CHURU_HEIGHT = 0.24;
-export const CHURU_MIN_HEIGHT = 72;
 export const CHURU_FLOOR = 0.90;
 export const CHURU_START_MS = 1_500;
 export const CHURU_FALL_MS = 2_400;
 export const CHURU_MIN_FALL_MS = 950;
 export const CHURU_NEXT_MS = 550;
 
-export const PACKET_ASPECT = 48 / 245;
+// height는 경기장 높이에 대한 비율, minHeight는 작은 화면에서 지키는 최소 높이(px), aspect는 너비 / 높이
+export const TREATS = {
+  churu: { height: 0.17, minHeight: 54, aspect: 48 / 245 },
+  fish: { height: 0.13, minHeight: 46, aspect: 1 },
+};
+const FISH_CHANCE = 0.4;
 const LANES = [0.22, 0.77, 0.51, 0.32, 0.72];
 
 export function churuFallTime(caught) {
@@ -17,8 +20,10 @@ export function churuFallTime(caught) {
 }
 
 export class ChuruGame {
-  constructor() {
-    // 츄르 이미지가 준비되어 start가 불리기 전에는 떨어뜨리지 않는다.
+  constructor(random = Math.random) {
+    this.random = random;
+    this.kind = 'churu';
+    // 간식 이미지가 준비되어 start가 불리기 전에는 떨어뜨리지 않는다.
     this.dropAt = Infinity;
     this.caught = 0;
     this.bonus = null;
@@ -36,8 +41,10 @@ export class ChuruGame {
     if (!this.result && progress >= 0) {
       const fall = Math.min(1, progress);
       const drift = Math.sin(Math.PI * fall) * (this.caught % 2 === 0 ? 0.04 : -0.04);
-      const packetHeight = height > 0 ? Math.max(CHURU_HEIGHT, CHURU_MIN_HEIGHT / height) : CHURU_HEIGHT;
+      const treat = TREATS[this.kind];
+      const packetHeight = height > 0 ? Math.max(treat.height, treat.minHeight / height) : treat.height;
       packet = {
+        kind: this.kind,
         x: LANES[this.caught % LANES.length] + drift,
         y: CHURU_FLOOR * fall - packetHeight / 2,
       };
@@ -45,11 +52,12 @@ export class ChuruGame {
         this.result = { score: this.caught * CHURU_POINTS, treats: this.caught, reason: 'churu-missed' };
       } else if (cat && width > 0 && height > 0) {
         const halfHeight = packetHeight * height / 2;
-        const halfWidth = halfHeight * PACKET_ASPECT;
+        const halfWidth = halfHeight * treat.aspect;
         const touches = Math.abs(cat.x - packet.x) * width <= halfWidth + catWidth * 0.32
           && Math.abs(cat.y - packet.y) * height <= halfHeight + catWidth * 0.26;
         if (touches) {
           this.caught += 1;
+          this.kind = this.random() < FISH_CHANCE ? 'fish' : 'churu';
           this.bonus = packet;
           this.bonusUntil = now + 650;
           this.dropAt = now + CHURU_NEXT_MS;
