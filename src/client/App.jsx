@@ -39,7 +39,7 @@ async function request(path, options = {}) {
 
 export function App() {
   const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
-  const [guideMode, setGuideMode] = useState(null);
+  const [guide, setGuide] = useState(null);
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
   const [nicknameProfile, setNicknameProfile] = useState(null);
@@ -250,14 +250,16 @@ export function App() {
 
       <main className={pageClass}>
         {party ? (
-          <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit} onHelp={setGuideMode} />
+          <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit}
+            onHelp={(modeId) => setGuide({ modeId, section: 'party' })} />
         ) : chasing ? (
-          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuideMode('chase')} />
+          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase', section: 'solo' })} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             mode={introMode} onModeChange={openIntro} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
-            onStart={() => (introMode.direct ? openScreen(introMode.id) : startGame())} onHelp={() => setGuideMode(introId ?? modeId)} busy={starting || checking} error={startError}>
+            onStart={() => (introMode.direct ? openScreen(introMode.id) : startGame())}
+            onHelp={() => setGuide({ modeId: introId, section: 'solo' })} busy={starting || checking} error={startError}>
             {introMode && !introMode.direct && <>
               <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
                 onOpen={() => openRankings()} />
@@ -324,7 +326,7 @@ export function App() {
         )}
       </main>
 
-      {guideMode && <GameGuide modeId={guideMode} onClose={() => setGuideMode(null)} />}
+      {guide && <GameGuide {...guide} onClose={() => setGuide(null)} />}
     </div>
   );
 }

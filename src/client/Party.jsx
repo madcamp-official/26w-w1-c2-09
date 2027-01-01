@@ -74,7 +74,7 @@ function PartyEntry({
         {notice && <p role="alert" className="form-error party-notice">{notice}</p>}
         <GameCatalog title="함께하기" id="party-catalog" modes={PARTY_MODES} onSelect={open}
           action={<div className="catalog-actions">
-            <button type="button" className="button catalog-secondary" onClick={() => onHelp(PARTY_MODES[0].id)}>
+            <button type="button" className="button catalog-secondary" onClick={() => onHelp()}>
               게임 방법
             </button>
             <button type="button" className="button catalog-secondary" onClick={() => open(null, true)}>
