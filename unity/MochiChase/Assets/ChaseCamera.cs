@@ -4,6 +4,10 @@ internal sealed class ChaseCamera
 {
     private const float Radius = .16f;
     private const float Distance = 3.35f;
+    private const float MaxTurnSpeed = 105f;
+    private const float TurnResponseSeconds = .30f;
+    private const float CloseTrackingDistance = .55f;
+    private const float ManualGraceSeconds = 1.2f;
     private readonly Transform target;
     private readonly float pivotHeight;
     private readonly Transform camera;
@@ -11,6 +15,7 @@ internal sealed class ChaseCamera
     private float yaw;
     private float pitch;
     private float distance;
+    private float manualUntil;
     private bool dragging;
     private Vector3 lastPointer;
 
@@ -52,6 +57,7 @@ internal sealed class ChaseCamera
     {
         yaw = Mathf.Repeat(yaw + yawDelta, 360);
         pitch = Mathf.Clamp(pitch + pitchDelta, 10, 55);
+        manualUntil = Time.unscaledTime + ManualGraceSeconds;
     }
 
     internal void CancelLook() => dragging = false;
@@ -61,8 +67,24 @@ internal sealed class ChaseCamera
         yaw = target.eulerAngles.y;
         pitch = 23;
         distance = Distance;
+        manualUntil = 0;
         CancelLook();
         Follow(0);
+    }
+
+    internal void TrackOpponent(Vector3 opponentPosition, float seconds)
+    {
+        if (dragging || Time.unscaledTime < manualUntil) return;
+        var bearing = opponentPosition - target.position;
+        bearing.y = 0;
+        // Keep the current heading while the characters overlap or pass very close.
+        if (bearing.sqrMagnitude < CloseTrackingDistance * CloseTrackingDistance) return;
+
+        var desiredYaw = Mathf.Atan2(bearing.x, bearing.z) * Mathf.Rad2Deg;
+        var dt = Mathf.Min(seconds, .05f);
+        var error = Mathf.Abs(Mathf.DeltaAngle(yaw, desiredYaw));
+        var step = Mathf.Min(MaxTurnSpeed * dt, error * (1 - Mathf.Exp(-dt / TurnResponseSeconds)));
+        yaw = Mathf.Repeat(Mathf.MoveTowardsAngle(yaw, desiredYaw, step), 360);
     }
 
     internal void Follow(float seconds)

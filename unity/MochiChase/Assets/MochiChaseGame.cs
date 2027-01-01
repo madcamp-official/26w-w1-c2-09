@@ -225,7 +225,14 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private void LateUpdate()
     {
         if (chaseCamera == null) return;
-        chaseCamera.Follow(Time.unscaledDeltaTime);
+        float seconds = Time.unscaledDeltaTime;
+        bool tracking = partyMode ? partyState != null && !partyInputPaused : !paused && !finished;
+        if (tracking)
+        {
+            var opponent = playingCat ? sitter.transform : mochi;
+            chaseCamera.TrackOpponent(opponent.position, seconds);
+        }
+        chaseCamera.Follow(seconds);
         if (catModel.Marker.gameObject.activeSelf) chaseCamera.FaceCamera(catModel.Marker);
     }
 

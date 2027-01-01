@@ -38,8 +38,8 @@ export function MochiChase({ onLobby, onHelp }) {
       {status === 'ready' ? (
         <>
           <p id="chase-controls">
-            <span className="chase-keyboard-hint">방향키로 이동 · Shift로 달리기 · 트랙패드 두 손가락 또는 우클릭 드래그로 시점 회전 · Space를 길게 눌러 쓰다듬기 · Esc로 일시정지</span>
-            <span className="chase-touch-hint">조이스틱으로 이동하고, 모찌가 쉴 때 가까이에서 쓰다듬기 버튼을 길게 눌러요.</span>
+            <span className="chase-keyboard-hint">모찌 방향으로 시점이 자동으로 돌아요. 방향키로 이동 · Shift로 달리기 · Space를 길게 눌러 쓰다듬기</span>
+            <span className="chase-touch-hint">시점이 모찌를 따라 돌아요. 조이스틱으로 이동하고, 모찌가 쉴 때 가까이에서 쓰다듬기 버튼을 길게 눌러요.</span>
           </p>
           <div className="chase-frame">
             <iframe ref={unityFrame} className="chase-unity" src={`${buildRoot}index.html`}
@@ -103,9 +103,9 @@ export function PartyChaseArena({ room, me, connected, command, sendInput }) {
     <section className="mochi-chase" aria-label="모찌 술래잡기 경기장">
       <p id="chase-party-controls">
         <strong>{room.chaseMatch.heat}/2라운드 · 내 역할 {cat ? '고양이' : '집사'}</strong>
-        <span className="chase-keyboard-hint"> · 방향키로 이동 · Shift로 달리기 · 우클릭 드래그 또는 트랙패드 두 손가락으로 시점 회전
+        <span className="chase-keyboard-hint"> · 상대 방향으로 자동 회전 · 방향키로 이동 · Shift로 달리기
           {!cat && ' · 가까이에서 멈추고 Space로 잡기'}</span>
-        <span className="chase-touch-hint"> · 조이스틱으로 이동{!cat && ' · 가까이에서 멈추고 잡기 버튼 누르기'}</span>
+        <span className="chase-touch-hint"> · 상대 방향으로 자동 회전 · 조이스틱으로 이동{!cat && ' · 가까이에서 멈추고 잡기 버튼 누르기'}</span>
       </p>
       {failed ? <p role="alert">Unity 게임을 불러오지 못했어요.</p>
         : room.phase === 'loading' && <p role="status">{loaded ? '두 사람의 게임 화면이 준비되면 시작해요.' : '게임 화면을 불러오는 중…'}</p>}
