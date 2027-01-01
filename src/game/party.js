@@ -1,5 +1,6 @@
 import { findPartyMode } from './modes.js';
 import { makeAudience, makeRescue, startNextHeat, stepRescue } from './partyExtras.js';
+import { CatRest, Stroll } from './walk.js';
 import { makeCoop, setCoopInput, stepRelay, stepShared, teamScore } from './partyCoop.js';
 
 export const COUNTDOWN_MS = 3_000;
@@ -28,7 +29,8 @@ export function createRound(mode, players, now) {
     rescue: mode === 'rescue' ? makeRescue() : null,
     audience: mode === 'audience' ? makeAudience(startedAt) : null,
     startedAt, deadline: startedAt + rules.seconds * 1_000,
-    lastTick: startedAt, cat: { x: 0.5, y: 0.62, direction: 1, walking: false },
+    lastTick: startedAt, cat: { x: 0.5, y: 0.62, direction: 1, walking: false, pose: 'sit' },
+    stroll: rules.hasCatPlayer ? null : new Stroll(startedAt), rest: rules.hasCatPlayer ? new CatRest(startedAt) : null,
     destination: { x: 0.5, y: 0.62 },
     turnAt: !rules.hasCatPlayer ? startedAt + CAT_TURN_INTERVALS[0] : null,
     cooldownUntil: startedAt, lookingUntil: startedAt, turns: 0, result: null,
@@ -127,7 +129,8 @@ function updateCat(round, at, elapsed) {
   }
   if (!round.rules.hasCatPlayer) {
     const speed = round.audience?.effect === 'speed' ? 1.55 : 1;
-    cat.motion = (cat.motion ?? 0) + elapsed * speed;
+    round.stroll.advance(at, elapsed, roundPhase(round, at) === 'warning');
+    cat.motion = (cat.motion ?? 0) + elapsed * speed * round.stroll.pace;
     const t = cat.motion;
     cat.x = 0.5 + 0.24 * Math.sin(t / 1_350) + 0.075 * Math.sin(t / 570);
     cat.y = 0.61 + 0.05 * Math.sin(t / 1_420);
@@ -140,7 +143,14 @@ function updateCat(round, at, elapsed) {
     cat.y += dy * progress;
   }
   if (Math.abs(cat.x - previousX) > 0.001) cat.direction = Math.sign(cat.x - previousX);
-  cat.walking = Math.hypot(cat.x - previousX, cat.y - previousY) > 0.0008;
+  if (round.stroll) {
+    cat.walking = round.stroll.pace > 0;
+    cat.pose = round.stroll.pose;
+  } else {
+    const pose = round.rest.advance(at, Math.hypot(cat.x - previousX, cat.y - previousY) > 0.0008);
+    cat.walking = pose === null;
+    cat.pose = pose ?? cat.pose;
+  }
 }
 
 export function roundPhase(round, now) {

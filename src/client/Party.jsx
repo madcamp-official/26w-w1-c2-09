@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Copy, Hand, KeyRound, PawPrint, Play, RotateCcw, Trop
 import { AUDIENCE_EFFECTS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
-import { WalkingSprites } from './CatSprites.jsx';
+import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog, modeCapacity } from './GameCatalog.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
@@ -321,7 +321,7 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   const cat = room.cat;
   const walkStep = Math.floor(room.remainingMs / 125) % character.walk.length;
   const walking = cat.walking && !looking && !warning;
-  const pose = looking || warning ? character.turn : character.idle;
+  const alert = looking || warning;
   const send = useRef(sendInput);
   send.current = sendInput;
 
@@ -421,7 +421,10 @@ function PartyArena({ room, me, sendInput, command, connected }) {
           style={{ left: `${cat.x * 100}%`, top: `${cat.y * 100}%`, '--direction': cat.direction }}>
           {walking ? <span className="party-walk" role="img" aria-label={character.name}>
             <span className="party-walk-square"><WalkingSprites character={character} step={walkStep} /></span>
-          </span> : <img src={pose} alt={character.name} draggable="false" />}
+          </span> : alert && <img src={character.turn} alt={character.name} draggable="false" />}
+          <span className={`party-walk ${walking || alert ? 'party-walk--hidden' : ''}`} role="img" aria-label={character.name}>
+            <span className="party-walk-square"><RestingSprites character={character} pose={cat.pose ?? 'sit'} /></span>
+          </span>
           {warning && <span className="party-warning" role="status">💢</span>}
         </div>
         {rescue?.mark && <div className="rescue-mark" aria-label="구출 발자국"

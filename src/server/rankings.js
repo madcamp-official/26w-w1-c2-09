@@ -1,5 +1,5 @@
 import { MAX_NEAR_MISS_BONUS, TURN_HOLD_MS, difficultyFor } from '../game/engine.js';
-import { CHURU_NEXT_MS, CHURU_POINTS, CHURU_START_MS, churuFallTime } from '../game/churu.js';
+import { CHURU_NEXT_MS, CHURU_START_MS, churuFallTime, fewestTreats } from '../game/churu.js';
 import { LULLABY_MS } from '../game/lullaby.js';
 
 export function timeForDb(now = Date.now()) {
@@ -10,8 +10,8 @@ export function validSoloResult(mode, { score, stage, elapsedMs }, serverElapsed
   if (!Number.isSafeInteger(score) || score < 0 || score > 2_147_483_647
       || !Number.isSafeInteger(stage) || stage < 1 || serverElapsed < 0) return false;
   if (mode.id === 'treat') {
-    const caught = score / CHURU_POINTS;
-    return stage === 1 && Number.isInteger(caught)
+    const caught = fewestTreats(score);
+    return stage === 1 && caught !== null
       && serverElapsed >= CHURU_START_MS + caught * CHURU_NEXT_MS + churuFallTime(caught);
   }
   if (mode.id === 'lullaby') {

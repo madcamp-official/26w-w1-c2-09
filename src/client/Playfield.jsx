@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
-import { CatWalk } from '../game/walk.js';
+import { CatWalk, Stroll } from '../game/walk.js';
 import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
-import { WalkingSprites } from './CatSprites.jsx';
+import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import turnBody from '../assets/mochi-turn-body.webp';
 import scratchBody from '../assets/mochi-scratch-body.webp';
 import scratchPaw from '../assets/mochi-scratch-paw.webp';
@@ -37,7 +37,7 @@ function ScratchMarks() {
   );
 }
 
-function Cat({ phase, holding, walkingSprite, character, scratching }) {
+function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 'sit' }) {
   const mochi = character.id === 'mochi';
   const pose = scratching ? 'scratch' : poseFor[phase];
   const poses = {
@@ -55,6 +55,7 @@ function Cat({ phase, holding, walkingSprite, character, scratching }) {
         <span className="cat-tail cat-tail--turn" />
       </span>}
       {scratching && <img src={scratchPaw} alt="" draggable="false" className="cat-paw cat-paw--swipe" />}
+      <RestingSprites character={character} pose={restPose} />
       <WalkingSprites character={character} spriteRef={walkingSprite} />
       {holding && phase === 'petting' && (
         <span className="pet-hearts"><Heart size={19} /><Heart size={14} /><Heart size={11} /></span>
@@ -126,6 +127,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   const [engine] = useState(() => new PetGame(Math.random, mode));
   const [startedAt] = useState(() => performance.now());
   const [walk] = useState(() => new CatWalk());
+  const [stroll] = useState(() => new Stroll(startedAt));
   const [state, setState] = useState(empty);
   const current = useRef(empty);
   const finishRef = useRef(onFinish);
@@ -164,8 +166,10 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       const cat = target.current;
       if (cat) {
         const lookingBack = engine.transition && now < engine.transition.until;
-        walk.advance(engine.stage, frameTime, cat.parentElement.clientWidth, cat.offsetWidth,
-          !engine.result && !lookingBack);
+        const { phase } = current.current;
+        stroll.advance(now, frameTime, phase === 'warning' || phase === 'fake');
+        walk.advance(engine.stage, Math.min(frameTime, 100) * stroll.pace, cat.parentElement.clientWidth, cat.offsetWidth,
+          !engine.result && !lookingBack && stroll.pace > 0);
         cat.style.setProperty('--cat-x', `${walk.offset}px`);
       }
       lastFrame = now;
@@ -184,15 +188,21 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         seconds: timeLeft === null ? null : Math.ceil(timeLeft / 1_000),
         missing: Boolean(held && !held.touching),
         tiger,
+        restPose: stroll.pose,
         result: reason ? { score: snapshot.score, stage: Math.min(snapshot.stage, mode.targetStage ?? snapshot.stage), elapsed, reason } : null,
       };
       if (cat) {
         const walking = walk.frame !== null && !stoppedPoses.includes(latest.phase);
         cat.classList.toggle('cat-target--walking', walking);
+        const annoyed = latest.phase === 'warning' || latest.phase === 'fake';
+        const calm = latest.phase === 'idle' || latest.phase === 'petting';
+        cat.classList.toggle('cat-target--resting', !walking && calm);
+        cat.style.setProperty('--rest-angle', `${walk.angle}deg`);
+        // 왼쪽을 보고 쉬던 고양이는 신호가 떠도 같은 쪽을 본다.
+        cat.style.setProperty('--facing', !walking && annoyed ? walk.direction : 1);
         if (walking && walkingSprite.current) {
           walkingSprite.current.dataset.step = walk.frame;
           walkingSprite.current.style.setProperty('--walk-angle', `${walk.angle}deg`);
-          const annoyed = latest.phase === 'warning' || latest.phase === 'fake';
           tailSwing = (tailSwing + frameTime / TAIL_SWING_MS * (annoyed ? 3 : 1)) % 1;
           walkingSprite.current.style.setProperty('--tail-frame', Math.floor(tailSwing * TAIL_FRAMES));
         }
@@ -256,7 +266,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         onPointerCancel={(event) => end(event.pointerId)}
         onLostPointerCapture={(event) => end(event.pointerId)}
       >
-        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} scratching={scratching} />
+        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} scratching={scratching} restPose={state.restPose} />
         <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>
         {(state.phase === 'warning' || state.phase === 'fake') && <span className="cat-alert" aria-hidden="true">💢</span>}
       </button>

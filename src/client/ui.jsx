@@ -109,7 +109,7 @@ export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, sta
   const nap = record.mode.id === 'lullaby';
   const churu = record.mode.id === 'treat';
   const napTitle = record.reason === 'asleep' ? '고양이가 잠들었어요!' : '낮잠 시간이 끝났어요';
-  const title = nap ? napTitle : churu ? '츄르를 놓쳤어요!' : record.reason === 'time' ? '30초가 끝났어요!'
+  const title = nap ? napTitle : churu ? '간식을 놓쳤어요!' : record.reason === 'time' ? '30초가 끝났어요!'
     : record.reason === 'tiger' ? '호랑이에게 닿았어요!'
       : record.reason === 'clear' ? '5단계 통과!' : `${record.character.name}한테 들켰어요!`;
   return (
@@ -117,13 +117,13 @@ export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, sta
       <section className="result-card" aria-label="게임 결과">
         <span className="result-paw"><PawPrint size={24} /></span>
         <h2>{title}</h2>
-        <p>{nap ? `${record.character.name}의 낮잠 도전` : churu ? '츄르가 바닥에 닿았어요.' : `${record.nickname}님은 ${record.stage}단계까지 도전했어요.`}</p>
+        <p>{nap ? `${record.character.name}의 낮잠 도전` : churu ? '간식이 바닥에 닿았어요.' : `${record.nickname}님은 ${record.stage}단계까지 도전했어요.`}</p>
         <dl className="result-scores">
           <div><dt>{nap ? '최고 잠들기' : '이번 점수'}</dt><dd>{format(record.score)}<span>{nap ? '%' : '점'}</span></dd></div>
           <div><dt>내 최고 기록</dt>
             <dd>{record.best == null ? '—' : <>{formatRankScore(record.best, record.mode.id)}<span>{rankingUnit(record.mode.id)}</span></>}</dd></div>
           {(record.mode.targetStage || nap) && <div><dt>걸린 시간</dt><dd>{(record.elapsed / 1_000).toFixed(2)}<span>초</span></dd></div>}
-          {churu && <div><dt>잡은 츄르</dt><dd>{record.treats}<span>개</span></dd></div>}
+          {churu && <div><dt>잡은 간식</dt><dd>{record.treats}<span>개</span></dd></div>}
         </dl>
         {record.save === 'saving' && <p role="status" className="result-status">점수를 저장하고 있어요…</p>}
         {record.save === 'saved' && <p role="status" className="result-status">기록을 저장했어요.</p>}

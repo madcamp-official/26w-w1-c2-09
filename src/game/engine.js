@@ -9,6 +9,7 @@ const NEAR_MISS_TIERS = [
 export const MAX_NEAR_MISS_BONUS = NEAR_MISS_TIERS[0].points;
 
 // 짜증 신호부터 돌아보기까지는 1초에서 시작해 단계마다 직전 단계의 90%가 된다.
+// 모드의 signals.warningScale이 있으면 여기에 곱한다.
 export function warningFor(stage) {
   return 1_000 * 0.9 ** (stage - 1);
 }
