@@ -9,6 +9,7 @@ import hand from '../assets/hand-back.webp';
 import churu from '../assets/churu-packet.webp';
 import water from '../assets/water-drop.webp';
 import tiger from '../assets/tiger-walk-1.webp';
+import { CHASE_VERSUS } from '../game/modes.js';
 import { findCharacter } from './characters.js';
 
 const props = import.meta.glob('../assets/catalog/props/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -167,7 +168,8 @@ const covers = {
 };
 
 export function CatalogArtwork({ modeId }) {
-  const { color, accent = color, scene, sprites } = covers[modeId === 'chase-versus' ? 'chase' : modeId] ?? covers.classic;
+  const coverId = { [CHASE_VERSUS]: 'chase', 'treat-timed': 'treat', 'water-timed': 'water' }[modeId] ?? modeId;
+  const { color, accent = color, scene, sprites } = covers[coverId] ?? covers.classic;
   return (
     <span className="catalog-artwork" aria-hidden="true" style={{ '--cover-color': color, '--cover-accent': accent }}>
       <img className="catalog-artwork-backdrop" src={scene} alt="" draggable="false" loading="lazy" />

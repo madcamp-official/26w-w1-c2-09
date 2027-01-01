@@ -4,6 +4,7 @@ import { BONUS_NOTE, GUIDE_BASICS, MODE_GUIDE } from '../game/guide.js';
 import { CHASE_VERSUS, PARTY_MODES, SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { modeCapacity } from './GameCatalog.jsx';
+import { rulesForDevice } from './device.js';
 import { Dialog } from './ui.jsx';
 
 const sections = {
@@ -30,7 +31,7 @@ const sections = {
 };
 
 // 쓰다듬기 규칙이 없는 게임. 나머지는 기본 규칙을 먼저 보여준다.
-const WITHOUT_BASICS = ['treat', 'water', 'chase', CHASE_VERSUS];
+const WITHOUT_BASICS = ['treat', 'treat-timed', 'water', 'water-timed', 'chase', CHASE_VERSUS];
 
 // *별표*는 할 일과 점수, *!별표*는 위험으로 강조한다.
 const emphasize = (text) => text.split('*').map((part, i) => {
@@ -43,7 +44,7 @@ const emphasize = (text) => text.split('*').map((part, i) => {
 function Rules({ rules, className }) {
   return (
     <ul role="list" className={className}>
-      {rules.map((rule) => {
+      {rulesForDevice(rules).map((rule) => {
         const [, main, more] = rule.match(/^(.*?요\*?\.) (.+)$/) ?? [null, rule];
         return <li key={rule}>{emphasize(main)}{more && <small>{emphasize(more)}</small>}</li>;
       })}

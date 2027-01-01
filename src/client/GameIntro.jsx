@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MODE_SUMMARY } from '../game/guide.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
+import { rulesForDevice } from './device.js';
 import { modeCapacity } from './GameCatalog.jsx';
 import './intro.css';
 
@@ -21,7 +22,7 @@ export function GameIntro({ mode, title = mode.name, background, onBack, busy = 
         <button type="button" className="intro-link" onClick={onBack} disabled={busy}>← 게임 목록</button>
         <h1 id="intro-title" ref={heading} tabIndex={-1}>{title}</h1>
         {mode?.max && <p className="intro-capacity">{modeCapacity(mode)}</p>}
-        {mode && <ul>{(MODE_SUMMARY[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}</ul>}
+        {mode && <ul>{rulesForDevice(MODE_SUMMARY[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}</ul>}
       </div>
       <img className="intro-cat" src={findCharacter(mode?.cat).turn} alt="" draggable="false" />
       {setup}
