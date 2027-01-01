@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, CircleAlert, Hand, KeyRound, Move, Play, Timer, Users } from 'lucide-react';
 import { BONUS_NOTE, MODE_GUIDE } from '../game/guide.js';
-import { PARTY_MODES, SOLO_MODES, findPartyMode } from '../game/modes.js';
+import { PARTY_MODES, SOLO_MODES } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { modeCapacity } from './GameCatalog.jsx';
 import { Dialog } from './ui.jsx';
@@ -29,10 +29,26 @@ const sections = {
   },
 };
 
-export function GameGuide({ modeId, onClose }) {
-  const [tab, setTab] = useState(() => findPartyMode(modeId) ? 'party' : 'solo');
+export function GameGuide({ modeId, section, onClose }) {
+  const [tab, setTab] = useState(section);
   const { modes, steps } = sections[tab];
-  const chaseOnlyBasics = tab === 'solo' && modeId === 'chase';
+  const selected = modes.find((mode) => mode.id === modeId);
+  const orderedModes = selected ? [selected, ...modes.filter((mode) => mode !== selected)] : modes;
+  const basics = selected?.id !== 'chase' && (
+    <>
+      <h3 className="guide-heading">기본 방법</h3>
+      <ol className="steps">
+        {steps.map(([Icon, title, detail]) => (
+          <li key={title}>
+            <span className="step-icon"><Icon size={17} /></span>
+            <span><strong>{title}</strong><span>{detail}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p className="help-note">{BONUS_NOTE[tab]}</p>
+    </>
+  );
+
   return (
     <Dialog title="게임 방법" kind="dialog-guide" onClose={onClose}>
       <div className="guide-tabs" role="group" aria-label="게임 종류">
@@ -42,22 +58,11 @@ export function GameGuide({ modeId, onClose }) {
           </button>
         ))}
       </div>
-      {!chaseOnlyBasics && <>
-        <h3 className="guide-heading">기본 방법</h3>
-        <ol className="steps">
-          {steps.map(([Icon, title, detail]) => (
-            <li key={title}>
-              <span className="step-icon"><Icon size={17} /></span>
-              <span><strong>{title}</strong><span>{detail}</span></span>
-            </li>
-          ))}
-        </ol>
-        <p className="help-note">{BONUS_NOTE[tab]}</p>
-      </>}
+      {!selected && basics}
       <h3 className="guide-heading">게임별 규칙</h3>
       <div className="guide-modes" key={tab}>
-        {modes.map((mode) => (
-          <details key={mode.id} name="guide-mode" open={mode.id === modeId}>
+        {orderedModes.map((mode) => (
+          <details key={mode.id} name="guide-mode" open={mode === selected}>
             <summary>
               <span className="guide-cover"><CatalogArtwork modeId={mode.id} /></span>
               <strong>{mode.name}</strong>
@@ -70,6 +75,7 @@ export function GameGuide({ modeId, onClose }) {
           </details>
         ))}
       </div>
+      {selected && basics}
       <button className="button button-primary dialog-confirm" onClick={onClose}>확인</button>
     </Dialog>
   );
