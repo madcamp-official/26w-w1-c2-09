@@ -64,7 +64,7 @@ export class ChuruGame {
   }
 }
 
-// 드래그 중인 고양이가 손가락을 따라붙는 시간 상수
+// 드래그한 고양이가 손가락을 따라붙는 시간 상수
 const DRAG_FOLLOW_MS = 30;
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
@@ -78,11 +78,18 @@ export class ChuruCat {
     this.direction = 1;
     this.frame = null;
     this.angle = 0;
-    this.dragging = false;
+    // 드래그로 옮기는 중인지 나타낸다. 손을 놓아도 도착할 때까지 유지한다.
+    this.following = false;
   }
 
   aim(x, y) {
     this.destination = { x: clamp(x), y: clamp(y) };
+    this.following = false;
+  }
+
+  drag(x, y) {
+    this.aim(x, y);
+    this.following = true;
   }
 
   advance(elapsed, width, height, catWidth) {
@@ -97,7 +104,7 @@ export class ChuruCat {
     }
 
     const speed = Math.max(320, Math.min(840, width * 0.9));
-    const travel = this.dragging && remaining > 0.5
+    const travel = this.following && remaining > 0.5
       ? remaining * (1 - Math.exp(-time / DRAG_FOLLOW_MS))
       : Math.min(remaining, speed * time / 1_000);
     const fraction = travel / remaining;
@@ -111,5 +118,27 @@ export class ChuruCat {
 
     // Keep the four walking frames readable at the pace needed to catch falling packets.
     advanceCatGait(this, dx * fraction, Math.min(travel, time * 0.14), time, catWidth);
+  }
+}
+
+export const REST_POSES = ['sit', 'rump', 'loaf', 'lie'];
+export const REST_POSE_MS = 7_000;
+const SETTLE_MS = 250;
+
+// 멈춘 고양이의 자세를 고른다. 자주 바뀌면 산만하므로 한 자세를 일정 시간 유지한다.
+export class CatRest {
+  constructor(now) {
+    this.index = 0;
+    this.changedAt = now;
+    this.stoppedAt = now - SETTLE_MS;
+  }
+
+  advance(now, moving) {
+    if (now - this.changedAt >= REST_POSE_MS) {
+      this.index = (this.index + 1) % REST_POSES.length;
+      this.changedAt = now;
+    }
+    if (moving) this.stoppedAt = now;
+    return now - this.stoppedAt >= SETTLE_MS ? REST_POSES[this.index] : null;
   }
 }

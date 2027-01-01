@@ -265,14 +265,16 @@
     max-height: calc(100svh - 90px);
   }
 }
+/* 놀이 중에는 손가락을 끌어도 화면이 스크롤되지 않게 한다. */
+.scene.churu-scene--playing { cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.scene.churu-scene--playing:active { cursor: grabbing; }
 .churu-scene .scene-vignette { z-index: 0; }
 .churu-floor {
   position: absolute; inset: var(--churu-floor) 0 0; z-index: 1;
   background: linear-gradient(#55351b33, #3a241955);
   border-top: 2px dashed #ffe3a3; pointer-events: none;
 }
-.churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; }
-.churu-packet, .churu-destination, .churu-bonus { pointer-events: none; }
+.churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; pointer-events: none; }
 .churu-packet {
   z-index: 4; width: auto; height: var(--churu-height); aspect-ratio: var(--churu-aspect);
   translate: -50% -50%; filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
@@ -280,10 +282,25 @@
 .churu-cat {
   z-index: 3; width: clamp(66px, 11%, 108px); aspect-ratio: 1; translate: -50% -50%;
   isolation: isolate; filter: drop-shadow(0 2px 3px #281a1560);
-  touch-action: none; cursor: grab;
 }
-.churu-cat:active { cursor: grabbing; }
-.churu-cat-idle { transform: perspective(650px) rotateY(var(--walk-angle, 0deg)); transform-origin: 50% 87%; }
+.cat-rest, .rest-pose, .rest-pose img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cat-rest { transform: perspective(650px) rotateY(var(--walk-angle, 0deg)); transform-origin: 50% 87%; }
+.cat-target--walking .cat-rest, .cat-target .cat-rest { visibility: hidden; }
+.cat-target .cat-rest { transform: perspective(650px) rotateY(var(--rest-angle, 0deg)); }
+.cat-target.cat-target--resting .cat-rest { visibility: visible; }
+.cat-target--resting .cat-pose { opacity: 0; transition: none; }
+.cat-target .cat-pose { scale: var(--facing, 1) 1; }
+/* 새 자세가 먼저 나타나고 이전 자세가 뒤이어 사라져 고양이가 비쳐 보이지 않는다. */
+.rest-pose { opacity: 0; transition: opacity .3s .2s ease-in; transform-origin: 50% 90%; animation: rest-breath 3.6s ease-in-out infinite; }
+.rest-pose--visible { z-index: 1; opacity: 1; transition: opacity .3s ease-out; }
+.rest-pose img { object-fit: contain; }
+.rest-tail { transform-origin: 28% 72%; animation: rest-tail 3.2s ease-in-out infinite; }
+.rest-pose--loaf .rest-tail { left: 5%; }
+.rest-pose--rump .rest-tail { transform-origin: 32% 76%; animation: rump-tail 2.2s ease-in-out infinite; }
+@keyframes rest-breath { 50% { transform: scale(1.012, 1.03); } }
+@keyframes rest-tail { 0%, 55%, 100% { transform: rotate(0); } 70% { transform: rotate(7deg); } 85% { transform: rotate(-2deg); } }
+@keyframes rump-tail { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(13deg); } }
+@media (prefers-reduced-motion: reduce) { .rest-pose, .rest-tail, .rest-pose--rump .rest-tail { animation: none; } }
 .churu-destination {
   z-index: 1; width: 19px; aspect-ratio: 1; translate: -50% -50%;
   border: 2px solid #ffe4a4; border-radius: 50%; box-shadow: 0 0 0 1px #634229a8;
