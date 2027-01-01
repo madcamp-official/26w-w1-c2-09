@@ -49,8 +49,24 @@
   border: 0;
   cursor: url('../assets/hand-back-pointer.png') 24 24, grab;
 }
-.tiger-target img { display: block; width: 100%; height: 100%; scale: var(--direction) 1; pointer-events: none; }
-.tiger-target span {
+/* 만지면 탈락하는 범위는 그대로 두고 보이는 몸집만 키운다. */
+.tiger-prowl { position: absolute; inset: 0; scale: 1.18; transform-origin: 50% 92%; pointer-events: none; animation: tiger-growl .11s linear infinite alternate; }
+.tiger-prowl::before {
+  content: ''; position: absolute; z-index: -1; left: 6%; right: 2%; bottom: 3%; height: 13%;
+  border-radius: 50%; background: #1b0804; opacity: .55; filter: blur(8px);
+}
+.tiger-prowl img { display: block; width: 100%; height: 100%; scale: var(--direction) 1; filter: drop-shadow(0 0 9px #ff3c1480); }
+/* 호랑이가 지나가는 동안 화면 가장자리가 검붉게 조여 온다. */
+.scene::after {
+  content: ''; position: absolute; z-index: 2; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(ellipse at 50% 55%, #14020200 28%, #2a0505b8 78%, #140202e0 100%);
+}
+.scene--tiger::after { opacity: 1; }
+.scene--tiger .scene-background { animation: tiger-stomp .54s ease-in-out infinite; }
+@keyframes tiger-growl { from { translate: -1px 0; } to { translate: 1px -1px; } }
+@keyframes tiger-stomp { 0%, 60%, 100% { translate: 0 0; } 20% { translate: 0 3px; } 40% { translate: 0 -2px; } }
+@media (prefers-reduced-motion: reduce) { .tiger-prowl, .scene--tiger .scene-background { animation: none; } }
+.tiger-target > span:not(.tiger-prowl) {
   position: absolute; left: 50%; bottom: 2%; translate: -50% 0;
   border-radius: 999px; background: #782b1e; color: #fff9df;
   padding: 4px 8px; font-size: 12px; font-weight: 850; white-space: nowrap; pointer-events: none;

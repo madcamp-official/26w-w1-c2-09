@@ -70,7 +70,7 @@ function Scene({ state, background, character, mode, scratching, children }) {
           </div>
         </dl>
       </header>
-      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''} ${scratching ? 'scene--scratch' : ''}`}>
+      <div className={`scene scene--${state.phase} ${background.bright ? 'scene--bright' : ''} ${scratching ? 'scene--scratch' : ''} ${state.tiger && !state.result ? 'scene--tiger' : ''}`}>
         <img src={background.image} alt="" className="scene-background" draggable="false" fetchPriority="high" />
         <div className="scene-vignette" />
         {children}
@@ -262,7 +262,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
           onPointerDown={(event) => { if (event.button === 0 && onCat(event.currentTarget, event.clientX, event.clientY)) hitTiger.current = true; }}
           onClick={(event) => { if (event.detail === 0) hitTiger.current = true; }}
           style={{ left: `${state.tiger.x}%`, '--direction': state.tiger.direction }}>
-          <img src={tigerWalk[state.tiger.frame]} alt="" draggable="false" />
+          <span className="tiger-prowl"><img src={tigerWalk[state.tiger.frame]} alt="" draggable="false" /></span>
           <span>호랑이 · 손 떼기</span>
         </button>
       )}

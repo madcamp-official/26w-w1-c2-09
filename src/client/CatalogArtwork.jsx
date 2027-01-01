@@ -57,8 +57,8 @@ const covers = {
     scene: woods,
     sprites: [
       prop('tiger', 18, 22, 24, { angle: -9 }),
-      sprite(tiger, 61, 49, 75, { flip: true }),
-      sprite(siamese.turn, 21, 68, 40),
+      sprite(tiger, 65, 49, 70, { flip: true }),
+      sprite(siamese.turn, 17, 69, 36),
     ],
   },
   hearts: {
