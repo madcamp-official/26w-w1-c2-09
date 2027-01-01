@@ -294,6 +294,8 @@
   animation: churu-score .85s cubic-bezier(.2, .8, .3, 1) both;
 }
 .churu-bonus--fish { --pop: #1f7fe8; }
+.churu-bonus--missed { --pop: #6b5748; }
+.churu-bonus--missed::before { display: none; }
 /* 숫자 뒤에서 퍼지는 점들 */
 .churu-bonus::before {
   content: ""; position: absolute; z-index: -1; width: 3px; aspect-ratio: 1; border-radius: 50%; color: #ffd257;

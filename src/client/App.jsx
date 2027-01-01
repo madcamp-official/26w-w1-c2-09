@@ -152,8 +152,8 @@ export function App() {
     returnToLobby(id);
   }
 
-  // 쓰다듬기 시작 화면 안에서 모드만 바꾼다. 보던 위치는 그대로 둔다.
-  function changePettingMode(id) {
+  // 시작 화면 안에서 모드만 바꾼다. 보던 위치는 그대로 둔다.
+  function changeMode(id) {
     setModeId(id);
     setIntroId(id);
     setStartError('');
@@ -243,7 +243,7 @@ export function App() {
     saveBackground(id);
   }
 
-  const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.id] ?? LiveGame;
+  const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
@@ -277,7 +277,7 @@ export function App() {
           <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase' })} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
-            mode={introMode} onOpen={openIntro} onModeChange={changePettingMode} onBack={() => returnToLobby()}
+            mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             onStart={showGuideBeforeStart}
             onHelp={() => setGuide({ section: 'solo' })} busy={starting || checking} error={startError}>

@@ -1,16 +1,18 @@
-// tab이 있는 모드는 목록에서 쓰다듬기 하나로 묶고, 시작 화면에서 그 이름으로 고른다.
+// group이 같은 모드는 목록에서 카드 하나로 묶고, 시작 화면에서 tab 이름으로 고른다. 카드 이름은 첫 모드의 이름이다.
 // cat은 모드마다 정해진 고양이다. 목록 카드 그림에 나오는 고양이와 맞춘다.
 export const SOLO_MODES = [
-  { id: 'classic', name: '쓰다듬기', tab: '기본', cat: 'mochi', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.', signals: { warningScale: 0.9 } },
-  { id: 'treat', name: '츄르 먹기', cat: 'gray', detail: '누른 곳으로 고양이가 바로 오고, 누른 채 끌면 따라와요. 츄르는 25점, 물고기는 30점! 받을 때마다 다음 간식이 더 빨라져요.' },
-  { id: 'water', name: '물 피하기', cat: 'siamese', detail: '방향키나 조이스틱으로 움직여 사방에서 오는 물방울을 피해요.' },
-  { id: 'timed', name: '30초 타임어택', tab: '30초', cat: 'gray', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
-  { id: 'tiger', name: '호랑이 출몰', tab: '호랑이', cat: 'siamese', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
-  { id: 'hearts', name: '세 목숨', tab: '세 목숨', cat: 'siamese', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },
+  { id: 'classic', name: '쓰다듬기', group: 'petting', tab: '기본', cat: 'mochi', detail: '돌아보기 직전까지 쓰다듬고 단계를 올려요.', signals: { warningScale: 0.9 } },
+  { id: 'treat', name: '츄르 먹기', group: 'treat', tab: '끝까지', cat: 'gray', detail: '누른 곳으로 고양이가 바로 오고, 누른 채 끌면 따라와요. 츄르는 25점, 물고기는 30점! 받을 때마다 다음 간식이 더 빨라져요.' },
+  { id: 'treat-timed', name: '츄르 먹기 30초', group: 'treat', tab: '30초', cat: 'gray', detail: '놓쳐도 끝나지 않아요. 30초 동안 간식을 최대한 많이 받아요.', seconds: 30 },
+  { id: 'water', name: '물 피하기', group: 'water', tab: '끝까지', cat: 'siamese', detail: '방향키나 조이스틱으로 움직여 사방에서 오는 물방울을 피해요.' },
+  { id: 'water-timed', name: '물 피하기 30초', group: 'water', tab: '30초', cat: 'siamese', detail: '맞아도 끝나지 않아요. 30초 동안 젖지 않은 시간만큼 점수를 받아요.', seconds: 30 },
+  { id: 'timed', name: '30초 타임어택', group: 'petting', tab: '30초', cat: 'gray', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
+  { id: 'tiger', name: '호랑이 출몰', group: 'petting', tab: '호랑이', cat: 'siamese', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
+  { id: 'hearts', name: '세 목숨', group: 'petting', tab: '세 목숨', cat: 'siamese', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },
   { id: 'chase', name: '모찌 술래잡기', cat: 'mochi', detail: '3인칭 거실에서 모찌를 따라가며 60초 동안 점수를 모아요.', direct: true },
 ];
 
-export const PETTING_MODES = SOLO_MODES.filter(({ tab }) => tab);
+export const modesInGroup = (group) => SOLO_MODES.filter((mode) => mode.group === group);
 
 export const RANKED_SOLO_MODES = SOLO_MODES.filter(({ direct }) => !direct);
 

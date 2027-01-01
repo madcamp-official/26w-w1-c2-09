@@ -87,9 +87,10 @@ export function RankingPreview({ ranking, nickname, onOpen, limit }) {
 }
 
 export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, startError }) {
-  const churu = record.mode.id === 'treat';
-  const water = record.mode.id === 'water';
-  const title = churu ? '간식을 놓쳤어요!' : water ? '물에 젖었어요!' : record.reason === 'time' ? '30초가 끝났어요!'
+  const churu = record.mode.group === 'treat';
+  const water = record.mode.group === 'water';
+  const timeUp = record.reason === 'time';
+  const title = timeUp ? '30초가 끝났어요!' : churu ? '간식을 놓쳤어요!' : water ? '물에 젖었어요!'
     : record.reason === 'tiger' ? '호랑이에게 닿았어요!'
       : `${record.character.name}한테 들켰어요!`;
   return (
@@ -97,12 +98,14 @@ export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, sta
       <section className="result-card" aria-label="게임 결과">
         <span className="result-paw"><PawPrint size={24} /></span>
         <h2>{title}</h2>
-        <p>{churu ? '간식이 바닥에 닿았어요.' : `${record.nickname}님은 ${record.stage}단계까지 도전했어요.`}</p>
+        <p>{churu && timeUp ? `${record.nickname}님이 간식을 ${record.treats}개 받았어요.` : churu ? '간식이 바닥에 닿았어요.'
+          : water && timeUp ? (record.hits ? '젖지 않은 시간만큼 점수를 받았어요.' : '한 번도 안 젖었어요. 완벽해요!') : `${record.nickname}님은 ${record.stage}단계까지 도전했어요.`}</p>
         <dl className="result-scores">
           <div><dt>이번 점수</dt><dd>{format(record.score)}<span>점</span></dd></div>
           <div><dt>내 최고 기록</dt>
             <dd>{record.best == null ? '—' : <>{formatRankScore(record.best, record.mode.id)}<span>{rankingUnit(record.mode.id)}</span></>}</dd></div>
-          {water && <div><dt>버틴 시간</dt><dd>{record.seconds.toFixed(1)}<span>초</span></dd></div>}
+          {water && timeUp && <div><dt>맞은 횟수</dt><dd>{record.hits}<span>번</span></dd></div>}
+          {water && !timeUp && <div><dt>버틴 시간</dt><dd>{record.seconds.toFixed(1)}<span>초</span></dd></div>}
           {churu && <div><dt>잡은 간식</dt><dd>{record.treats}<span>개</span></dd></div>}
         </dl>
         {record.save === 'saving' && <p role="status" className="result-status">점수를 저장하고 있어요…</p>}

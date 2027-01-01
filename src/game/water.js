@@ -2,6 +2,11 @@ import { advanceCatGait } from './walk.js';
 
 export const WATER_START_MS = 1_200;
 export const WATER_STAGE_MS = 10_000;
+// 30초 모드는 짧은 만큼 단계가 두 배 빨리 오른다.
+export const WATER_TIMED_STAGE_MS = 5_000;
+// 30초 모드에서 물에 맞으면 이 시간 동안 점수가 멈춘다. 앞부분에는 몸을 터느라 움직이지 못한다.
+export const WATER_SOAK_MS = 2_000;
+const SHAKE_MS = 700;
 export const WATER_ZIGZAG_STAGE = 3;
 // 물방울이 들어올 자리를 가장자리에 미리 보여주는 시간
 export const WATER_WARN_MS = 650;
@@ -14,7 +19,10 @@ const ZIGZAG_WIDTH = 0.085;
 const ZIGZAG_MS = 1_150;
 
 export const waterScore = (elapsed) => Math.floor(elapsed / 100);
-export const waterStage = (elapsed) => 1 + Math.floor(elapsed / WATER_STAGE_MS);
+// seconds를 주면 30초 모드의 단계다. 끝나는 순간에는 마지막 단계에 머문다.
+export const waterStage = (elapsed, seconds) => 1 + (seconds
+  ? Math.floor(Math.min(elapsed, seconds * 1_000 - 1) / WATER_TIMED_STAGE_MS)
+  : Math.floor(elapsed / WATER_STAGE_MS));
 
 export function waterDifficulty(stage) {
   return {
@@ -34,8 +42,14 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // 좌표는 모두 경기장 안의 픽셀이다.
 export class WaterGame {
-  constructor(random = Math.random) {
+  // seconds를 주면 물에 맞아도 이어 가고 그 시간이 지나면 끝난다.
+  constructor({ seconds, random = Math.random } = {}) {
     this.random = random;
+    this.seconds = seconds;
+    // 물에 젖지 않고 지낸 시간이 점수가 된다.
+    this.dry = 0;
+    this.soak = 0;
+    this.hits = 0;
     this.started = false;
     this.wait = WATER_START_MS;
     this.elapsed = 0;
@@ -46,6 +60,11 @@ export class WaterGame {
     this.cat = { x: 0, y: 0, distance: 0, direction: 1, angle: 0, frame: null };
     this.result = null;
   }
+
+  get score() { return waterScore(this.dry); }
+  get stage() { return waterStage(this.elapsed, this.seconds); }
+  get shaking() { return this.soak > WATER_SOAK_MS - SHAKE_MS; }
+  get secondsLeft() { return this.seconds ? Math.ceil(this.seconds - this.elapsed / 1_000) : null; }
 
   // 물방울 그림을 받은 뒤 시작해 보이지 않는 물에 맞지 않게 한다.
   start() {
@@ -70,16 +89,23 @@ export class WaterGame {
   advance(time, input, catWidth) {
     const elapsed = clamp(time, 0, 50);
     if (this.result || !this.width) return;
-    this.moveCat(elapsed, input, catWidth);
+    this.moveCat(elapsed, this.shaking ? { x: 0, y: 0 } : input, catWidth);
     if (!this.started) return;
     if (this.wait > 0) {
       this.wait -= elapsed;
       return;
     }
 
-    this.elapsed += elapsed;
-    const stage = waterStage(this.elapsed);
-    const difficulty = waterDifficulty(stage);
+    const limit = this.seconds ? this.seconds * 1_000 : Infinity;
+    const passed = Math.min(elapsed, limit - this.elapsed);
+    this.elapsed += passed;
+    this.dry += Math.max(0, passed - this.soak);
+    this.soak = Math.max(0, this.soak - passed);
+    if (this.elapsed >= limit) {
+      this.end('time');
+      return;
+    }
+    const difficulty = waterDifficulty(this.stage);
     this.untilDrop -= elapsed;
     if (this.untilDrop <= 0) {
       this.untilDrop += difficulty.spawnMs;
@@ -95,12 +121,19 @@ export class WaterGame {
 
     const reachX = catWidth * 0.27 + unit * DROP_HIT;
     const reachY = catWidth * 0.23 + unit * DROP_HIT;
+    if (this.soak > 0) return;
     const hit = this.drops.find((drop) => drop.age >= 0
       && ((drop.headX - this.cat.x) / reachX) ** 2 + ((drop.headY - this.cat.y - catWidth * 0.07) / reachY) ** 2 <= 1);
     if (hit) {
       this.drops = this.drops.filter((drop) => drop !== hit);
-      this.result = { score: waterScore(this.elapsed), stage, seconds: this.elapsed / 1_000, reason: 'water' };
+      this.hits += 1;
+      if (this.seconds) this.soak = WATER_SOAK_MS;
+      else this.end('water');
     }
+  }
+
+  end(reason) {
+    this.result = { score: this.score, stage: this.stage, seconds: this.elapsed / 1_000, hits: this.hits, reason };
   }
 
   moveCat(elapsed, { x, y }, catWidth) {
