@@ -151,6 +151,13 @@ export function App() {
     returnToLobby(id);
   }
 
+  // 쓰다듬기 시작 화면 안에서 모드만 바꾼다. 보던 위치는 그대로 둔다.
+  function changePettingMode(id) {
+    setModeId(id);
+    setIntroId(id);
+    setStartError('');
+  }
+
   function validNickname(value) {
     const name = value.normalize('NFKC').trim();
     const valid = name.length >= 2 && name.length <= 20;
@@ -269,7 +276,7 @@ export function App() {
           <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuide({ modeId: 'chase' })} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
-            mode={introMode} onModeChange={openIntro} onBack={() => returnToLobby()}
+            mode={introMode} onOpen={openIntro} onModeChange={changePettingMode} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             onStart={showGuideBeforeStart}
             onHelp={() => setGuide({ section: 'solo' })} busy={starting || checking} error={startError}>
