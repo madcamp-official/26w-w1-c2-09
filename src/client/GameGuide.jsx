@@ -30,7 +30,7 @@ const sections = {
 };
 
 // 쓰다듬기 규칙이 없는 게임. 나머지는 기본 규칙을 먼저 보여준다.
-const WITHOUT_BASICS = ['treat', 'lullaby', 'chase', CHASE_VERSUS];
+const WITHOUT_BASICS = ['treat', 'chase', CHASE_VERSUS];
 
 // 고른 게임 하나의 방법만 보여주는 팝업. onStart를 주면 시작 버튼이 게임으로 이어진다.
 export function ModeGuide({ modeId, onClose, onStart }) {
@@ -46,7 +46,6 @@ export function ModeGuide({ modeId, onClose, onStart }) {
       <ul className="mode-guide-rules">
         {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
       </ul>
-      {mode.combo && <p className="help-note">{BONUS_NOTE.solo}</p>}
       <button ref={confirm} type="button" className="intro-start mode-guide-confirm" onClick={onStart ?? onClose}>
         {onStart ? '시작' : '확인'}
       </button>

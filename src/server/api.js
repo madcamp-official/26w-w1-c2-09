@@ -132,15 +132,14 @@ export async function createApi() {
 
     const ownerCondition = 'id = ? AND player_id = ?';
     const [game] = await db.all(
-      `SELECT score, stage, started_at, ended_at, nickname, mode_id AS modeId, elapsed_ms AS elapsedMs
+      `SELECT score, stage, started_at, ended_at, nickname, mode_id AS modeId
        FROM nickname_games WHERE ${ownerCondition}`,
       gameId, owner,
     );
     if (!game) return res.status(404).json({ message: '저장할 게임을 찾지 못했어요.' });
     const mode = soloMode(game.modeId);
     if (!mode) return res.status(400).json({ message: '미니게임을 확인해 주세요.' });
-    const elapsedMs = mode.targetStage ? req.body?.elapsedMs : null;
-    const sameRecord = (stored) => stored?.score === score && stored.stage === stage && stored.elapsedMs === elapsedMs;
+    const sameRecord = (stored) => stored?.score === score && stored.stage === stage;
     const answer = async () => res.json({ score, stage, bestScore: await soloBest(db, owner, game.nickname, mode.id) });
     const conflict = () => res.status(409).json({ message: '이미 점수가 확정된 게임이에요.' });
 
@@ -148,18 +147,18 @@ export async function createApi() {
 
     const now = Date.now();
     const elapsed = now - Date.parse(game.started_at.replace(' ', 'T') + 'Z') + 300;
-    if (!Number.isFinite(elapsed) || !validSoloResult(mode, { score, stage, elapsedMs }, elapsed)) {
+    if (!Number.isFinite(elapsed) || !validSoloResult(mode, { score, stage }, elapsed)) {
       return res.status(400).json({ message: '이 게임 시간에 가능한 기록을 확인해 주세요.' });
     }
 
     const { changes } = await db.run(
-      `UPDATE nickname_games SET score = ?, stage = ?, elapsed_ms = ?, ended_at = ?
+      `UPDATE nickname_games SET score = ?, stage = ?, ended_at = ?
        WHERE ${ownerCondition} AND ended_at IS NULL`,
-      score, stage, elapsedMs, timeForDb(now), gameId, owner,
+      score, stage, timeForDb(now), gameId, owner,
     );
     if (!changes) {
       const [saved] = await db.all(
-        `SELECT score, stage, elapsed_ms AS elapsedMs FROM nickname_games WHERE ${ownerCondition} AND ended_at IS NOT NULL`,
+        `SELECT score, stage FROM nickname_games WHERE ${ownerCondition} AND ended_at IS NOT NULL`,
         gameId, owner,
       );
       if (!sameRecord(saved)) return conflict();
