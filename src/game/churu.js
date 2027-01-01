@@ -99,8 +99,10 @@ export class ChuruCat {
     this.direction = 1;
     this.frame = null;
     this.angle = 0;
-    // 드래그로 옮기는 중인지 나타낸다. 손을 놓아도 도착할 때까지 유지한다.
+    // 손가락을 따라오는 중인지 나타낸다. 손을 놓아도 도착할 때까지 유지한다.
     this.following = false;
+    // 지난 프레임 뒤로 손가락이 직접 옮긴 거리
+    this.carried = { x: 0, y: 0 };
   }
 
   aim(x, y) {
@@ -108,9 +110,22 @@ export class ChuruCat {
     this.following = false;
   }
 
-  drag(x, y) {
+  // 누른 곳으로 재빨리 데려온다.
+  call(x, y) {
     this.aim(x, y);
     this.following = true;
+  }
+
+  // 손가락이 움직인 만큼 바로 옮긴다. 아직 좁히지 못한 거리는 advance가 이어서 좁힌다.
+  drag(x, y) {
+    const from = this.destination;
+    this.call(x, y);
+    const nextX = clamp(this.x + this.destination.x - from.x);
+    const nextY = clamp(this.y + this.destination.y - from.y);
+    this.carried.x += nextX - this.x;
+    this.carried.y += nextY - this.y;
+    this.x = nextX;
+    this.y = nextY;
   }
 
   advance(elapsed, width, height, catWidth) {
@@ -118,7 +133,10 @@ export class ChuruCat {
     const dy = (this.destination.y - this.y) * height;
     const remaining = Math.hypot(dx, dy);
     const time = Math.max(0, Math.min(elapsed, 100));
-    if (!remaining || width <= 0 || height <= 0) {
+    const carriedX = this.carried.x * width;
+    const carried = Math.hypot(carriedX, this.carried.y * height);
+    this.carried = { x: 0, y: 0 };
+    if ((!remaining && !carried) || width <= 0 || height <= 0) {
       advanceCatGait(this, 0, 0, time, catWidth);
       this.frame = null;
       return;
@@ -128,7 +146,7 @@ export class ChuruCat {
     const travel = this.following && remaining > 0.5
       ? remaining * (1 - Math.exp(-time / DRAG_FOLLOW_MS))
       : Math.min(remaining, speed * time / 1_000);
-    const fraction = travel / remaining;
+    const fraction = remaining ? travel / remaining : 0;
     if (travel === remaining) {
       this.x = this.destination.x;
       this.y = this.destination.y;
@@ -138,6 +156,6 @@ export class ChuruCat {
     }
 
     // Keep the four walking frames readable at the pace needed to catch falling packets.
-    advanceCatGait(this, dx * fraction, Math.min(travel, time * 0.14), time, catWidth);
+    advanceCatGait(this, carriedX + dx * fraction, Math.min(carried + travel, time * 0.14), time, catWidth);
   }
 }
