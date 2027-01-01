@@ -12,7 +12,7 @@ internal sealed class SitterModel
         torso = Group(parent, "Sitter model", Vector3.zero);
         Round(torso, "Sweater", new Vector3(0, .91f, 0), new Vector3(.51f, .54f, .34f), 0x5B83B1);
         Round(torso, "Head", new Vector3(0, 1.28f, .035f), new Vector3(.36f, .39f, .34f), 0xE8AF8F);
-        Round(torso, "Hair", new Vector3(0, 1.35f, -.050f), new Vector3(.39f, .30f, .355f), 0x574035);
+        AddHair(torso);
         Round(torso, "Collar", new Vector3(0, 1.10f, .005f), new Vector3(.31f, .10f, .29f), 0xAEC5CD);
         for (int i = 0; i < legs.Length; i++)
         {
@@ -25,6 +25,22 @@ internal sealed class SitterModel
             Round(arms[i], "Hand", new Vector3(side * .055f, -.34f, .015f), new Vector3(.12f, .15f, .12f), 0xE8AF8F);
             Round(torso, "Eye", new Vector3(side * .078f, 1.30f, .198f), new Vector3(.025f, .038f, .022f), 0x382D29);
         }
+    }
+
+    private static void AddHair(Transform parent)
+    {
+        var hair = Group(parent, "Side-part hair", new Vector3(0, 1.28f, .035f));
+        Round(hair, "Tapered back", new Vector3(0, .072f, -.061f), new Vector3(.367f, .267f, .306f), 0x372C28);
+        Round(hair, "Crown", new Vector3(0, .144f, -.016f), new Vector3(.385f, .226f, .341f), 0x3F3029);
+
+        Round(hair, "Swept fringe", new Vector3(-.059f, .157f, .099f), new Vector3(.267f, .130f, .184f), 0x534038)
+            .localRotation = Quaternion.Euler(-8, -14, 28);
+        Round(hair, "Fringe tip", new Vector3(-.116f, .119f, .120f), new Vector3(.136f, .081f, .117f), 0x4C3931)
+            .localRotation = Quaternion.Euler(-10, -12, 32);
+        Round(hair, "Short side fringe", new Vector3(.110f, .151f, .088f), new Vector3(.164f, .117f, .179f), 0x4B3932)
+            .localRotation = Quaternion.Euler(-5, 12, -25);
+        Round(hair, "Crown sweep", new Vector3(-.045f, .219f, .019f), new Vector3(.146f, .096f, .241f), 0x49372F)
+            .localRotation = Quaternion.Euler(-11, -22, 9);
     }
 
     internal void Pose(float stride, bool petting)
