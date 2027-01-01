@@ -11,7 +11,6 @@ const treatImages = [
   { kind: 'churu', src: packetAsset, alt: '떨어지는 츄르' },
   { kind: 'fish', src: fishAsset, alt: '떨어지는 물고기' },
 ];
-const DRAG_START_PX = 6;
 // 막 멈춰서 아직 자세를 잡지 않은 고양이가 서 있는 걷기 그림
 const STANDING_FRAME = 1;
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -26,7 +25,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const scene = useRef(null);
   const sprite = useRef(null);
   const treats = useRef([]);
-  // 경기장을 누르고 있는 포인터. moved는 탭이 아니라 드래그로 판정됐는지 나타낸다.
+  // 경기장을 마지막으로 누른 포인터. 다른 손가락으로 누르면 그 손가락이 이어받는다.
   const grab = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
@@ -80,41 +79,30 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   }
 
   function press(event) {
-    if (game.result || event.button !== 0 || grab.current?.active) return;
+    if (game.result || event.button !== 0) return;
     const { x, y, width, height } = pointIn(event);
     const reach = sprite.current.offsetWidth * 0.6;
     const onCat = Math.hypot((x - cat.x) * width, (y - cat.y) * height) <= reach;
-    grab.current = {
-      id: event.pointerId, active: true, moved: false, startX: event.clientX, startY: event.clientY,
-      // 고양이를 잡았으면 잡은 지점을 유지하고, 바깥을 눌렀으면 손가락 위치로 데려온다.
-      offsetX: onCat ? x - cat.x : 0, offsetY: onCat ? y - cat.y : 0,
-    };
+    // 고양이를 잡았으면 잡은 지점을 유지하고, 바깥을 눌렀으면 손을 떼기를 기다리지 않고 바로 데려온다.
+    grab.current = { id: event.pointerId, offsetX: onCat ? x - cat.x : 0, offsetY: onCat ? y - cat.y : 0 };
+    if (!onCat) cat.drag(x, y);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function move(event) {
     const held = grab.current;
-    if (!held?.active || held.id !== event.pointerId || game.result) return;
-    if (!held.moved && Math.hypot(event.clientX - held.startX, event.clientY - held.startY) < DRAG_START_PX) return;
-    held.moved = true;
+    if (held?.id !== event.pointerId || game.result) return;
     const { x, y } = pointIn(event);
     cat.drag(x - held.offsetX, y - held.offsetY);
   }
 
   function release(event) {
-    if (grab.current?.id === event.pointerId) grab.current.active = false;
-  }
-
-  function aim(event) {
-    // 드래그를 끝낼 때 따라오는 클릭은 이동 명령이 아니다.
-    if (game.result || event.button !== 0 || grab.current?.active || grab.current?.moved) return;
-    const { x, y } = pointIn(event);
-    cat.aim(x, y);
+    if (grab.current?.id === event.pointerId) grab.current = null;
   }
 
   function steer(event) {
     const direction = directionKeys[event.key];
-    if (!direction || game.result || grab.current?.active) return;
+    if (!direction || game.result || grab.current) return;
     event.preventDefault();
     cat.aim(
       cat.destination.x + direction[0] * 54 / scene.current.clientWidth,
@@ -134,7 +122,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       <div className={`scene churu-scene ${state.result ? '' : 'churu-scene--playing'}`} ref={scene} tabIndex={0}
         aria-label="츄르 경기장. 누르거나 드래그하거나 방향키로 고양이를 움직이세요."
         onPointerDown={press} onPointerMove={move} onPointerUp={release}
-        onPointerCancel={release} onLostPointerCapture={release} onClick={aim} onKeyDown={steer}
+        onPointerCancel={release} onLostPointerCapture={release} onKeyDown={steer}
         style={{
           '--churu-floor': `${CHURU_FLOOR * 100}%`,
         }}>
