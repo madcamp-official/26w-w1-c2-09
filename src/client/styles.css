@@ -193,7 +193,9 @@ h1, h2, p { margin: 0; }
 }
 .mochi-portrait { position: relative; display: block; }
 .mochi-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.arcade-portrait .mochi-portrait {
+.arcade-portrait > img, .arcade-portrait .mochi-portrait {
+  position: relative;
+  object-fit: contain;
   height: 202px;
   width: 202px;
   transform-origin: 50% 90%;
@@ -471,7 +473,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .scratch-marks path:nth-child(2) { animation-delay: .55s; }
 .scratch-marks path:nth-child(3) { animation-delay: .57s; }
 .scratch-marks path:nth-child(4) { animation-delay: .59s; }
-.scene--caught { animation: scene-shake .32s .56s ease-out; }
+.scene--scratch { animation: scene-shake .32s .56s ease-out; }
 /* 걷는 발에 맞춰 몸이 오르내리는 만큼 꼬리도 옮긴다. */
 .cat-walk[data-step="1"] .cat-tail { translate: 0 -1.1%; }
 .cat-walk[data-step="2"] .cat-tail { translate: 0 -2.4%; }
@@ -763,8 +765,9 @@ h1 em { color: var(--accent); font-style: normal; }
   padding: 12px;
   overflow: auto;
   background: #33211872;
-  animation: reveal .22s 1.2s both;
+  animation: reveal .22s .55s both;
 }
+.scene--scratch .result-overlay { animation-delay: 1.2s; }
 .result-card {
   width: min(100%, 350px);
   padding: 17px 20px 15px;
@@ -831,7 +834,7 @@ h1 em { color: var(--accent); font-style: normal; }
   .arcade-board { padding: 15px; }
   .arcade-play { padding-top: 21px; }
   .arcade-portrait { height: 168px; }
-  .arcade-portrait .mochi-portrait { width: 164px; height: 164px; }
+  .arcade-portrait > img, .arcade-portrait .mochi-portrait { width: 164px; height: 164px; }
   .arcade-portrait::before { width: 128px; }
   .arcade-paw--left { left: 10%; }
   .arcade-paw--right { right: 10%; }
@@ -885,7 +888,7 @@ h1 em { color: var(--accent); font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  .result-overlay { animation-delay: 0s; }
+  .result-overlay, .scene--scratch .result-overlay { animation-delay: 0s; }
   .cat-tail { animation: none; background-position: 0 0; }
-  .cat-paw--swipe, .scratch-marks path, .scene--caught { animation: none; }
+  .cat-paw--swipe, .scratch-marks path, .scene--scratch { animation: none; }
 }

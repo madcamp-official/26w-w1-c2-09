@@ -1,0 +1,400 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { BACKGROUND_IDS, CAT_IDS, HAND_COLORS, findPartyMode } from '../game/modes.js';
+import { applyRoundInput, clearRoundInput, createRound, roundPhase, stepRound, stopPlayer, warnCat } from '../game/party.js';
+import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
+import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
+
+const ROOM_CODES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX_ROOMS = 80;
+const TICK_MS = 50;
+const DISCONNECT_MS = 12_000;
+const ROOM_IDLE_MS = 30 * 60_000;
+
+export function installRooms(api, normalizeNickname, saveRanking) {
+  const rooms = new Map();
+
+  function codeForRoom() {
+    let code;
+    do {
+      code = Array.from({ length: 6 }, () => ROOM_CODES[randomInt(ROOM_CODES.length)]).join('');
+    } while (rooms.has(code));
+    return code;
+  }
+
+  function fail(res, status, message) {
+    return res.status(status).json({ message });
+  }
+
+  function identity(room, player) {
+    return { code: room.code, playerId: player.id, token: player.token };
+  }
+
+  function standoffMatch(room) {
+    if (!room.round?.rules.targetPetMs) return null;
+    const first = room.firstHeat;
+    const last = room.round.result;
+    let winners = null;
+    if (first && last) {
+      if (first.winners[0] === last.winners[0]) winners = first.winners;
+      else winners = first.petMs === last.petMs ? [first.sitter, last.sitter]
+        : [first.petMs > last.petMs ? first.sitter : last.sitter];
+    }
+    return { heat: first ? 2 : 1, first, winners };
+  }
+
+  function coopState(round, now) {
+    if (!round?.coop) return null;
+    const coop = round.coop;
+    const score = teamScore(round);
+    if (round.rules.id === 'shared') {
+      return { aim: coop.aim, pressed: coop.pressAt !== null && now - coop.pressAt < 950,
+        touching: coop.touching, lives: coop.lives, score };
+    }
+    return {
+      active: coop.active, receiveMs: Math.max(0, coop.receiveUntil - now),
+      turnMs: Math.max(0, coop.turnUntil - Math.max(now, round.startedAt)),
+      passReady: coop.petMs >= 1_000, passes: coop.passes,
+      multiplier: relayMultiplier(coop), bestStreak: coop.bestStreak, score,
+    };
+  }
+
+  function roomState(room, now, viewer) {
+    const round = room.round;
+    const catViewer = round?.players.some(({ role, id }) => role === 'cat' && id === viewer.id);
+    const hideHands = catViewer && round.rules.targetPetMs;
+    const phase = round ? roundPhase(round, now) : 'waiting';
+    const rules = findPartyMode(room.mode);
+    return {
+      code: room.code, mode: room.mode, character: room.character, background: room.background,
+      hostId: room.hostId, phase, roundId: room.roundId,
+      startedInMs: phase === 'countdown' ? Math.max(0, round.startedAt - now) : 0,
+      remainingMs: round ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
+      cooldownMs: round ? Math.max(0, round.cooldownUntil - now) : 0,
+      cat: round?.cat ?? null, result: round?.result ?? null, rankingSave: round?.rankingSave ?? null,
+      turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
+      coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
+      audience: audienceState(round, viewer.id, now),
+      players: Array.from(room.players.values(), (member) => {
+        const player = round?.players.find(({ id }) => id === member.id);
+        const hand = player?.hand;
+        return {
+          id: member.id, name: member.name, color: member.color, connected: Boolean(member.stream),
+          role: player?.role ?? (member.spectator ? 'spectator' : rules.hasCatPlayer && member.id === room.hostId ? 'cat'
+            : room.mode === 'shared' ? (member.id === room.hostId ? 'guide' : 'press') : 'sitter'),
+          score: Math.floor((player?.score ?? 0) + 0.00001),
+          survived: player?.survived ?? true, stopped: player?.stopped ?? '',
+          touching: !hideHands && (player?.touching ?? false),
+          petMs: player ? Math.floor(player.totalHeldMs) : 0,
+          hand: !hideHands && hand?.down && now - hand.at < 950 && phase !== 'finished'
+            ? { x: hand.x, y: hand.y } : null,
+        };
+      }),
+    };
+  }
+
+  function broadcast(room, now = performance.now()) {
+    for (const player of room.players.values()) {
+      if (player.stream && !player.stream.destroyed && !player.stream.writableEnded && player.stream.writableLength < 32_768) {
+        player.stream.write(JSON.stringify(roomState(room, now, player)) + '\n');
+      }
+    }
+  }
+
+  function electHost(room) {
+    if (room.players.has(room.hostId)) return;
+    room.hostId = Array.from(room.players.values()).find(({ spectator }) => !spectator)?.id
+      ?? room.players.keys().next().value;
+  }
+
+  function dropWaitingPlayer(room, player) {
+    room.players.delete(player.id);
+    if (!room.players.size) rooms.delete(room.code);
+    else electHost(room);
+  }
+
+  function electActiveHost(room) {
+    const host = room.players.get(room.hostId);
+    if (host?.stream && !host.left) return;
+    room.hostId = Array.from(room.players.values()).find(({ stream, left }) => stream && !left)?.id ?? room.hostId;
+  }
+
+  function beginRound(room, members, catId, now) {
+    room.roundId += 1;
+    room.round = createRound(room.mode, members.filter(({ spectator }) => !spectator).map(({ id }, index) => ({
+      id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
+    })), now);
+    room.round.rankingId = randomUUID();
+    for (const member of members) member.seq = -1;
+  }
+
+  function completedEntries(room, round) {
+    const { rules, result, players } = round;
+    const participant = (id) => room.players.get(id)?.name;
+    if (result.reason === 'left' || result.reason === 'cat-left' || players.some(({ stopped }) => stopped === 'left')) {
+      return [];
+    }
+    if (rules.teamGoal) {
+      return [{ key: 'team', division: 'all', name: players.map(({ id }) => participant(id)).join(' · '), score: result.score }];
+    }
+    if (rules.targetPetMs) {
+      if (!room.firstHeat || ['left', 'cat-left'].includes(room.firstHeat.reason)) return [];
+      return [room.firstHeat, result].map(({ sitter, petMs }) =>
+        ({ key: sitter, division: 'all', name: participant(sitter), score: petMs }));
+    }
+    return players.map(({ id, role, score }) => ({
+      key: id, division: rules.hasCatPlayer ? role : 'all',
+      name: participant(id), score: Math.floor(score + 0.00001),
+    }));
+  }
+
+  function persistRanking(room, round) {
+    const entries = completedEntries(room, round);
+    if (!entries.length) {
+      round.rankingSave = 'skipped';
+      return;
+    }
+    round.rankingSave = 'saving';
+    const record = {
+      id: round.rankingId, mode: room.mode, entries,
+      durationMs: Math.max(0, Math.round(round.result.endedAt - round.startedAt)),
+    };
+    async function publish(attempt) {
+      try {
+        await saveRanking(record);
+        round.rankingSave = 'saved';
+      } catch (error) {
+        if (attempt < 3) {
+          setTimeout(() => publish(attempt + 1), 500 * attempt).unref();
+          return;
+        }
+        round.rankingSave = 'failed';
+        console.error('Party ranking save failed', error.code || error.name);
+      }
+      if (room.round === round) broadcast(room);
+    }
+    publish(1);
+  }
+
+  function tickRoom(room, now) {
+    if (!room.round) {
+      let changed = false;
+      for (const player of room.players.values()) {
+        if (!player.stream && now - player.lastSeen > DISCONNECT_MS) {
+          dropWaitingPlayer(room, player);
+          changed = true;
+        }
+      }
+      if (changed) broadcast(room, now);
+      return;
+    }
+
+    if (room.round.result) {
+      const host = room.players.get(room.hostId);
+      if (host?.left || (!host?.stream && now - host?.lastSeen > DISCONNECT_MS)) electActiveHost(room);
+      return;
+    }
+    for (const state of room.round.players) {
+      const member = room.players.get(state.id);
+      if (member.left || (!member.stream && now - member.lastSeen > DISCONNECT_MS)) {
+        stopPlayer(room.round, state, now, 'left');
+      }
+    }
+    stepRound(room.round, now);
+    if (room.round.result) {
+      persistRanking(room, room.round);
+      if (room.players.get(room.hostId)?.left) electActiveHost(room);
+    }
+  }
+
+  const timer = setInterval(() => {
+    const now = performance.now();
+    for (const room of rooms.values()) {
+      if (now - room.lastActive > ROOM_IDLE_MS) {
+        for (const player of room.players.values()) player.stream?.end();
+        rooms.delete(room.code);
+        continue;
+      }
+      const live = room.round && !room.round.result;
+      tickRoom(room, now);
+      if (live || now - room.lastHeartbeat >= 10_000) {
+        room.lastHeartbeat = now;
+        broadcast(room, now);
+      }
+    }
+  }, TICK_MS);
+  timer.unref();
+
+  function addPlayer(room, name, spectator = false) {
+    const used = new Set(Array.from(room.players.values(), ({ color }) => color));
+    const color = HAND_COLORS.findIndex((_, index) => !used.has(index));
+    const player = { id: randomUUID(), token: randomUUID(), name, color, stream: null, lastSeen: performance.now(), seq: -1, left: false, spectator };
+    room.players.set(player.id, player);
+    return player;
+  }
+
+  function roomAuth(req, res, next) {
+    const room = rooms.get(req.params.code?.toUpperCase());
+    if (!room) return fail(res, 404, '방을 찾지 못했어요. 초대 코드를 확인해 주세요.');
+    const auth = req.get('authorization');
+    const player = Array.from(room.players.values()).find(({ token, left }) => !left && auth === 'Bearer ' + token);
+    if (!player) return fail(res, 403, '이 방에 다시 참가해 주세요.');
+    room.lastActive = performance.now();
+    res.locals.room = room;
+    res.locals.player = player;
+    next();
+  }
+
+  api.post('/api/rooms', (req, res) => {
+    const { mode, character, background } = req.body ?? {};
+    const name = normalizeNickname(req.body?.nickname);
+    if (!name) return fail(res, 400, '닉네임은 2~20자로 입력해 주세요.');
+    if (!findPartyMode(mode) || !CAT_IDS.includes(character) || !BACKGROUND_IDS.includes(background)) {
+      return fail(res, 400, '모드와 고양이, 배경을 골라 주세요.');
+    }
+    if (rooms.size >= MAX_ROOMS) return fail(res, 503, '지금은 방이 가득 찼어요. 잠시 후 다시 시도해 주세요.');
+
+    const now = performance.now();
+    const room = {
+      code: codeForRoom(), mode, character, background, players: new Map(),
+      round: null, roundId: 0, firstHeat: null, lastActive: now, lastHeartbeat: now,
+    };
+    const player = addPlayer(room, name);
+    room.hostId = player.id;
+    rooms.set(room.code, room);
+    res.status(201).json(identity(room, player));
+  });
+
+  api.post('/api/rooms/:code/join', (req, res) => {
+    const room = rooms.get(req.params.code.toUpperCase());
+    if (!room) return fail(res, 404, '방을 찾지 못했어요. 초대 코드를 확인해 주세요.');
+    const rules = findPartyMode(room.mode);
+    const spectator = req.body?.spectator === true;
+    if (spectator && !rules.spectatorMin) return fail(res, 409, '관객 난입 방에서 관객으로 참가할 수 있어요.');
+    if (room.round && (!spectator || room.round.result)) {
+      return fail(res, 409, '이미 시작한 방이에요. 방이 대기 상태가 되면 참가할 수 있어요.');
+    }
+    const name = normalizeNickname(req.body?.nickname);
+    if (!name) return fail(res, 400, '닉네임은 2~20자로 입력해 주세요.');
+    if (room.players.size >= rules.max) return fail(res, 409, '방이 가득 찼어요.');
+    const sitters = Array.from(room.players.values()).filter((member) => !member.spectator).length;
+    if (!spectator && sitters >= rules.max - (rules.spectatorMin ?? 0)) {
+      return fail(res, 409, '플레이 자리가 가득 찼어요. 관객으로 참가해 주세요.');
+    }
+    if (spectator && room.players.size - sitters >= rules.max - rules.min) {
+      return fail(res, 409, '관객 자리가 가득 찼어요.');
+    }
+    if (Array.from(room.players.values()).some((member) => member.name.toLowerCase() === name.toLowerCase())) {
+      return fail(res, 409, '이 방에서 이미 쓰는 닉네임이에요.');
+    }
+    const player = addPlayer(room, name, spectator);
+    room.lastActive = performance.now();
+    res.status(201).json(identity(room, player));
+    broadcast(room);
+  });
+
+  api.get('/api/rooms/:code/events', roomAuth, (_req, res) => {
+    const { room, player } = res.locals;
+    const previous = player.stream;
+    player.stream = res;
+    const state = room.round?.players.find(({ id }) => id === player.id);
+    if (state) state.connected = true;
+    previous?.end();
+    res.set({ 'Content-Type': 'application/x-ndjson', 'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store, no-transform' });
+    res.flushHeaders();
+    res.on('close', () => {
+      if (player.stream !== res) return;
+      player.stream = null;
+      player.lastSeen = performance.now();
+      const state = room.round?.players.find(({ id }) => id === player.id);
+      if (state) {
+        state.connected = false;
+        clearRoundInput(room.round, state);
+      }
+      broadcast(room);
+    });
+    broadcast(room);
+  });
+
+  api.post('/api/rooms/:code/command', roomAuth, (req, res) => {
+    const { room, player } = res.locals;
+    const now = performance.now();
+    const { action, color, roundId } = req.body ?? {};
+    const host = room.hostId === player.id;
+    if (action === 'leave') {
+      player.left = true;
+      player.stream?.end();
+      if (!room.round || player.spectator) dropWaitingPlayer(room, player);
+      else tickRoom(room, now);
+    } else if (action === 'color' && !room.round && !player.spectator) {
+      if (!HAND_COLORS[color] || !Number.isInteger(color)
+          || Array.from(room.players.values()).some((member) => member !== player && member.color === color)) {
+        return fail(res, 409, '다른 손 색을 골라 주세요.');
+      }
+      player.color = color;
+    } else if (action === 'host' && host && !room.round && findPartyMode(room.mode).hasCatPlayer) {
+      const next = room.players.get(req.body.playerId);
+      if (!next?.stream) return fail(res, 409, '접속한 참가자에게 고양이 역할을 넘겨 주세요.');
+      room.hostId = next.id;
+    } else if (action === 'start' && host && !room.round) {
+      const rules = findPartyMode(room.mode);
+      const connected = Array.from(room.players.values()).filter((member) => member.stream);
+      const spectatorCount = connected.filter(({ spectator }) => spectator).length;
+      if (connected.length - spectatorCount < rules.min || spectatorCount < (rules.spectatorMin ?? 0)
+          || connected.length !== room.players.size) {
+        return fail(res, 409, '시작하려면 필요한 집사와 관객이 모두 접속해야 해요.');
+      }
+      beginRound(room, connected, rules.hasCatPlayer ? room.hostId : null, now);
+    } else if (action === 'next' && host && room.round?.result && room.round.rules.targetPetMs && !room.firstHeat) {
+      const connected = Array.from(room.players.values()).filter((member) => member.stream && !member.left);
+      if (connected.length !== 2) return fail(res, 409, '두 명이 모두 접속해야 역할을 교대할 수 있어요.');
+      room.firstHeat = room.round.result;
+      beginRound(room, connected, room.firstHeat.sitter, now);
+    } else if (action === 'rematch' && host && room.round?.result) {
+      room.round = null;
+      room.firstHeat = null;
+      for (const member of room.players.values()) {
+        if (member.left || !member.stream) dropWaitingPlayer(room, member);
+      }
+    } else if (action === 'vote' && player.spectator && player.stream && roundId === room.roundId && room.round) {
+      tickRoom(room, now);
+      if (!voteAudience(room.round, player.id, req.body.effect, req.body.heat, now)) {
+        return fail(res, 409, '지금은 투표할 수 없어요.');
+      }
+    } else if (action === 'pass' && room.round?.rules.id === 'relay' && roundId === room.roundId && player.stream) {
+      tickRoom(room, now);
+      const state = room.round.players.find(({ id }) => id === player.id);
+      if (!passRelay(room.round, state, now)) {
+        return fail(res, 409, '내 차례에 1초 이상 쓰다듬고 손을 뗀 뒤 넘겨 주세요.');
+      }
+    } else if ((action === 'warn' || action === 'fake') && roundId === room.roundId
+        && room.round?.players.some(({ id, role }) => role === 'cat' && id === player.id)) {
+      tickRoom(room, now);
+      if (!warnCat(room.round, now, action === 'fake')) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
+    } else {
+      return fail(res, 409, '지금은 할 수 없는 동작이에요.');
+    }
+    broadcast(room, now);
+    res.status(204).end();
+  });
+
+  api.post('/api/rooms/:code/input', roomAuth, (req, res) => {
+    const { room, player } = res.locals;
+    const { x, y, seq, down, roundId } = req.body ?? {};
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1
+        || !Number.isSafeInteger(seq) || seq < 0 || typeof down !== 'boolean') {
+      return fail(res, 400, '손 위치를 확인해 주세요.');
+    }
+    const now = performance.now();
+    const round = room.round;
+    if (round && !round.result && now >= round.startedAt && roundId === room.roundId && seq > player.seq && player.stream) {
+      tickRoom(room, now);
+      if (round.result) broadcast(room, now);
+      player.seq = seq;
+      const state = round.players.find(({ id }) => id === player.id);
+      if (state?.survived && !round.result) {
+        applyRoundInput(round, state, { x, y }, down, now);
+      }
+    }
+    res.status(204).end();
+  });
+}

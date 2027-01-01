@@ -29,12 +29,16 @@ export class CatWalk {
     const movement = nextOffset - this.offset;
     this.offset = nextOffset;
 
-    if (Math.abs(movement) > 0.04) this.direction = Math.sign(movement);
-    const remainingAngle = (this.direction === 1 ? 0 : 180) - this.angle;
-    this.angle += Math.sign(remainingAngle) * Math.min(Math.abs(remainingAngle), 180 * time / TURN_MS);
-
-    const stride = Math.max(25, catWidth * 0.2);
-    this.distance = (this.distance + Math.abs(movement)) % stride;
-    this.frame = Math.floor(this.distance / stride * FRAME_COUNT);
+    advanceCatGait(this, movement, Math.abs(movement), time, catWidth);
   }
+}
+
+export function advanceCatGait(gait, horizontal, distance, time, catWidth) {
+  if (Math.abs(horizontal) > 0.04) gait.direction = Math.sign(horizontal);
+  const remainingAngle = (gait.direction === 1 ? 0 : 180) - gait.angle;
+  gait.angle += Math.sign(remainingAngle) * Math.min(Math.abs(remainingAngle), 180 * time / TURN_MS);
+
+  const stride = Math.max(25, catWidth * 0.2);
+  gait.distance = (gait.distance + distance) % stride;
+  gait.frame = Math.floor(gait.distance / stride * FRAME_COUNT);
 }

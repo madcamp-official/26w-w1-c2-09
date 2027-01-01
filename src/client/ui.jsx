@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CircleAlert, Hand, Move, PawPrint, RotateCcw, Timer, Trophy, X } from 'lucide-react';
-import { MochiPortrait } from './Playfield.jsx';
+import { MochiPortrait } from './CatSprites.jsx';
+import { formatRankScore, rankingUnit } from '../game/rankings.js';
 
 const format = (value) => value.toLocaleString('ko-KR');
 const pad = (value) => String(value).padStart(2, '0');
@@ -50,12 +51,12 @@ export function Steps() {
   );
 }
 
-export function PersonalBest({ nickname, best }) {
+export function PersonalBest({ nickname, best, mode }) {
   return (
     <section className="side-card personal">
       <div className="personal-copy">
         <div className="card-label"><Trophy size={15} /> 내 최고 기록</div>
-        <div className="personal-score">{best == null ? '—' : <>{format(best)}<span>점</span></>}</div>
+        <div className="personal-score">{best == null ? '—' : <>{formatRankScore(best, mode)}<span>{rankingUnit(mode)}</span></>}</div>
         <div className="personal-caption">{nickname}님의 기록</div>
       </div>
       <MochiPortrait className="personal-mochi" />
@@ -63,7 +64,7 @@ export function PersonalBest({ nickname, best }) {
   );
 }
 
-export function Rankings({ list, loading, error, onRetry, limit, nickname }) {
+export function Rankings({ list, loading, error, onRetry, limit, nickname, mode, division, title }) {
   if (loading) return <p className="rank-empty" role="status">랭킹을 불러오는 중…</p>;
   if (error) return <p className="rank-empty" role="status">{error} <button className="text-button" onClick={onRetry}>다시 시도</button></p>;
   if (!list.length) {
@@ -76,7 +77,7 @@ export function Rankings({ list, loading, error, onRetry, limit, nickname }) {
     );
   }
   return (
-    <ol className="rank-list" aria-label="모찌 랭킹">
+    <ol className="rank-list" aria-label={`${title} 랭킹`}>
       {list.slice(0, limit).map((item) => {
         const mine = item.nickname.toLowerCase() === nickname?.toLowerCase();
         return (
@@ -86,7 +87,7 @@ export function Rankings({ list, loading, error, onRetry, limit, nickname }) {
               <span className="rank-name">{item.nickname}{mine && <span className="rank-me">나</span>}</span>
               <time className="rank-time" dateTime={item.endedAt}>{formatPlayedAt(item.endedAt)}</time>
             </span>
-            <strong>{format(item.score)}<span>점</span></strong>
+            <strong>{formatRankScore(item.score, mode)}<span>{rankingUnit(mode, division)}</span></strong>
           </li>
         );
       })}
@@ -97,7 +98,7 @@ export function Rankings({ list, loading, error, onRetry, limit, nickname }) {
 export function RankingPreview({ ranking, nickname, onOpen, limit }) {
   return (
     <section className="side-card ranking-preview">
-      <div className="side-card-heading"><h2><Trophy size={19} /> 모찌 랭킹</h2></div>
+      <div className="side-card-heading"><h2><Trophy size={19} /> {ranking.title} 랭킹</h2></div>
       <Rankings {...ranking} nickname={nickname} limit={limit} />
       <button className="rank-link" onClick={onOpen}>전체 랭킹 보기 <ArrowRight size={15} /></button>
     </section>
@@ -105,19 +106,28 @@ export function RankingPreview({ ranking, nickname, onOpen, limit }) {
 }
 
 export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, startError }) {
+  const nap = record.mode.id === 'lullaby';
+  const churu = record.mode.id === 'treat';
+  const napTitle = record.reason === 'asleep' ? '고양이가 잠들었어요!' : '낮잠 시간이 끝났어요';
+  const title = nap ? napTitle : churu ? '츄르를 놓쳤어요!' : record.reason === 'time' ? '30초가 끝났어요!'
+    : record.reason === 'tiger' ? '호랑이에게 닿았어요!'
+      : record.reason === 'clear' ? '5단계 통과!' : `${record.character.name}한테 들켰어요!`;
   return (
     <div className="result-overlay">
       <section className="result-card" aria-label="게임 결과">
         <span className="result-paw"><PawPrint size={24} /></span>
-        <h2>모찌한테 들켰어요!</h2>
-        <p>{record.nickname}님은 {record.stage}단계까지 도전했어요.</p>
+        <h2>{title}</h2>
+        <p>{nap ? `${record.character.name}의 낮잠 도전` : churu ? '츄르가 바닥에 닿았어요.' : `${record.nickname}님은 ${record.stage}단계까지 도전했어요.`}</p>
         <dl className="result-scores">
-          <div><dt>이번 점수</dt><dd>{format(record.score)}<span>점</span></dd></div>
+          <div><dt>{nap ? '최고 잠들기' : '이번 점수'}</dt><dd>{format(record.score)}<span>{nap ? '%' : '점'}</span></dd></div>
           <div><dt>내 최고 기록</dt>
-            <dd>{record.best == null ? '—' : <>{format(record.best)}<span>점</span></>}</dd></div>
+            <dd>{record.best == null ? '—' : <>{formatRankScore(record.best, record.mode.id)}<span>{rankingUnit(record.mode.id)}</span></>}</dd></div>
+          {(record.mode.targetStage || nap) && <div><dt>걸린 시간</dt><dd>{(record.elapsed / 1_000).toFixed(2)}<span>초</span></dd></div>}
+          {churu && <div><dt>잡은 츄르</dt><dd>{record.treats}<span>개</span></dd></div>}
         </dl>
         {record.save === 'saving' && <p role="status" className="result-status">점수를 저장하고 있어요…</p>}
-        {record.save === 'saved' && <p role="status" className="result-status">점수를 저장했어요.</p>}
+        {record.save === 'saved' && <p role="status" className="result-status">기록을 저장했어요.</p>}
+        {record.save === 'ineligible' && <p className="result-status">5단계를 통과하면 완주 시간이 랭킹에 올라가요.</p>}
         {record.save === 'failed' && <p role="alert" className="form-error">{record.error} <button className="text-button" onClick={onSave}>저장 다시 시도</button></p>}
         {startError && <p role="alert" className="form-error">{startError}</p>}
         <button className="button button-primary result-retry" onClick={onRetry} disabled={busy}>
