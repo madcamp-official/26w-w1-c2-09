@@ -5,6 +5,7 @@ internal sealed class ChaseCamera
     private const float Radius = .16f;
     private const float Distance = 3.35f;
     private readonly Transform target;
+    private readonly float pivotHeight;
     private readonly Transform camera;
     private readonly Camera view;
     private float yaw;
@@ -13,9 +14,10 @@ internal sealed class ChaseCamera
     private bool dragging;
     private Vector3 lastPointer;
 
-    internal ChaseCamera(Transform parent, Transform target)
+    internal ChaseCamera(Transform parent, Transform target, float pivotHeight = 1.13f)
     {
         this.target = target;
+        this.pivotHeight = pivotHeight;
         view = new GameObject("Third person camera").AddComponent<Camera>();
         camera = view.transform;
         camera.SetParent(parent, false);
@@ -65,7 +67,7 @@ internal sealed class ChaseCamera
 
     internal void Follow(float seconds)
     {
-        var pivot = target.position + Vector3.up * 1.13f;
+        var pivot = target.position + Vector3.up * pivotHeight;
         var arm = Quaternion.Euler(pitch, yaw, 0) * (Vector3.back * Distance);
         arm.y = Mathf.Min(arm.y, ChaseRoom.Height - Radius - .12f - pivot.y);
         float room = arm.magnitude;

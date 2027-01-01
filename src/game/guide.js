@@ -1,7 +1,7 @@
 import { TREATS } from './churu.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { LULLABY_MS } from './lullaby.js';
-import { findPartyMode, findSoloMode } from './modes.js';
+import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 
 const { timed, hearts, sprint } = Object.fromEntries(['timed', 'hearts', 'sprint'].map((id) => [id, findSoloMode(id)]));
 const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
@@ -10,8 +10,16 @@ const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
 
 // 게임 방법 창에 모드별로 보여줄 규칙. 모드를 추가하면 여기에도 같은 id로 적는다.
 export const MODE_GUIDE = {
+  [CHASE_VERSUS]: [
+    '두 사람이 모이면 시작해요. 방장이 고양이를 맡고, 대기실에서 상대에게 고양이 역할을 넘길 수 있어요.',
+    '고양이와 집사 모두 방향키로 이동해요. 우클릭 드래그나 트랙패드 두 손가락으로 내 시점을 돌려요.',
+    '이동 중 Shift로 달리면 체력이 줄어요. Shift를 떼면 천천히 회복돼요.',
+    '집사는 모찌 가까이에서 멈추고 Space를 눌러 한 번 잡으면 바로 이겨요.',
+    '고양이는 60초 동안 한 번도 잡히지 않으면 이겨요.',
+  ],
   chase: [
     '방향키로 이동해요. 우클릭 드래그나 트랙패드 두 손가락으로 시점을 바꿀 수 있어요.',
+    '이동 중 Shift로 달리면 체력이 줄어요. Shift를 떼면 천천히 회복돼요.',
     '모찌가 화면 밖에 있으면 화살표를 따라가세요. 노란 표시는 모찌가 숨을 고르는 위치예요.',
     '모찌 근처에서 멈추고 Space를 새로 눌러 쓰다듬어요. 모찌가 달아난 뒤에는 키를 뗐다가 다시 눌러야 해요.',
     '60초 동안 실제로 쓰다듬은 시간에 비례해 초당 10점을 받아요. 점수는 결과 화면에 표시돼요.',
@@ -137,6 +145,11 @@ export const MODE_SUMMARY = {
     '방향키로 따라가요',
     '가까이서 Space로 쓰담',
     '60초 동안 점수 모으기',
+  ],
+  [CHASE_VERSUS]: [
+    '고양이와 집사를 한 명씩 맡아요',
+    '집사는 Space로 모찌를 한 번 잡으면 승리',
+    '고양이는 60초 동안 도망치면 승리',
   ],
   duel: [
     `${duel.seconds}초 동안 쓰다듬어요`,

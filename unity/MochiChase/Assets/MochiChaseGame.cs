@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public sealed class MochiChaseGame : MonoBehaviour
+public sealed partial class MochiChaseGame : MonoBehaviour
 {
     private const double RoundSeconds = 60;
     private const float MaxMovementStep = .1f;
@@ -16,6 +16,9 @@ public sealed class MochiChaseGame : MonoBehaviour
     private const float WalkSpeed = 2.4f;
     private const float RunSpeed = 5.0f;
     private const float SitterSpeed = 3.5f;
+    private const float SprintMultiplier = 1.5f;
+    private const float SprintSeconds = 3f;
+    private const float RecoverSeconds = 6f;
     private const int PointsPerSecond = 10;
 
     private enum CatState { Walking, Fleeing, Resting }
@@ -33,6 +36,7 @@ public sealed class MochiChaseGame : MonoBehaviour
     private ChaseCamera chaseCamera;
     private float sitterPhase;
     private float catPhase;
+    private float sitterStamina;
     private Font font;
     private System.Random random;
     private CatState state;
@@ -68,11 +72,17 @@ public sealed class MochiChaseGame : MonoBehaviour
         sitter.stepOffset = 0;
         sitter.minMoveDistance = 0;
         sitterModel = new SitterModel(sitter.transform);
-        chaseCamera = new ChaseCamera(transform, sitter.transform);
         mochi = new GameObject("Mochi").transform;
         mochi.SetParent(transform, false);
         catModel = new MochiModel(mochi);
         font = Resources.Load<Font>("NanumGothic-Regular");
+        ReadPartyRole();
+        chaseCamera = playingCat ? new ChaseCamera(transform, mochi, .65f) : new ChaseCamera(transform, sitter.transform);
+        if (partyMode)
+        {
+            StartPartyView();
+            return;
+        }
         ResetRound();
         if (!Application.isFocused) PauseRound();
     }
@@ -92,6 +102,7 @@ public sealed class MochiChaseGame : MonoBehaviour
         lastDestination = -1;
         rests = escapeLegsLeft = 0;
         elapsed = petSeconds = 0;
+        sitterStamina = 1;
         sitterPhase = catPhase = 0;
         chaseCamera.ResetView();
         countdown = 3;
@@ -103,6 +114,11 @@ public sealed class MochiChaseGame : MonoBehaviour
 
     private void Update()
     {
+        if (partyMode)
+        {
+            UpdatePartyView();
+            return;
+        }
         if (paused || finished)
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -137,10 +153,12 @@ public sealed class MochiChaseGame : MonoBehaviour
         var direction = chaseCamera.MoveDirection((right ? 1 : 0) - (left ? 1 : 0), (up ? 1 : 0) - (down ? 1 : 0));
         bool freshPress = spaceArmed && Input.GetKeyDown(KeyCode.Space);
         spaceArmed = !space;
-        AdvanceRound(dt, direction, moving, space, freshPress);
+        AdvanceRound(dt, direction, moving, space, freshPress, ShiftHeld());
     }
 
-    private void AdvanceRound(double dt, Vector3 direction, bool moving, bool space, bool freshPress)
+    private static bool ShiftHeld() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+
+    private void AdvanceRound(double dt, Vector3 direction, bool moving, bool space, bool freshPress, bool sprint)
     {
         double now = System.Math.Min(RoundSeconds, elapsed + dt);
         if (petting)
@@ -169,10 +187,14 @@ public sealed class MochiChaseGame : MonoBehaviour
 
         // The clock follows real time, while a slow frame cannot teleport either character.
         var movementSeconds = (float)System.Math.Min(now - elapsed, MaxMovementStep);
+        if (!sprint) sitterStamina = Mathf.Min(1, sitterStamina + (float)(now - elapsed) / RecoverSeconds);
         var sitterBefore = sitter.transform.position;
         if (direction.sqrMagnitude > 0)
         {
-            sitter.Move(direction * (SitterSpeed * movementSeconds));
+            var sprintSeconds = sprint ? Mathf.Min(movementSeconds, sitterStamina * SprintSeconds) : 0;
+            sitterStamina = Mathf.Max(0, sitterStamina - sprintSeconds / SprintSeconds);
+            var movement = movementSeconds + sprintSeconds * (SprintMultiplier - 1);
+            sitter.Move(direction * (SitterSpeed * movement));
             var heading = Quaternion.LookRotation(direction);
             sitter.transform.rotation = Quaternion.RotateTowards(sitter.transform.rotation, heading, 1080 * movementSeconds);
         }
@@ -335,6 +357,11 @@ public sealed class MochiChaseGame : MonoBehaviour
 
     private void PauseRound()
     {
+        if (partyMode)
+        {
+            ReleasePartyInput();
+            return;
+        }
         if (!sitter || finished || paused) return;
         paused = true;
         ClearInput();
@@ -356,7 +383,7 @@ public sealed class MochiChaseGame : MonoBehaviour
 
     public void OrbitFromBrowser(string deltas)
     {
-        if (chaseCamera == null || paused || finished) return;
+        if (chaseCamera == null || paused || finished || partyInputPaused) return;
         var axes = deltas.Split(' ');
         if (axes.Length != 2 ||
             !float.TryParse(axes[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float horizontal) ||
@@ -369,7 +396,8 @@ public sealed class MochiChaseGame : MonoBehaviour
     private void DrawMochiIndicator()
     {
         bool resting = state == CatState.Resting;
-        var target = mochi.position + Vector3.up * (resting ? 1.12f : .55f);
+        var target = playingCat ? sitter.transform.position + Vector3.up * 1.15f
+            : mochi.position + Vector3.up * (resting ? 1.12f : .55f);
         var viewport = chaseCamera.Project(target);
         var screen = new Vector2(viewport.x * 880, (1 - viewport.y) * 550);
         var center = new Vector2(440, 275);
@@ -391,7 +419,7 @@ public sealed class MochiChaseGame : MonoBehaviour
         label.normal.textColor = resting ? new Color32(255, 216, 136, 255) : Color.white;
         var info = new Rect(screen.x - 68, screen.y - 15, 136, 30);
         GUI.Box(info, "");
-        GUI.Label(info, resting ? "숨 고르는 곳" : "모찌", label);
+        GUI.Label(info, playingCat ? "집사" : resting ? "숨 고르는 곳" : "모찌", label);
         if (showArrow)
         {
             var tip = screen + direction * 35;
@@ -447,10 +475,16 @@ public sealed class MochiChaseGame : MonoBehaviour
         GUI.skin.font = font;
         GUI.skin.label.fontSize = 17;
         GUI.skin.button.fontSize = 17;
+        if (partyMode)
+        {
+            DrawPartyHud();
+            return;
+        }
         GUI.Box(new Rect(18, 12, 844, 52), "");
         GUI.Label(new Rect(34, 25, 220, 29), $"남은 시간  {System.Math.Ceiling(RoundSeconds - elapsed)}초");
         GUI.Label(new Rect(264, 25, 200, 29), $"쓰다듬기  {petSeconds:0.00}초");
         GUI.Label(new Rect(482, 25, 186, 29), $"점수  {petSeconds * PointsPerSecond:0.00}점");
+        DrawStamina(new Rect(624, 25, 90, 26), sitterStamina);
         if (!paused && !finished && GUI.Button(new Rect(727, 23, 118, 29), "일시정지")) PauseRound();
 
         if (finished || paused || countdown > 0)
@@ -479,5 +513,18 @@ public sealed class MochiChaseGame : MonoBehaviour
             GUI.Label(new Rect(34, 501, 440, 30), hint);
 
         }
+    }
+
+    private static void DrawStamina(Rect bar, float fraction)
+    {
+        fraction = Mathf.Clamp01(fraction);
+        var oldColor = GUI.color;
+        GUI.color = new Color32(69, 61, 58, 255);
+        GUI.DrawTexture(bar, Texture2D.whiteTexture);
+        GUI.color = fraction > .25f ? new Color32(49, 119, 84, 255) : new Color32(156, 85, 42, 255);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * fraction, bar.height), Texture2D.whiteTexture);
+        GUI.color = oldColor;
+        var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14 };
+        GUI.Label(bar, $"체력 {Mathf.RoundToInt(fraction * 100)}%", label);
     }
 }

@@ -19,7 +19,9 @@
     const loadingMessage = document.querySelector('#status');
     const loader = document.createElement('script');
     const build = 'Build/';
+    const partyMode = window.parent !== window && ['?party=cat', '?party=sitter'].includes(location.search);
     let instance;
+    let sceneReady = false;
     let lostFocus = false;
     let orbitFrame = 0;
     let orbitX = 0;
@@ -32,6 +34,20 @@
     }
     window.addEventListener('blur', pause);
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    if (partyMode) {
+      window.addEventListener('mochi-unity-ready', () => {
+        sceneReady = true;
+        if (instance) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
+      });
+      window.addEventListener('mochi-unity-input', ({ detail }) => {
+        window.parent.postMessage({ type: 'mochi-chase-input', ...detail }, location.origin);
+      });
+      window.addEventListener('message', (event) => {
+        if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'mochi-chase-state') return;
+        instance?.SendMessage('Mochi Chase', 'ApplyPartyState', JSON.stringify(event.data));
+      });
+      window.addEventListener('focus', () => canvas.focus({ preventScroll: true }));
+    }
     canvas.addEventListener('pointerdown', (event) => {
       canvas.focus({ preventScroll: true });
       if (event.button === 2) canvas.setPointerCapture(event.pointerId);
@@ -59,7 +75,10 @@
         event.preventDefault();
       }
     });
-    function showError() { loadingMessage.textContent = 'Unity 게임을 불러오지 못했어요.'; }
+    function showError() {
+      loadingMessage.textContent = 'Unity 게임을 불러오지 못했어요.';
+      if (partyMode) window.parent.postMessage({ type: 'mochi-chase-error' }, location.origin);
+    }
     loader.src = build + '{{{ LOADER_FILENAME }}}';
     loader.onerror = showError;
     loader.onload = async () => {
@@ -74,6 +93,7 @@
           productVersion: '0.4',
         });
         loadingMessage.hidden = true;
+        if (partyMode && sceneReady) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);
         if (lostFocus || document.hidden) pause();
         else canvas.focus({ preventScroll: true });
       } catch {

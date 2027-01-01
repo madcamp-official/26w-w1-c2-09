@@ -14,6 +14,8 @@ export const SOLO_MODES = [
 
 export const RANKED_SOLO_MODES = SOLO_MODES.filter(({ direct }) => !direct);
 
+export const CHASE_VERSUS = 'chase-versus';
+
 export const PARTY_MODES = [
   { id: 'duel', name: '1:1 쓰담 대결', cat: 'mochi', detail: '같은 고양이를 쓰다듬고, 35초 안에 더 높은 점수를 내세요.', min: 2, max: 2, seconds: 35 },
   { id: 'relay', name: '릴레이 쓰담', cat: 'siamese', detail: '차례대로 1초씩 쓰다듬고 손을 넘기세요. 45초 안에 팀 점수 180점에 도전해요.',
@@ -27,7 +29,11 @@ export const PARTY_MODES = [
     min: 2, max: 8, seconds: 36, spectatorMin: 1 },
   { id: 'standoff', name: '1:1 역할 교대전', cat: 'siamese', detail: '고양이와 집사를 번갈아 맡아요. 집사는 60초 안에 20초를 쓰다듬어요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, targetPetMs: 20_000, turnLimit: 5, fakeLimit: 3 },
+  { id: CHASE_VERSUS, name: '모찌 술래잡기', cat: 'mochi', detail: '집사는 모찌를 한 번 잡으면 승리해요. 모찌는 60초 동안 도망치면 승리해요.',
+    min: 2, max: 2, seconds: 60, hasCatPlayer: true, ranked: false },
 ];
+
+export const RANKED_PARTY_MODES = PARTY_MODES.filter(({ ranked }) => ranked !== false);
 
 export const BACKGROUND_IDS = ['living-room', 'white-bedroom', 'woods', 'cafe', 'sunroom', 'moonroom'];
 export const findSoloMode = (id) => SOLO_MODES.find((mode) => mode.id === id) ?? SOLO_MODES[0];

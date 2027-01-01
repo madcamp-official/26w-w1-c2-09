@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleHelp, Copy, Hand, PawPrint, RotateCcw, Zap } from 'lucide-react';
-import { AUDIENCE_EFFECTS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
+import { AUDIENCE_EFFECTS, CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
+import { PartyChaseArena } from './MochiChase.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
 import handAsset from '../assets/hand-back.webp';
 
@@ -33,6 +34,7 @@ function PartyEntry({
   const [error, setError] = useState('');
   const working = useRef(false);
   const mode = findPartyMode(modeId);
+  const chase = modeId === CHASE_VERSUS;
 
   async function enter(event) {
     event.preventDefault();
@@ -49,7 +51,7 @@ function PartyEntry({
     try {
       const session = joining
         ? await partyRequest('/' + encodeURIComponent(code) + '/join', { nickname: name, spectator: spectate })
-        : await partyRequest('', { nickname: name, mode: modeId, background });
+        : await partyRequest('', { nickname: name, mode: modeId, background: chase ? 'living-room' : background });
       onEnter(session);
     } catch (error) {
       setError(error.message);
@@ -84,7 +86,7 @@ function PartyEntry({
   }
 
   return (
-    <GameIntro {...(joining ? { title: '코드로 참가' } : { mode, background })}
+    <GameIntro {...(joining ? { title: '코드로 참가' } : { mode, background: chase ? 'living-room' : background })}
       onBack={() => open(null)} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={enter}>
         <div className="catalog-field">
@@ -106,7 +108,7 @@ function PartyEntry({
               관객으로 참가 · 관객 난입 모드
             </label>}
           </>
-        ) : <GamePreferences backgroundId={background} onBackgroundChange={onBackgroundChange} />}
+        ) : !chase && <GamePreferences backgroundId={background} onBackgroundChange={onBackgroundChange} />}
         {(error || notice) && <p role="alert" className="form-error">{error || notice}</p>}
         <div className="intro-buttons">
           <button className="intro-start" disabled={busy}>
@@ -114,7 +116,7 @@ function PartyEntry({
           </button>
           {!joining && <>
             <button type="button" className="intro-link" onClick={() => onHelp(modeId)}>게임 방법</button>
-            <button type="button" className="intro-link" disabled={busy} onClick={() => onRank(modeId)}>랭킹</button>
+            {mode.ranked !== false && <button type="button" className="intro-link" disabled={busy} onClick={() => onRank(modeId)}>랭킹</button>}
           </>}
         </div>
       </form>}
@@ -180,7 +182,7 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
           </select>
         </label>
       )}
-      {mine?.role === 'sitter' && (
+      {mine?.role === 'sitter' && room.mode !== CHASE_VERSUS && (
         <fieldset className="party-palette" disabled={!canAct}>
           <legend>손 색</legend>
           {HAND_COLORS.map(({ name }, index) => (
@@ -479,6 +481,25 @@ function PartyArena({ room, me, sendInput, command, connected }) {
 }
 
 function PartyResult({ room, me, command, connected, leave, onRank }) {
+  if (room.mode === CHASE_VERSUS) {
+    const { reason, winner } = room.result;
+    const winningPlayer = room.players.find(({ role }) => role === winner);
+    return (
+      <div className="party-result">
+        <span className="result-paw"><PawPrint size={26} /></span>
+        <h2>술래잡기 결과</h2>
+        {reason === 'left' && <p>한 명이 나가서 경기가 종료됐어요.</p>}
+        {reason === 'load-timeout' && <p>두 사람의 게임 화면이 제시간에 준비되지 않았어요.</p>}
+        {winningPlayer && <p className="party-winner">{winner === 'cat' ? '고양이 승리' : '집사 승리'} · {winningPlayer.name}</p>}
+        <PlayerList players={room.players} me={me} hostId={room.hostId} />
+        <div className="party-result-actions">
+          {room.hostId === me && <button className="button button-primary" disabled={!connected}
+            onClick={() => command('rematch')}><RotateCcw size={16} /> 다시 대기실</button>}
+          <button className="button" onClick={leave}>방 나가기</button>
+        </div>
+      </div>
+    );
+  }
   const ordered = [...room.players].sort((a, b) => Number(a.role === 'cat') - Number(b.role === 'cat') || b.score - a.score);
   const names = (ids) => ids.map((id) => room.players.find((player) => player.id === id)?.name).filter(Boolean).join(', ');
   const { winners, survivors, last, reason } = room.result;
@@ -605,7 +626,10 @@ export function Party({
           {error && <p role="alert" className="form-error">{error}</p>}
           {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={onHelp} />}
           {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
-            <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
+            room.mode === CHASE_VERSUS
+              ? <PartyChaseArena key={room.roundId} room={room} me={session.playerId}
+                sendInput={sendInput} command={command} connected={connected} />
+              : <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
           )}
           {room?.phase === 'finished' && <PartyResult onRank={onRank} room={room} me={session.playerId} command={command}
             connected={connected} leave={leave} />}

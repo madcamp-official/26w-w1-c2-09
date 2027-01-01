@@ -9,7 +9,7 @@ import { StartScreen } from './StartScreen.jsx';
 import { Party } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
 import { findCharacter } from './characters.js';
-import { PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
+import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
 import { GameGuide } from './GameGuide.jsx';
 import { PersonalBest, RankingPreview, Rankings, ResultCard } from './ui.jsx';
@@ -302,8 +302,8 @@ export function App() {
                   setRankingDivision('sitter');
                 }}>
                   <optgroup label="혼자 하기">{RANKED_SOLO_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
-                  {PARTY_MODES.length > 0 && <optgroup label="함께하기">
-                    {PARTY_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                  {RANKED_PARTY_MODES.length > 0 && <optgroup label="함께하기">
+                    {RANKED_PARTY_MODES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                   </optgroup>}
                 </select>
               </div>
