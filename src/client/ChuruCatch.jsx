@@ -21,7 +21,6 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   const [rest] = useState(() => new CatRest(performance.now()));
   const [state, setState] = useState(() => game.snapshot(performance.now()));
   const [actor, setActor] = useState({ frame: cat.frame, angle: cat.angle, destination: null, pose: 'sit' });
-  const cabinet = useRef(null);
   const scene = useRef(null);
   const sprite = useRef(null);
   const treats = useRef([]);
@@ -36,14 +35,17 @@ export function ChuruCatch({ character, background, onFinish, children }) {
     sprite.current.style.translate = `calc(${cat.x * clientWidth}px - 50%) calc(${cat.y * clientHeight}px - 50%)`;
   }, [cat]);
 
-  useLayoutEffect(placeCat, [placeCat]);
-
-  useLayoutEffect(() => {
-    const { top, bottom } = cabinet.current.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight) {
-      cabinet.current.scrollIntoView({ block: 'start' });
-    }
+  const placeTreat = useCallback((packet) => {
+    const { clientWidth, clientHeight } = scene.current;
+    treatImages.forEach(({ kind }, index) => {
+      const { style } = treats.current[index];
+      const falling = packet?.kind === kind;
+      style.visibility = falling ? 'visible' : 'hidden';
+      if (falling) style.translate = `calc(${packet.x * clientWidth}px - 50%) calc(${packet.y * clientHeight}px - 50%)`;
+    });
   }, []);
+
+  useLayoutEffect(placeCat, [placeCat]);
 
   useEffect(() => {
     let animationFrame;
@@ -59,6 +61,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       placeCat();
 
       const latest = game.snapshot(now, cat, width, height, catWidth);
+      placeTreat(latest.packet);
       const { frame, angle } = cat;
       const destination = frame === null || cat.following ? null : cat.destination;
       // 손에 잡혀 있는 동안에는 쉬는 자세로 바꾸지 않는다.
@@ -66,15 +69,14 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       setActor((previous) => previous.frame === frame && previous.angle === angle
         && previous.destination === destination && previous.pose === pose
         ? previous : { frame, angle, destination, pose });
-      setState((previous) => previous.packet === latest.packet && previous.bonus === latest.bonus
-        && previous.result === latest.result ? previous : latest);
+      setState((previous) => previous.bonus === latest.bonus && previous.result === latest.result ? previous : latest);
       if (latest.result) finish.current(latest.result);
       else animationFrame = requestAnimationFrame(draw);
     }
 
     animationFrame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animationFrame);
-  }, [game, cat, rest, placeCat]);
+  }, [game, cat, rest, placeCat, placeTreat]);
 
   // 길게 누르기 같은 휴대폰 기본 동작이 드래그를 끊지 않게 한다. React의 터치 이벤트는 passive라 직접 등록한다.
   useEffect(() => {
@@ -132,7 +134,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
   }
 
   return (
-    <section className="game-cabinet churu-cabinet" ref={cabinet} aria-labelledby="churu-title">
+    <section className="game-cabinet churu-cabinet" aria-labelledby="churu-title">
       <header className="game-toolbar">
         <h1 className="game-location" id="churu-title"><span><Fish size={17} aria-hidden="true" /></span> 츄르 줍기</h1>
         <dl className="game-stats" aria-label="게임 현황">
@@ -154,7 +156,6 @@ export function ChuruCatch({ character, background, onFinish, children }) {
           <img key={kind} ref={(image) => { treats.current[index] = image; }} className="churu-packet" src={src} alt={alt} draggable="false"
             style={{
               height: `max(${TREATS[kind].minHeight}px, ${TREATS[kind].height * 100}%)`, aspectRatio: TREATS[kind].aspect,
-              ...(state.packet?.kind === kind ? position(state.packet) : { visibility: 'hidden' }),
             }} />
         ))}
         {actor.destination && !state.result && <span className="churu-destination" aria-hidden="true"

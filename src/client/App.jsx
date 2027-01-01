@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Gamepad2, PawPrint, Trophy, Users } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { LullabyGame } from './Lullaby.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
@@ -47,13 +47,16 @@ export function App() {
   const [rankingMode, setRankingMode] = useState('classic');
   const [rankingDivision, setRankingDivision] = useState('sitter');
   const [partyMode, setPartyMode] = useState(null);
+  const [partyVisit, setPartyVisit] = useState(0);
   const [run, setRun] = useState(null);
   const [record, setRecord] = useState(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
-  const [characterId, setCharacterId] = useState('mochi');
   const [modeId, setModeId] = useState('classic');
+  // 타이틀 화면을 열어 둔 게임. 없으면 게임 목록을 보여준다.
+  const [introId, setIntroId] = useState(null);
   const [backgroundId, setBackgroundId] = useState(loadBackground);
+  const board = useRef(null);
   const runCounter = useRef(0);
   const rankingsRequest = useRef(0);
   const startingRef = useRef(false);
@@ -94,6 +97,14 @@ export function App() {
     return () => { active = false; };
   }, [modeId]);
 
+  // 휴대폰에서 게임판이 기록 카드 아래로 밀려나 있으면 시작할 때 화면에 맞춘다.
+  useLayoutEffect(() => {
+    const cabinet = board.current?.querySelector('.game-cabinet');
+    if (!cabinet) return;
+    const { top, bottom } = cabinet.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) cabinet.scrollIntoView({ block: 'start' });
+  }, [run?.key]);
+
   function openScreen(next) {
     if (startingRef.current) return;
     if (next !== screen) {
@@ -105,8 +116,9 @@ export function App() {
     window.scrollTo({ top: 0 });
   }
 
-  function returnToLobby() {
+  function returnToLobby(intro = null) {
     if (startingRef.current) return;
+    setIntroId(intro);
     setRun(null);
     setRecord(null);
     setStartError('');
@@ -122,24 +134,24 @@ export function App() {
 
   function challengeRanking() {
     if (findPartyMode(rankingMode)) {
-      setPartyMode(rankingMode);
-      openScreen('party');
+      openParty(rankingMode);
     } else {
-      setModeId(rankingMode);
-      returnToLobby();
+      openIntro(rankingMode);
     }
   }
 
-  function selectSoloMode(id) {
-    const mode = findSoloMode(id);
-    if (mode.direct) openScreen(mode.id);
-    else {
-      setModeId(mode.id);
-      setStartError('');
-    }
+  function openParty(mode = null) {
+    setPartyMode(mode);
+    setPartyVisit((visit) => visit + 1);
+    openScreen('party');
   }
 
-  async function startGame(value = nickname, selectedMode = modeId, selectedCat = characterId) {
+  function openIntro(id) {
+    if (!findSoloMode(id).direct) setModeId(id);
+    returnToLobby(id);
+  }
+
+  async function startGame(value = nickname, selectedMode = modeId) {
     if (startingRef.current || checking) return;
     const name = value.normalize('NFKC').trim();
     setStartError('');
@@ -147,7 +159,8 @@ export function App() {
       setStartError('닉네임은 2~20자로 입력해 주세요.');
       return;
     }
-    const settings = { mode: findSoloMode(selectedMode), character: findCharacter(selectedCat) };
+    const mode = findSoloMode(selectedMode);
+    const settings = { mode, character: findCharacter(mode.cat) };
     startingRef.current = true;
     setStarting(true);
     try {
@@ -211,24 +224,25 @@ export function App() {
 
   const Game = run?.mode.id === 'treat' ? ChuruCatch : run?.mode.id === 'lullaby' ? LullabyGame : LiveGame;
   const showingStart = playing && !run;
+  const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || chasing) ? 'page page--game' : 'page';
   return (
     <div className={playing || chasing || party ? 'app app--arcade' : 'app'}>
       <header className="site-header">
         <div className="header-inner">
-          <button className="wordmark" onClick={returnToLobby} aria-label="쓰담쓰담 시작 화면으로">
+          <button className="wordmark" onClick={() => returnToLobby()} aria-label="쓰담쓰담 시작 화면으로">
             <span className="brand-icon"><PawPrint size={22} strokeWidth={2.4} /></span>
             <span>쓰담쓰담</span>
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
-            <button aria-current={playing || chasing ? 'page' : undefined} onClick={returnToLobby}>
-              <Gamepad2 size={17} /> 혼자 하기
+            <button aria-current={playing || chasing ? 'page' : undefined} onClick={() => returnToLobby()}>
+              혼자 하기
             </button>
-            {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => { setPartyMode(null); openScreen('party'); }}>
-              <Users size={17} /> 함께하기
+            {PARTY_MODES.length > 0 && <button aria-current={party ? 'page' : undefined} onClick={() => openParty()}>
+              함께하기
             </button>}
             <button aria-current={screen === 'ranking' ? 'page' : undefined} onClick={() => openRankings(screen === 'party' ? modeId : visibleMode)}>
-              <Trophy size={16} /> 랭킹
+              랭킹
             </button>
           </nav>
         </div>
@@ -236,19 +250,19 @@ export function App() {
 
       <main className={pageClass}>
         {party ? (
-          <Party nickname={nickname} onNickname={setNickname} character={characterId} onCharacterChange={setCharacterId}
-            background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} onHelp={setGuideMode} />
+          <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit} onHelp={setGuideMode} />
         ) : chasing ? (
-          <MochiChase onLobby={returnToLobby} onHelp={() => setGuideMode('chase')} />
+          <MochiChase onLobby={() => returnToLobby()} onHelp={() => setGuideMode('chase')} />
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
-            characterId={characterId} onCharacterChange={setCharacterId}
-            mode={findSoloMode(modeId)} onModeChange={selectSoloMode}
+            mode={introMode} onModeChange={openIntro} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
-            onStart={startGame} onHelp={() => setGuideMode(modeId)} busy={starting || checking} error={startError}>
-            <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
-              onOpen={() => openRankings()} />
-            {personalBest != null && <PersonalBest nickname={activeNickname} best={personalBest} mode={visibleMode} />}
+            onStart={() => (introMode.direct ? openScreen(introMode.id) : startGame())} onHelp={() => setGuideMode(introId ?? modeId)} busy={starting || checking} error={startError}>
+            {introMode && !introMode.direct && <>
+              <RankingPreview ranking={rankingsProps} nickname={rankingNickname} limit={5}
+                onOpen={() => openRankings()} />
+              {personalBest != null && <PersonalBest nickname={activeNickname} best={personalBest} mode={visibleMode} />}
+            </>}
           </StartScreen>
         ) : playing ? (
           <div className="stack">
@@ -257,10 +271,10 @@ export function App() {
                 onOpen={() => openRankings()} />
               <PersonalBest nickname={activeNickname} best={personalBest} mode={visibleMode} />
             </aside>
-            <div className="arcade-board arcade-board--game">
+            <div className="arcade-board arcade-board--game" ref={board}>
               <Game key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode} onFinish={finishGame}>
-                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id, record.character.id)} busy={starting}
-                  onRank={() => openRankings(record.mode.id)} onLobby={returnToLobby}
+                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id)} busy={starting}
+                  onRank={() => openRankings(record.mode.id)} onLobby={() => openIntro(record.mode.id)}
                   onSave={() => saveRanking(record)} startError={startError} />}
               </Game>
             </div>

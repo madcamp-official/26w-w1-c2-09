@@ -1,6 +1,6 @@
 :root {
   color: #35271f;
-  background: #fbf7ef;
+  background: #fff;
   font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -30,12 +30,12 @@ h1, h2, p { margin: 0; }
 
 .app {
   min-height: 100vh;
-  background: radial-gradient(ellipse at 9% 0, #fff1e0 0, transparent 44rem), #fbf7ef;
+  overflow-x: clip;
+  background: #fff;
 }
 
 .site-header {
-  background: rgba(255, 253, 248, .84);
-  border-bottom: 1px solid var(--line);
+  background: #fff;
 }
 
 .header-inner, .page {
@@ -65,27 +65,18 @@ h1, h2, p { margin: 0; }
 }
 
 .brand-icon {
-  width: 38px;
-  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border-radius: 13px;
-  color: #fff8ec;
-  background: #bf512d;
-  box-shadow: inset 0 -2px 0 #a63824;
+  color: var(--accent);
 }
 
 .site-nav {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: #f7f0e5;
-  border: 1px solid #eee4d5;
-  border-radius: 999px;
+  gap: 22px;
 }
 
-.site-nav button, .button {
-  border-radius: 999px;
+.button {
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -95,16 +86,10 @@ h1, h2, p { margin: 0; }
   transition: background-color .18s, color .18s, border-color .18s, box-shadow .18s, transform .18s;
 }
 
-.site-nav button {
-  border: 0;
-  padding: 9px 17px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-}
+.site-nav button { padding: 6px 0; border: 0; border-bottom: 3px solid transparent; background: none; color: #8a7f77; font-size: 16px; font-weight: 700; white-space: nowrap; }
 
-.site-nav button:hover { background: #fcf7ee; }
-.site-nav button[aria-current] { color: var(--green); background: #fffdfa; box-shadow: 0 1px 4px #46301f16; }
+.site-nav button:hover { color: var(--ink); }
+.site-nav button[aria-current] { border-bottom-color: var(--accent); color: var(--ink); }
 
 .button { min-height: 43px; padding: 8px 16px; border: 1px solid var(--line); background: var(--paper); }
 .button:hover:not(:disabled) { background: #fff7ea; border-color: #dec8a8; }
@@ -114,12 +99,11 @@ h1, h2, p { margin: 0; }
   border-color: transparent;
   background: var(--accent);
   color: #fffaf3;
-  box-shadow: inset 0 -2px 0 #95351e, 0 5px 12px #74391b25;
 }
 .button-primary:hover:not(:disabled) { color: #fff; background: var(--accent-dark); border-color: transparent; }
 
 .page { padding: 38px 0 35px; }
-.app--arcade { background: #f8f8ed; }
+.app--arcade { background: #fff; }
 .page--arcade { padding-top: 28px; }
 .page--game { padding-top: 22px; }
 
@@ -132,10 +116,9 @@ h1, h2, p { margin: 0; }
   gap: 13px;
   align-items: stretch;
 }
-.top-records .side-card { border: 2px solid #a4b88f; box-shadow: 0 4px 0 #9ab28555; }
 .top-records .ranking-preview { padding: 15px 17px 0; }
 .top-records .side-card-heading { margin-bottom: 9px; }
-.top-records .side-card h2, .top-records .side-card h2 svg { color: #315a3c; }
+.top-records .side-card h2, .top-records .side-card h2 svg { color: var(--ink); }
 
 .arcade-board {
   width: 100%;
@@ -144,13 +127,8 @@ h1, h2, p { margin: 0; }
   gap: clamp(18px, 3.1vw, 42px);
   align-items: center;
   padding: clamp(20px, 3.6vw, 44px);
-  border: 2px solid #adc499;
-  border-radius: 26px;
-  background-color: #eef5df;
-  background-image: linear-gradient(90deg, #99bd8044 50%, transparent 50%),
-    linear-gradient(#99bd8044 50%, transparent 50%);
-  background-size: 42px 42px;
-  box-shadow: 0 6px 0 #d2dfbf, 0 17px 35px #4b5e3324;
+  border-radius: 14px;
+  background: #f5f1ea;
 }
 
 .mochi-portrait { position: relative; display: block; }
@@ -159,15 +137,10 @@ h1 { font-weight: 900; font-size: clamp(32px, 4.5vw, 58px); line-height: 1.12; l
 h1 em { color: var(--accent); font-style: normal; }
 .ranking-page-head p { color: var(--muted); margin-top: 11px; font-size: 15px; line-height: 1.5; }
 
-.arcade-board--game { width: min(100%, 960px); padding: clamp(12px, 1.8vw, 22px); }
+.arcade-board--game { width: min(100%, 960px); padding: 0; background: none; }
 
 .game-cabinet {
   min-width: 0;
-  padding: 0 11px 11px;
-  border: 2px solid #6f9463;
-  border-radius: 21px;
-  background: #fffaf0;
-  box-shadow: 0 4px 0 #a8be92;
 }
 
 .game-toolbar {
@@ -184,22 +157,14 @@ h1 em { color: var(--accent); font-style: normal; }
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: #315a3c;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 850;
   letter-spacing: -.045em;
   white-space: nowrap;
 }
 .game-location span {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: #416150;
-  background: #edf3e4;
-  border: 1px solid #d9e6ce;
-  border-radius: 10px;
+  display: none;
 }
 .game-stats {
   display: flex;
@@ -207,24 +172,18 @@ h1 em { color: var(--accent); font-style: normal; }
   align-items: stretch;
   margin: 0;
   white-space: nowrap;
-  border: 1px solid #d9e6ce;
-  border-radius: 12px;
-  background: #f2f6ea;
 }
 .game-stat {
   display: flex;
   align-items: baseline;
   justify-content: end;
   gap: 7px;
-  min-width: 70px;
-  padding: 6px 11px;
+  padding: 6px 0 6px 16px;
 }
-.game-stat + .game-stat { border-left: 1px solid #d9e6ce; }
-.game-stat--score { min-width: 94px; }
-.game-stat dt { color: #4d654d; font-size: 12px; font-weight: 780; }
+.game-stat dt { color: #857a72; font-size: 12px; font-weight: 780; }
 .game-stat dd {
   margin: 0;
-  color: #25452f;
+  color: var(--ink);
   font-size: 24px;
   font-weight: 880;
   letter-spacing: -.035em;
@@ -526,25 +485,26 @@ h1 em { color: var(--accent); font-style: normal; }
 .lobby-form .form-error { margin: 1px 3px; }
 .background-picker {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
   min-width: 0;
-  margin: 4px 0 6px;
+  margin: 0 0 4px;
   padding: 0;
   border: 0;
 }
-.background-picker legend { margin-bottom: 6px; padding-left: 2px; font-size: 13px; font-weight: 850; color: #5d4532; }
+.background-picker legend { margin-bottom: 4px; padding-left: 2px; font-size: 13px; font-weight: 850; color: #5d4532; }
 .lobby-form .background-option { position: relative; display: block; padding: 0; text-align: center; cursor: pointer; }
 .lobby-form .background-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .background-option img {
   display: block;
   width: 100%;
-  aspect-ratio: 1.6;
-  margin-bottom: 4px;
+  aspect-ratio: 1.35;
+  margin-bottom: 3px;
   object-fit: cover;
   border: 2px solid #d5c3a8;
-  border-radius: 11px;
+  border-radius: 8px;
 }
+.background-option span { display: block; font-size: 11px; letter-spacing: -.05em; line-height: 1.25; white-space: nowrap; }
 .background-option input:checked ~ img { border-color: #315a3c; box-shadow: 0 0 0 2px #315a3c; }
 .background-option input:checked ~ span { color: #315a3c; }
 .background-option input:focus-visible ~ img { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -570,8 +530,7 @@ h1 em { color: var(--accent); font-style: normal; }
   min-width: 0;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 3px 12px #6e4c2810;
+  border-radius: 12px;
 }
 .personal {
   min-height: 120px;
@@ -793,14 +752,11 @@ h1 em { color: var(--accent); font-style: normal; }
   .header-inner, .page { width: calc(100% - 26px); }
   .header-inner { height: 58px; }
   .wordmark { gap: 5px; font-size: 17px; letter-spacing: -.08em; }
-  .brand-icon { width: 29px; border-radius: 9px; }
   .brand-icon svg { width: 17px; height: 17px; }
-  .site-nav { gap: 1px; padding: 2px; }
-  .site-nav button { font-size: 12px; padding: 7px 9px; gap: 4px; }
-  .site-nav button svg { width: 14px; height: 14px; }
+  .site-nav { gap: 15px; }
+  .site-nav button { font-size: 14px; }
   .page { padding-top: 20px; }
   h1 { font-size: clamp(29px, 8vw, 38px); }
-  .game-cabinet { border-radius: 15px; padding-inline: 6px; }
   .game-toolbar { min-height: 49px; gap: 4px; }
   .game-location { font-size: 13px; gap: 4px; }
   .game-location span { width: 24px; height: 24px; border-radius: 7px; }
@@ -817,7 +773,8 @@ h1 em { color: var(--accent); font-style: normal; }
   .bonus-pop strong span { font-size: 12px; }
   .cat-target { width: 77%; min-width: 223px; bottom: 12.5%; }
   .scene-action { bottom: 13px; }
-  .arcade-board { border-radius: 22px; padding: 11px; background-size: 33px 33px; }
+  .arcade-board { border-radius: 22px; padding: 11px; }
+  .arcade-board--game { padding: 0; }
   .side-card { border-radius: 15px; }
   .personal, .ranking-preview { padding-inline: 11px; }
   .personal-mochi { right: -22px; width: 110px; height: 110px; bottom: -21px; }
