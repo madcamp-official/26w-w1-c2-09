@@ -29,13 +29,36 @@ const sections = {
   },
 };
 
+function ModeRules({ mode }) {
+  return (
+    <ul>
+      {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
+    </ul>
+  );
+}
+
 export function GameGuide({ modeId, section, onClose }) {
   const [tab, setTab] = useState(section);
+  const selected = sections[section].modes.find((mode) => mode.id === modeId);
+  if (selected) {
+    return (
+      <Dialog title={`${selected.name} 게임 방법`} kind="dialog-guide" onClose={onClose}>
+        <div className="guide-modes"><ModeRules mode={selected} /></div>
+        <button className="button button-primary dialog-confirm" onClick={onClose}>확인</button>
+      </Dialog>
+    );
+  }
+
   const { modes, steps } = sections[tab];
-  const selected = modes.find((mode) => mode.id === modeId);
-  const orderedModes = selected ? [selected, ...modes.filter((mode) => mode !== selected)] : modes;
-  const basics = selected?.id !== 'chase' && (
-    <>
+  return (
+    <Dialog title="게임 방법" kind="dialog-guide" onClose={onClose}>
+      <div className="guide-tabs" role="group" aria-label="게임 종류">
+        {Object.entries(sections).map(([id, { label, modes: list }]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {label} <span>{list.length}</span>
+          </button>
+        ))}
+      </div>
       <h3 className="guide-heading">기본 방법</h3>
       <ol className="steps">
         {steps.map(([Icon, title, detail]) => (
@@ -46,36 +69,20 @@ export function GameGuide({ modeId, section, onClose }) {
         ))}
       </ol>
       <p className="help-note">{BONUS_NOTE[tab]}</p>
-    </>
-  );
-
-  return (
-    <Dialog title="게임 방법" kind="dialog-guide" onClose={onClose}>
-      <div className="guide-tabs" role="group" aria-label="게임 종류">
-        {Object.entries(sections).map(([id, { label, modes: list }]) => (
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
-            {label} <span>{list.length}</span>
-          </button>
-        ))}
-      </div>
-      {!selected && basics}
       <h3 className="guide-heading">게임별 규칙</h3>
       <div className="guide-modes" key={tab}>
-        {orderedModes.map((mode) => (
-          <details key={mode.id} name="guide-mode" open={mode === selected}>
+        {modes.map((mode) => (
+          <details key={mode.id} name="guide-mode">
             <summary>
               <span className="guide-cover"><CatalogArtwork modeId={mode.id} /></span>
               <strong>{mode.name}</strong>
               {mode.max && <span className="guide-capacity">{modeCapacity(mode)}</span>}
               <ChevronDown size={17} aria-hidden="true" />
             </summary>
-            <ul>
-              {(MODE_GUIDE[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}
-            </ul>
+            <ModeRules mode={mode} />
           </details>
         ))}
       </div>
-      {selected && basics}
       <button className="button button-primary dialog-confirm" onClick={onClose}>확인</button>
     </Dialog>
   );
