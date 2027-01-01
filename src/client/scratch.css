@@ -1,24 +1,20 @@
 /* 들켰을 때 나오는 냥냥펀치. 시각은 ScratchPaw.jsx의 KEYS와 맞춘다: 425ms, 625ms에 툭, 1000ms에 할퀴기 */
 .cat-paw { position: absolute; z-index: 1; inset: -39.872%; width: 179.745%; height: 179.745%; pointer-events: none; }
 .cat.cat--scratch { animation: punch-lean 1.5s both; }
-.scratch-marks { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 1px 2px #3b050a73); }
-.scratch-gash { fill: url(#scratch-blood); stroke: #64070f; stroke-width: .55; stroke-linejoin: round; animation: scratch-mark .11s ease-out both; }
-.scratch-drip { fill: #ab0f1b; animation: scratch-drip .9s cubic-bezier(.3, .1, .4, 1) both; }
-.scratch-drop { fill: #b5131f; transform-box: fill-box; transform-origin: center; animation: scratch-drop .14s ease-out both; }
+.scratch-marks { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 1px 2px #5a1a1a4d); }
+.scratch-gash { fill: url(#scratch-red); stroke: #b3222e; stroke-width: .55; stroke-linejoin: round; animation: scratch-mark .11s ease-out both; }
 .scratch-flash {
   position: absolute;
   z-index: 3;
   inset: 0;
-  background: radial-gradient(ellipse at center, #a10e1900 42%, #a10e1999 100%);
+  background: radial-gradient(ellipse at center, #e0454f00 50%, #e0454f66 100%);
   pointer-events: none;
   animation: scratch-flash .9s 1s ease-out both;
 }
 .scene--scratch { animation: scene-nudge .11s .425s ease-out, scene-nudge .11s .625s ease-out, scene-shake .32s 1.01s ease-out; }
 
 @keyframes scratch-mark { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes scratch-drip { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes scratch-drop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
-@keyframes scratch-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: .5; } }
+@keyframes scratch-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes scene-nudge { 50% { translate: -3px 3px; } }
 /* 치기 전에는 몸을 뒤로 빼고, 칠 때 앞으로 숙인다. */
 @keyframes punch-lean {
@@ -34,5 +30,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .cat.cat--scratch, .scene--scratch, .scratch-marks *, .scratch-flash { animation: none; }
-  .scratch-flash { opacity: .5; }
+  .scratch-flash { opacity: 0; }
 }

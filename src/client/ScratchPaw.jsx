@@ -198,34 +198,18 @@ export function ScratchPaw() {
 
 const GASHES = [[0, 12], [14, 4], [28, 2], [42, 8]];
 const gash = (x, y) => `M${80 + x} ${y} Q${70.7 + x} ${47 + y} ${38 + x} ${84 + y / 2} Q${64.9 + x} ${43.5 + y} ${80 + x} ${y}Z`;
-// 할퀸 자국에서 튄 방울 [x, y, 반지름]
-const DROPS = [[58, 30, 1.3], [66, 20, 0.7], [112, 24, 1], [118, 40, 1.5], [103, 62, 0.9], [88, 78, 1.4], [49, 62, 1], [44, 48, 0.6], [74, 88, 0.8], [108, 74, 0.6], [124, 30, 0.6], [54, 76, 0.7]];
-// 흘러내리는 줄기 [상처 번호, 상처 위 위치(0~1), 길이, 굵기]. 상처 가운데 선에서 시작한다.
-const DRIPS = [[0, 0.5, 13, 1.1], [1, 0.36, 20, 1.3], [1, 0.66, 9, 0.9], [2, 0.52, 17, 1.2], [3, 0.4, 14, 1]].map(([index, k, length, width]) => {
-  const [x, y] = GASHES[index];
-  const along = (start, bend, end) => (1 - k) ** 2 * start + 2 * k * (1 - k) * bend + k * k * end;
-  return [along(80, 67.8, 38) + x, along(y, 45.2 + y, 84 + y / 2), length, width];
-});
-
 export function ScratchMarks() {
   return (
     <>
       <span className="scratch-flash" aria-hidden="true" />
       <svg className="scratch-marks" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
-          <linearGradient id="scratch-blood" x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#d6202b" /><stop offset=".5" stopColor="#a80d1a" /><stop offset="1" stopColor="#c81824" />
+          <linearGradient id="scratch-red" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#f0525a" /><stop offset=".5" stopColor="#e03a45" /><stop offset="1" stopColor="#ec4b54" />
           </linearGradient>
         </defs>
-        {DRIPS.map(([x, y, length, width], i) => (
-          <path key={x} className="scratch-drip" style={{ animationDelay: `${1_120 + i * 70}ms` }}
-            d={`M${x - width / 2} ${y} L${x - width * 0.4} ${y + length - width} a${width * 0.75} ${width * 0.9} 0 1 0 ${width * 0.8} 0 L${x + width / 2} ${y}Z`} />
-        ))}
         {GASHES.map(([x, y], i) => (
           <path key={x} className="scratch-gash" d={gash(x, y)} style={{ animationDelay: `${1_000 + i * 14}ms` }} />
-        ))}
-        {DROPS.map(([x, y, r], i) => (
-          <circle key={`${x}-${y}`} className="scratch-drop" cx={x} cy={y} r={r} style={{ animationDelay: `${1_030 + (i % 5) * 18}ms` }} />
         ))}
       </svg>
     </>
