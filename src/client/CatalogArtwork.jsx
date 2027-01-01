@@ -1,5 +1,11 @@
-import livingRoom from '../assets/living-room.webp';
-import bedroom from '../assets/white-bedroom.webp';
+import arena from '../assets/catalog/backgrounds/arena.webp';
+import cafe from '../assets/catalog/backgrounds/cafe.webp';
+import garden from '../assets/catalog/backgrounds/garden.webp';
+import moonroom from '../assets/catalog/backgrounds/moonroom.webp';
+import stage from '../assets/catalog/backgrounds/stage.webp';
+import sunroom from '../assets/catalog/backgrounds/sunroom.webp';
+import track from '../assets/catalog/backgrounds/track.webp';
+import woods from '../assets/catalog/backgrounds/woods.webp';
 import hand from '../assets/hand-back.webp';
 import churu from '../assets/churu-packet.webp';
 import tiger from '../assets/tiger-walk-1.webp';
@@ -21,6 +27,7 @@ function prop(name, x, y, width, pose) {
 const covers = {
   classic: {
     color: '#dcaa71',
+    scene: sunroom,
     sprites: [
       prop('paw', 22, 29, 24, { angle: -21 }),
       sprite(mochi.idle, 49, 51, 71),
@@ -29,6 +36,7 @@ const covers = {
   },
   treat: {
     color: '#eaa67a',
+    scene: cafe,
     sprites: [
       prop('fish', 82, 30, 28, { angle: 12 }),
       prop('sparkles', 19, 48, 22),
@@ -38,6 +46,7 @@ const covers = {
   },
   timed: {
     color: '#78b5b0',
+    scene: track,
     sprites: [
       sprite(gray.walk[0], 64, 52, 67, { flip: true }),
       prop('stopwatch', 21, 35, 32, { angle: -13 }),
@@ -46,6 +55,7 @@ const covers = {
   },
   tiger: {
     color: '#da925e',
+    scene: woods,
     sprites: [
       prop('tiger', 18, 22, 24, { angle: -9 }),
       sprite(tiger, 61, 49, 75, { flip: true }),
@@ -54,6 +64,7 @@ const covers = {
   },
   bluff: {
     color: '#b49bcf',
+    scene: stage,
     sprites: [
       prop('paw', 19, 25, 22, { angle: -17 }),
       sprite(siamese.turn, 47, 59, 56),
@@ -63,7 +74,7 @@ const covers = {
   },
   hearts: {
     color: '#e799a0',
-    scene: bedroom,
+    scene: garden,
     sprites: [
       sprite(gray.idle, 53, 60, 56),
       prop('heart', 24, 37, 21, { angle: -22 }),
@@ -73,6 +84,7 @@ const covers = {
   },
   combo: {
     color: '#efb56e',
+    scene: arena,
     sprites: [
       sprite(mochi.warning, 50, 49, 72),
       sprite(hand, 79, 59, 35, { angle: -53, flip: true }),
@@ -82,7 +94,7 @@ const covers = {
   },
   lullaby: {
     color: '#9b9fc7',
-    scene: bedroom,
+    scene: moonroom,
     sprites: [
       prop('sparkles', 25, 32, 24, { angle: -13 }),
       prop('moon', 74, 27, 32, { angle: 5 }),
@@ -91,6 +103,7 @@ const covers = {
   },
   sprint: {
     color: '#9abc79',
+    scene: track,
     sprites: [
       prop('flag', 75, 29, 40, { angle: 6 }),
       prop('paw', 21, 35, 19, { angle: -30 }),
@@ -100,6 +113,7 @@ const covers = {
   duel: {
     color: '#cba9ca',
     accent: '#e9ab91',
+    scene: arena,
     sprites: [
       sprite(mochi.turn, 26, 58, 59),
       sprite(gray.turn, 74, 57, 46, { flip: true }),
@@ -108,6 +122,7 @@ const covers = {
   },
   relay: {
     color: '#8bbdab',
+    scene: track,
     sprites: [
       prop('paw', 51, 32, 27, { angle: -29 }),
       sprite(siamese.walk[0], 29, 66, 47),
@@ -117,7 +132,7 @@ const covers = {
   },
   shared: {
     color: '#a5bae0',
-    scene: bedroom,
+    scene: sunroom,
     sprites: [
       sprite(gray.idle, 43, 56, 58),
       sprite(hand, 66, 50, 38, { angle: -41, flip: true }),
@@ -127,6 +142,7 @@ const covers = {
   hunt: {
     color: '#cdb28b',
     accent: '#a0c3a5',
+    scene: woods,
     sprites: [
       sprite(mochi.turn, 50, 47, 75),
       sprite(hand, 22, 66, 39, { angle: 15, tint: 'hue-rotate(155deg) saturate(.85)' }),
@@ -136,6 +152,7 @@ const covers = {
   },
   rescue: {
     color: '#9fc4a1',
+    scene: garden,
     sprites: [
       sprite(gray.turn, 57, 57, 58),
       prop('paw', 21, 31, 21, { angle: -16 }),
@@ -145,6 +162,7 @@ const covers = {
   },
   audience: {
     color: '#d6a3ba',
+    scene: stage,
     sprites: [
       sprite(gray.idle, 24, 47, 42),
       sprite(siamese.turn, 78, 48, 42),
@@ -155,6 +173,7 @@ const covers = {
   standoff: {
     color: '#b9ace2',
     accent: '#e5c581',
+    scene: arena,
     sprites: [
       sprite(siamese.turn, 26, 58, 45),
       sprite(mochi.idle, 77, 52, 60, { flip: true }),
@@ -164,10 +183,10 @@ const covers = {
 };
 
 export function CatalogArtwork({ modeId }) {
-  const { color, accent = color, scene = livingRoom, sprites } = covers[modeId] ?? covers.classic;
+  const { color, accent = color, scene, sprites } = covers[modeId] ?? covers.classic;
   return (
     <span className="catalog-artwork" aria-hidden="true" style={{ '--cover-color': color, '--cover-accent': accent }}>
-      <img className="catalog-artwork-room" src={scene} alt="" draggable="false" loading="lazy" />
+      <img className="catalog-artwork-backdrop" src={scene} alt="" draggable="false" loading="lazy" />
       {sprites.map(({ src, x, y, width, angle, flip, tint }) => (
         <img key={`${src}-${x}`} className="catalog-artwork-sprite" src={src} alt="" draggable="false" loading="lazy"
           style={{
