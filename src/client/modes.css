@@ -263,15 +263,18 @@
   background: linear-gradient(#55351b33, #3a241955);
   border-top: 2px dashed #ffe3a3; pointer-events: none;
 }
-.churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; pointer-events: none; }
+.churu-packet, .churu-cat, .churu-destination, .churu-bonus { position: absolute; }
+.churu-packet, .churu-destination, .churu-bonus { pointer-events: none; }
 .churu-packet {
-  z-index: 2; width: auto; height: var(--churu-height);
-  translate: -50% -50%; filter: drop-shadow(0 3px 4px #471e3290);
+  z-index: 2; width: auto; height: var(--churu-height); aspect-ratio: var(--churu-aspect);
+  translate: -50% -50%; filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
 }
 .churu-cat {
   z-index: 3; width: clamp(66px, 11%, 108px); aspect-ratio: 1; translate: -50% -50%;
   isolation: isolate; filter: drop-shadow(0 2px 3px #281a1560);
+  touch-action: none; cursor: grab;
 }
+.churu-cat:active { cursor: grabbing; }
 .churu-cat-idle { transform: perspective(650px) rotateY(var(--walk-angle, 0deg)); transform-origin: 50% 87%; }
 .churu-destination {
   z-index: 1; width: 19px; aspect-ratio: 1; translate: -50% -50%;
