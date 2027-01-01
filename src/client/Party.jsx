@@ -331,6 +331,7 @@ function PartyArena({ room, me, sendInput, command, connected }) {
   const walkStep = Math.floor(room.remainingMs / 125) % character.walk.length;
   const walking = cat.walking && !looking && !warning;
   const alert = looking || warning;
+  const rigPose = character.rig && alert ? (looking ? 'turn' : 'warning') : null;
   const send = useRef(sendInput);
   send.current = sendInput;
 
@@ -430,9 +431,9 @@ function PartyArena({ room, me, sendInput, command, connected }) {
           style={{ left: `${cat.x * 100}%`, top: `${cat.y * 100}%`, '--direction': cat.direction }}>
           {walking ? <span className="party-walk" role="img" aria-label={character.name}>
             <span className="party-walk-square"><WalkingSprites character={character} step={walkStep} /></span>
-          </span> : alert && <img src={character.turn} alt={character.name} draggable="false" />}
-          <span className={`party-walk ${walking || alert ? 'party-walk--hidden' : ''}`} role="img" aria-label={character.name}>
-            <span className="party-walk-square"><RestingSprites character={character} pose={cat.pose ?? 'sit'} /></span>
+          </span> : alert && !character.rig && <img src={character.turn} alt={character.name} draggable="false" />}
+          <span className={`party-walk ${walking || (alert && !character.rig) ? 'party-walk--hidden' : ''}`} role="img" aria-label={character.name}>
+            <span className="party-walk-square"><RestingSprites character={character} pose={rigPose ?? cat.pose ?? 'sit'} /></span>
           </span>
           {warning && <span className="party-warning" role="status">💢</span>}
         </div>

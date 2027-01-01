@@ -30,12 +30,12 @@ function onCat(target, x, y) {
 function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 'sit' }) {
   const mochi = character.id === 'mochi';
   const pose = scratching ? 'scratch' : poseFor[phase];
-  const poses = {
+  const poses = character.rig ? {} : {
     idle: character.idle, petting: character.petting, warning: character.warning,
     turn: mochi ? turnBody : character.turn, ...(mochi ? { scratch: scratchBody } : {}),
   };
   return (
-    <span className={`cat cat--${phase} ${scratching ? 'cat--scratch' : ''}`} aria-hidden="true">
+    <span className={`cat cat--${phase} ${character.rig ? 'cat--rig' : ''} ${scratching ? 'cat--scratch' : ''}`} aria-hidden="true">
       <span className="cat-shadow" />
       {Object.entries(poses).map(([name, asset]) => (
         <img key={name} src={asset} alt="" draggable="false"
@@ -45,7 +45,7 @@ function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 
         <span className="cat-tail cat-tail--turn" />
       </span>}
       {scratching && <ScratchPaw />}
-      <RestingSprites character={character} pose={restPose} />
+      <RestingSprites character={character} pose={character.rig && pose !== 'idle' ? pose : restPose} />
       <WalkingSprites character={character} spriteRef={walkingSprite} />
       {holding && phase === 'petting' && (
         <span className="pet-hearts"><Heart size={19} /><Heart size={14} /><Heart size={11} /></span>
