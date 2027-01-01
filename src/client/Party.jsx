@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleHelp, Copy, Hand, PawPrint, RotateCcw, Zap } from 'lucide-react';
 import { AUDIENCE_EFFECTS, CHASE_VERSUS, HAND_COLORS, PARTY_MODES, findPartyMode } from '../game/modes.js';
 import { findBackground } from './backgrounds.js';
+import { usesTouch } from './device.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
@@ -460,10 +461,10 @@ function PartyArena({ room, me, sendInput, command, connected }) {
             : !self?.survived ? (rescue?.charges ? '다른 집사가 발자국을 누르면 돌아올 수 있어요.'
               : audience && audience.heat < 3 ? '다음 라운드에서 다시 쓰다듬을 수 있어요.' : '탈락했어요. 남은 집사들을 지켜보세요.')
             : warning ? (isCat ? '돌아볼 준비 중!' : '곧 돌아봐요. 손을 떼세요!')
-              : guide ? '포인터나 방향키로 공용 손을 옮기세요.'
+              : guide ? (usesTouch() ? '화면을 밀어 공용 손을 옮기세요.' : '포인터나 방향키로 공용 손을 옮기세요.')
                 : press ? '손이 고양이에 닿으면 아래 버튼을 길게 누르세요.'
                   : relay && !canAim ? '앞사람이 넘기면 고양이를 눌러 이어받으세요.'
-                    : isCat ? '바닥을 누르거나 방향키로 움직이세요.' : '고양이를 길게 눌러 쓰다듬으세요.'}
+                    : isCat ? (usesTouch() ? '바닥을 눌러 움직이세요.' : '바닥을 누르거나 방향키로 움직이세요.') : '고양이를 길게 눌러 쓰다듬으세요.'}
         </span>
       </div>
       {press && <SharedPress enabled={playing} sendInput={sendInput} />}

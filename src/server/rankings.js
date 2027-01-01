@@ -1,6 +1,6 @@
 import { MAX_NEAR_MISS_BONUS, TURN_HOLD_MS, difficultyFor } from '../game/engine.js';
 import { CHURU_NEXT_MS, CHURU_START_MS, churuFallTime, fewestTreats } from '../game/churu.js';
-import { WATER_START_MS, waterStage } from '../game/water.js';
+import { WATER_START_MS, waterScore, waterStage } from '../game/water.js';
 
 export function timeForDb(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 23).replace('T', ' ');
@@ -9,10 +9,17 @@ export function timeForDb(now = Date.now()) {
 export function validSoloResult(mode, { score, stage }, serverElapsed) {
   if (!Number.isSafeInteger(score) || score < 0 || score > 2_147_483_647
       || !Number.isSafeInteger(stage) || stage < 1 || serverElapsed < 0) return false;
-  if (mode.id === 'treat') {
-    const caught = fewestTreats(score);
-    return stage === 1 && caught !== null
-      && serverElapsed >= CHURU_START_MS + caught * CHURU_NEXT_MS + churuFallTime(caught);
+  if (mode.group === 'treat') {
+    const caught = fewestTreats(score, !mode.seconds);
+    if (stage !== 1 || caught === null) return false;
+    if (mode.seconds) {
+      return caught <= 1 + mode.seconds * 1_000 / CHURU_NEXT_MS && serverElapsed >= CHURU_START_MS + mode.seconds * 1_000;
+    }
+    return serverElapsed >= CHURU_START_MS + caught * CHURU_NEXT_MS + churuFallTime(caught);
+  }
+  if (mode.id === 'water-timed') {
+    const limit = mode.seconds * 1_000;
+    return stage === waterStage(limit, mode.seconds) && score <= waterScore(limit) && serverElapsed >= WATER_START_MS + limit;
   }
   if (mode.id === 'water') {
     // 0.1초에 1점이라 점수로 버틴 시간을 알 수 있다.

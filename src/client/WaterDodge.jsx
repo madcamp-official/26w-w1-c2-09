@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Droplets, PawPrint } from 'lucide-react';
-import { DROP_SIZE, WATER_START_MS, WATER_WARN_MS, WATER_ZIGZAG_STAGE, WaterGame, waterScore, waterStage } from '../game/water.js';
+import { DROP_SIZE, WATER_START_MS, WATER_WARN_MS, WATER_ZIGZAG_STAGE, WaterGame } from '../game/water.js';
 import dropAsset from '../assets/water-drop.webp';
 import { WalkingSprites } from './CatSprites.jsx';
 import './water.css';
@@ -42,9 +42,11 @@ function drawDrops(context, image, game) {
   }
 }
 
-export function WaterDodge({ character, background, onFinish, children }) {
-  const [game] = useState(() => new WaterGame());
-  const [status, setStatus] = useState({ score: 0, stage: 1, frame: null, angle: 0, hit: false });
+export function WaterDodge({ character, background, mode, onFinish, children }) {
+  const [game] = useState(() => new WaterGame(mode));
+  const [status, setStatus] = useState({
+    score: 0, stage: 1, seconds: mode.seconds, frame: null, angle: 0, hit: false, soaked: false, over: false,
+  });
   const scene = useRef(null);
   const canvas = useRef(null);
   const sprite = useRef(null);
@@ -89,11 +91,12 @@ export function WaterDodge({ character, background, onFinish, children }) {
       sprite.current.style.translate = `calc(${cat.x}px - 50%) calc(${cat.y}px - 50%)`;
       drawDrops(context, image, game);
       const latest = {
-        score: waterScore(game.elapsed), stage: waterStage(game.elapsed),
-        frame: cat.frame, angle: cat.angle, hit: Boolean(game.result),
+        score: game.score, stage: game.stage, seconds: game.secondsLeft, frame: cat.frame, angle: cat.angle,
+        hit: game.shaking || game.result?.reason === 'water', soaked: game.soak > 0, over: Boolean(game.result),
       };
       setStatus((previous) => Object.keys(latest).every((key) => previous[key] === latest[key]) ? previous : latest);
-      if (game.result) finishTimer = setTimeout(() => finish.current(game.result), SPLASH_MS);
+      if (game.result?.reason === 'time') finish.current(game.result);
+      else if (game.result) finishTimer = setTimeout(() => finish.current(game.result), SPLASH_MS);
       else animationFrame = requestAnimationFrame(draw);
     }
 
@@ -169,12 +172,13 @@ export function WaterDodge({ character, background, onFinish, children }) {
     delete event.currentTarget.dataset.held;
   }
 
-  const { score, stage, frame, angle, hit } = status;
+  const { score, stage, seconds, frame, angle, hit, soaked, over } = status;
   return (
     <section className="game-cabinet water-cabinet" aria-labelledby="water-title">
       <header className="game-toolbar">
         <h1 className="game-location" id="water-title"><span><Droplets size={17} aria-hidden="true" /></span> 물 피하기</h1>
         <dl className="game-stats" aria-label="게임 현황">
+          {mode.seconds && <div className="game-stat"><dt>시간</dt><dd>{seconds}초</dd></div>}
           <div className="game-stat"><dt>단계</dt><dd>{stage}</dd></div>
           <div className="game-stat game-stat--score"><dt>점수</dt><dd>{score.toLocaleString('ko-KR')}</dd></div>
         </dl>
@@ -183,7 +187,7 @@ export function WaterDodge({ character, background, onFinish, children }) {
         aria-label="물 피하기 경기장. 방향키로 고양이를 움직여 물방울을 피하세요.">
         <img src={background.image} className="scene-background" alt="" draggable="false" />
         <div className="scene-vignette" />
-        <span ref={sprite} className={`churu-cat water-cat ${frame !== null && !hit ? 'cat-target--walking' : ''} ${hit ? 'water-cat--hit' : ''}`}
+        <span ref={sprite} className={`churu-cat water-cat ${frame !== null && !hit ? 'cat-target--walking' : ''} ${hit ? 'water-cat--hit' : soaked ? 'water-cat--soaked' : ''}`}
           aria-hidden="true" style={{ '--walk-angle': `${angle}deg` }}>
           <span className="cat-shadow" />
           <span className="cat-rest"><img className="water-cat-idle" src={character.idle} alt="" draggable="false" /></span>
@@ -196,10 +200,13 @@ export function WaterDodge({ character, background, onFinish, children }) {
           </>}
         </span>
         <canvas ref={canvas} className="water-drops" aria-hidden="true" />
-        {!hit && stage > 1 && <span key={stage} className="water-stage" role="status">
+        {!over && stage > 1 && <span key={stage} className="water-stage" role="status">
           {stage === WATER_ZIGZAG_STAGE ? '이제 지그재그로 와요!' : `${stage}단계`}
         </span>}
-        {!hit && <div className="scene-action churu-action" style={{ '--hint-delay': `${WATER_START_MS + 2_500}ms` }}>
+        {soaked && !over && <div className="scene-action churu-action">
+          <span className="game-hint" role="status"><Droplets size={16} aria-hidden="true" />젖어서 점수가 멈췄어요</span>
+        </div>}
+        {!over && !soaked && <div className="scene-action churu-action" style={{ '--hint-delay': `${WATER_START_MS + 2_500}ms` }}>
           <span className="game-hint water-hint"><PawPrint size={16} aria-hidden="true" />물방울을 피하세요!</span>
         </div>}
         {children}

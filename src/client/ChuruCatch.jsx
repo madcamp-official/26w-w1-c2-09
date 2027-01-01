@@ -15,8 +15,8 @@ const treatImages = [
 const STANDING_FRAME = 1;
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function ChuruCatch({ character, background, onFinish, children }) {
-  const [game] = useState(() => new ChuruGame());
+export function ChuruCatch({ character, background, mode, onFinish, children }) {
+  const [game] = useState(() => new ChuruGame(mode));
   const [cat] = useState(() => new ChuruCat());
   const [rest] = useState(() => new CatRest(performance.now()));
   const [state, setState] = useState(() => game.snapshot(performance.now()));
@@ -69,7 +69,8 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       setActor((previous) => previous.frame === frame && previous.angle === angle
         && previous.destination === destination && previous.pose === pose
         ? previous : { frame, angle, destination, pose });
-      setState((previous) => previous.bonus === latest.bonus && previous.result === latest.result ? previous : latest);
+      setState((previous) => previous.bonus === latest.bonus && previous.result === latest.result
+        && previous.seconds === latest.seconds ? previous : latest);
       if (latest.result) finish.current(latest.result);
       else animationFrame = requestAnimationFrame(draw);
     }
@@ -138,6 +139,7 @@ export function ChuruCatch({ character, background, onFinish, children }) {
       <header className="game-toolbar">
         <h1 className="game-location" id="churu-title"><span><Fish size={17} aria-hidden="true" /></span> 츄르 먹기</h1>
         <dl className="game-stats" aria-label="게임 현황">
+          {mode.seconds && <div className="game-stat"><dt>시간</dt><dd>{state.seconds}초</dd></div>}
           <div className="game-stat"><dt>잡은 간식</dt><dd>{state.caught}개</dd></div>
           <div className="game-stat game-stat--score"><dt>점수</dt><dd>{state.score.toLocaleString('ko-KR')}</dd></div>
         </dl>
@@ -166,12 +168,12 @@ export function ChuruCatch({ character, background, onFinish, children }) {
           <RestingSprites character={character} pose={actor.pose ?? 'sit'} />
           <WalkingSprites character={character} step={actor.frame ?? STANDING_FRAME} />
         </span>
-        {state.bonus && !state.result && <span key={state.caught} className={`churu-bonus churu-bonus--${state.bonus.kind}`} role="status"
+        {state.bonus && !state.result && <span key={state.bonus.id} className={`churu-bonus churu-bonus--${state.bonus.missed ? 'missed' : state.bonus.kind}`} role="status"
           style={{ ...position(state.bonus), top: `max(70px, ${state.bonus.y * 100}%)` }}>
-          +{state.bonus.points}
+          {state.bonus.missed ? '놓쳤다!' : `+${state.bonus.points}`}
         </span>}
         {!state.result && <div className="scene-action churu-action">
-          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />누르거나 끌어서 츄르와 물고기를 받으세요. 놓치면 끝!</span>
+          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />누르거나 끌어서 츄르와 물고기를 받으세요. {mode.seconds ? '놓쳐도 계속!' : '놓치면 끝!'}</span>
         </div>}
         {children}
       </div>

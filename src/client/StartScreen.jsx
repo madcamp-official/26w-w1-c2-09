@@ -1,25 +1,30 @@
-import { PETTING_MODES, SOLO_MODES } from '../game/modes.js';
+import { SOLO_MODES, modesInGroup } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 
+const PETTING_MODES = modesInGroup('petting');
 const PETTING = {
   id: PETTING_MODES[0].id,
-  name: '쓰다듬기',
+  name: PETTING_MODES[0].name,
   art: 'petting',
   detail: `들키지 않게 고양이를 쓰다듬어요. ${PETTING_MODES.map(({ tab }) => tab).join(', ')} 모드가 있어요.`,
 };
-const OTHER_GAMES = SOLO_MODES.filter(({ tab }) => !tab);
+// 묶인 모드는 첫 모드만 카드로 보여준다.
+const OTHER_GAMES = SOLO_MODES.filter(({ id, group }) => group !== 'petting' && (!group || modesInGroup(group)[0].id === id));
 
-function PettingModePicker({ modeId, onChange, disabled }) {
+// 모드가 둘뿐이면 그림이 같아서 이름만 보여준다.
+function ModePicker({ mode, onChange, disabled }) {
+  const modes = modesInGroup(mode.group);
+  const pair = modes.length === 2;
   return (
-    <fieldset className="mode-picker" disabled={disabled}>
+    <fieldset className={pair ? 'mode-picker mode-picker--pair' : 'mode-picker'} disabled={disabled}>
       <legend>모드</legend>
-      {PETTING_MODES.map(({ id, tab }) => (
+      {modes.map(({ id, tab }) => (
         <label key={id} className="mode-option">
-          <input type="radio" name="petting-mode" value={id} checked={id === modeId} onChange={() => onChange(id)} />
-          <span className="mode-option-art"><CatalogArtwork modeId={id} /></span>
+          <input type="radio" name="solo-mode" value={id} checked={id === mode.id} onChange={() => onChange(id)} />
+          {!pair && <span className="mode-option-art"><CatalogArtwork modeId={id} /></span>}
           <span>{tab}</span>
         </label>
       ))}
@@ -41,9 +46,9 @@ export function StartScreen({
   }
 
   return (
-    <GameIntro mode={mode} title={mode.tab ? PETTING.name : mode.name} background={mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
+    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name} background={mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => { event.preventDefault(); onStart(); }}>
-        {mode.tab && <PettingModePicker modeId={mode.id} onChange={onModeChange} disabled={busy} />}
+        {mode.group && <ModePicker mode={mode} onChange={onModeChange} disabled={busy} />}
         {!mode.direct && <>
           <div className="catalog-field">
             <label htmlFor="player-nickname">닉네임</label>
