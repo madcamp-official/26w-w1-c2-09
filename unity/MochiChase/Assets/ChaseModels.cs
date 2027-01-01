@@ -43,13 +43,13 @@ internal sealed class SitterModel
             .localRotation = Quaternion.Euler(-11, -22, 9);
     }
 
-    internal void Pose(float stride, bool petting)
+    internal void Pose(float stride, float height)
     {
         legs[0].localRotation = Quaternion.Euler(stride, 0, 0);
         legs[1].localRotation = Quaternion.Euler(-stride, 0, 0);
         arms[0].localRotation = Quaternion.Euler(-stride * .7f, 0, -8);
-        arms[1].localRotation = Quaternion.Euler(petting ? -62 : stride * .7f, 0, 8);
-        torso.localPosition = Vector3.up * (Mathf.Abs(stride) * .0011f);
+        arms[1].localRotation = Quaternion.Euler(stride * .7f, 0, 8);
+        torso.localPosition = Vector3.up * (height + Mathf.Abs(stride) * .0011f);
     }
 
     private static Transform Round(Transform parent, string name, Vector3 position, Vector3 size, uint color) =>
@@ -97,12 +97,12 @@ internal sealed class MochiModel
             Round(Marker, "Toe", new Vector3(toe * .076f, .102f, 0), Vector3.one * .06f, 0xD85872);
     }
 
-    internal void Pose(float phase, float stride, bool resting)
+    internal void Pose(float phase, float stride, bool resting, float height)
     {
         for (int i = 0; i < legs.Length; i++)
             legs[i].localRotation = Quaternion.Euler(i == 0 || i == 3 ? stride : -stride, 0, 0);
         tail.localRotation = Quaternion.Euler(resting ? -10 : 0, Mathf.Sin(phase * .47f) * 19, 0);
-        body.localPosition = Vector3.up * (resting ? -.02f : Mathf.Abs(stride) * .0012f);
+        body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
         Marker.gameObject.SetActive(resting);
     }

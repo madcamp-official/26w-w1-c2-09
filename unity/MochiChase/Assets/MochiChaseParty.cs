@@ -12,6 +12,7 @@ public sealed partial class MochiChaseGame
         public float z;
         public float yaw;
         public float stamina;
+        public float height;
     }
 
     [Serializable]
@@ -20,7 +21,6 @@ public sealed partial class MochiChaseGame
         public PartyActor sitter;
         public PartyActor cat;
         public bool active;
-        public bool reachable;
         public float remainingMs;
         public float countdownMs;
     }
@@ -95,6 +95,8 @@ public sealed partial class MochiChaseGame
         var blend = 1 - Mathf.Exp(-24 * Time.unscaledDeltaTime);
         float sitterDistance = MovePartyActor(sitter.transform, partyState.sitter, blend);
         float catDistance = MovePartyActor(mochi, partyState.cat, blend);
+        sitterHeight = Mathf.Lerp(sitterHeight, partyState.sitter.height, blend);
+        catHeight = Mathf.Lerp(catHeight, partyState.cat.height, blend);
         Animate(sitterDistance, catDistance);
 
         if (!partyState.active || !Application.isFocused) return;
@@ -111,13 +113,14 @@ public sealed partial class MochiChaseGame
         }
         chaseCamera.ReadLookInput();
         bool space = Input.GetKey(KeyCode.Space);
+        bool jump = tapped || (spaceArmed && Input.GetKeyDown(KeyCode.Space));
         if (!space) spaceArmed = true;
         int right = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
         int forward = (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
         var direction = chaseCamera.MoveDirection(right + touchMove.x, forward + touchMove.y);
         // Keep a brief tap long enough for the network input interval.
-        if (tapped) partyTapUntil = Time.unscaledTime + .12f;
-        bool down = !playingCat && ((space && spaceArmed) || touchAction || Time.unscaledTime < partyTapUntil);
+        if (jump) partyTapUntil = Time.unscaledTime + .12f;
+        bool down = Time.unscaledTime < partyTapUntil;
         bool sprint = SprintHeld();
         bool hasInput = direction.sqrMagnitude > 0 || down || sprint;
         if (!hasInput)
@@ -173,8 +176,7 @@ public sealed partial class MochiChaseGame
         }
 
         DrawMochiIndicator();
-        var hint = playingCat ? "시간이 끝날 때까지 집사를 피하세요."
-            : partyState.reachable ? (touchControls ? "멈춰서 잡기 버튼 누르기" : "멈춰서 Space로 잡기") : "모찌를 따라가세요.";
+        var hint = playingCat ? "집사와 닿지 않게 도망치세요." : "모찌에게 닿으면 잡아요.";
         GUI.Box(new Rect(18, 491, 844, 46), "");
         GUI.Label(new Rect(34, 501, 440, 30), hint);
     }

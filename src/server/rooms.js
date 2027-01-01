@@ -451,10 +451,7 @@ export function installRooms(api, normalizeNickname, saveRanking) {
       player.seq = seq;
       const state = round.players.find(({ id }) => id === player.id);
       if (state?.survived && !round.result) {
-        if (chase) {
-          applyChaseInput(round, state, { x, z, down, sprint }, now);
-          if (round.result) broadcast(room, now);
-        }
+        if (chase) applyChaseInput(state, { x, z, down, sprint }, now);
         else applyRoundInput(round, state, { x, y }, down, now);
       }
     }
