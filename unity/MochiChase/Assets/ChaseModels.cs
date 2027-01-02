@@ -64,9 +64,20 @@ internal sealed class MochiModel
     internal Transform Marker { get; }
     internal int Breed { get; }
 
-    internal MochiModel(Transform parent, int breed = 0)
+    internal MochiModel(Transform parent, int breed = 0, bool detailed = false)
     {
         Breed = breed is 1 or 2 ? breed : 0;
+        body = Group(parent, "Mochi model", Vector3.zero);
+        tail = detailed ? SkytrailCatArt.Build(body, legs, Breed) : BuildPrototype();
+
+        Marker = Group(parent, "Rest paw", Vector3.up * .96f);
+        Round(Marker, "Pad", Vector3.zero, new Vector3(.17f, .135f, .065f), 0xD85872);
+        for (int toe = -1; toe <= 1; toe++)
+            Round(Marker, "Toe", new Vector3(toe * .076f, .102f, 0), Vector3.one * .06f, 0xD85872);
+    }
+
+    private Transform BuildPrototype()
+    {
         bool siamese = Breed == 1;
         bool blue = Breed == 2;
         (uint body, uint chest, uint head, uint nose, uint ear, uint leg, uint paw, uint tail, uint tip) colors = Breed switch
@@ -75,7 +86,6 @@ internal sealed class MochiModel
             2 => (0x788DA2u, 0xA4B4C0u, 0x8E9FAFu, 0x394859u, 0x667B91u, 0x788C9Eu, 0x8B9DA9u, 0x64788Du, 0x5F7387u),
             _ => (0xE8A259u, 0xFAE4C1u, 0xF2B06Bu, 0x9F5B56u, 0xC77942u, 0xD99050u, 0xF6DAB1u, 0xC87941u, 0xF0BA7Cu),
         };
-        body = Group(parent, "Mochi model", Vector3.zero);
         var torso = siamese ? new Vector3(.43f, .36f, .79f) : blue ? new Vector3(.54f, .42f, .69f) : new Vector3(.50f, .41f, .76f);
         var head = siamese ? new Vector3(.40f, .41f, .43f) : blue ? new Vector3(.52f, .44f, .43f) : new Vector3(.46f, .42f, .42f);
         Round(body, "Body", new Vector3(0, .31f, 0), torso, colors.body);
@@ -106,15 +116,11 @@ internal sealed class MochiModel
             for (int i = 0; i < 3; i++)
                 Round(body, "Tabby stripe", new Vector3(0, .476f + .025f * (i % 2), -.23f + i * .15f),
                     new Vector3(.31f, .045f, .075f), colors.tail);
-        tail = Group(body, "Tail joint", new Vector3(0, .34f, -.31f));
-        tail.localScale = siamese ? new Vector3(.72f, .79f, 1.32f) : blue ? new Vector3(1.08f, 1, .88f) : Vector3.one;
-        Round(tail, "Tail", new Vector3(0, .061f, -.19f), new Vector3(.126f, .125f, .44f), colors.tail).localRotation = Quaternion.Euler(19, 0, 0);
-        Round(tail, "Tail tip", new Vector3(0, .147f, -.365f), new Vector3(.119f, .121f, .16f), colors.tip);
-
-        Marker = Group(parent, "Rest paw", Vector3.up * .96f);
-        Round(Marker, "Pad", Vector3.zero, new Vector3(.17f, .135f, .065f), 0xD85872);
-        for (int toe = -1; toe <= 1; toe++)
-            Round(Marker, "Toe", new Vector3(toe * .076f, .102f, 0), Vector3.one * .06f, 0xD85872);
+        var joint = Group(body, "Tail joint", new Vector3(0, .34f, -.31f));
+        joint.localScale = siamese ? new Vector3(.72f, .79f, 1.32f) : blue ? new Vector3(1.08f, 1, .88f) : Vector3.one;
+        Round(joint, "Tail", new Vector3(0, .061f, -.19f), new Vector3(.126f, .125f, .44f), colors.tail).localRotation = Quaternion.Euler(19, 0, 0);
+        Round(joint, "Tail tip", new Vector3(0, .147f, -.365f), new Vector3(.119f, .121f, .16f), colors.tip);
+        return joint;
     }
 
     internal void Remove()

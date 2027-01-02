@@ -158,13 +158,13 @@ public sealed partial class SkytrailGame
             if (!guests.TryGetValue(player.id, out var guest))
             {
                 var cat = ChaseRoom.Group(transform, "마을에 온 고양이", new Vector3(player.x, player.y, player.z));
-                guest = new Guest { cat = cat, model = new MochiModel(cat, breed) };
+                guest = new Guest { cat = cat, model = new MochiModel(cat, breed, detailed: true) };
                 guests.Add(player.id, guest);
             }
             else if (guest.model.Breed != breed)
             {
                 guest.model.Remove();
-                guest.model = new MochiModel(guest.cat, breed);
+                guest.model = new MochiModel(guest.cat, breed, detailed: true);
             }
             guest.data = player;
         }

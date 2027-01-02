@@ -95,6 +95,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         WebGLInput.captureAllKeyboardInput = false;
 #endif
         Application.targetFrameRate = 60;
+        QualitySettings.antiAliasing = 2;
         RenderSettings.fog = true;
         RenderSettings.fogColor = SkytrailRoute.Sky;
         RenderSettings.fogMode = FogMode.Linear;
@@ -110,7 +111,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.skinWidth = .025f;
         motor.stepOffset = .17f;
         motor.minMoveDistance = 0;
-        mochi = new MochiModel(cat);
+        mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
         shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
             new Vector3(.6f, .015f, .88f), 0x526957);
@@ -144,7 +145,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (profile.breed is 1 or 2)
         {
             mochi.Remove();
-            mochi = new MochiModel(motor.transform, profile.breed);
+            mochi = new MochiModel(motor.transform, profile.breed, detailed: true);
         }
         Wallet = saved;
         profileLoaded = true;
