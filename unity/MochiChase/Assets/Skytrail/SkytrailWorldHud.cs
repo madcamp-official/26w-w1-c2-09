@@ -64,9 +64,9 @@ internal sealed partial class SkytrailHud
         }
         else if (game.OnCatTower)
         {
-            var prompt = new Rect((width - 300) / 2, height - 116, 300, 34);
+            var prompt = new Rect((width - 340) / 2, height - 116, 340, 34);
             Fill(prompt, Ink);
-            Label(prompt, game.TouchControls ? "조이스틱을 앞으로 밀면 캣타워 회전" : "↑ 또는 W를 누르면 캣타워 회전", 15, Paper, true, true);
+            Label(prompt, "가만히 있으면 빙글빙글  ·  움직이면 멈춰요", 15, Paper, true, true);
         }
         else if (game.Nearby != -1)
         {

@@ -84,7 +84,7 @@ export function StartScreen({
           </div> : <GamePreferences backgroundId={backgroundId} onBackgroundChange={onBackgroundChange} />}
         </>}
         {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
-        <div className="intro-buttons">
+        <div className={`intro-buttons${park ? ' park-buttons' : ''}`}>
           {/* 위에 있어도 Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
           {park && <button type="button" className="button" disabled={busy}
             onClick={(event) => { if (event.currentTarget.form.reportValidity()) onStart('register'); }}>새 집사 등록</button>}

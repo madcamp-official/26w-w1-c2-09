@@ -81,6 +81,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal bool NearPuzzle { get; private set; }
     internal bool OnCatTower => motor.isGrounded && world.CatTower.IsOnTop(CatPosition);
     internal bool RidingCatWheel { get; private set; }
+    private const float TowerSpinDelay = .45f;
+    private float towerRest;
+    private bool spinningOnTower;
     internal bool NearCatWheel => !summitActive && world.CatWheel.IsNearEntrance(CatPosition);
 
     internal static bool TryOpenFromWeb()
@@ -322,9 +325,13 @@ public sealed partial class SkytrailGame : MonoBehaviour
             return;
         }
         bool onTower = OnCatTower;
-        bool turnTower = onTower && (z > 0 || stick.y > .55f);
+        bool pushTower = onTower && (z > 0 || stick.y > .55f);
+        bool leavingTower = !pushTower && (x != 0 || z < 0 || stick.sqrMagnitude > .04f || clickDestination != null);
+        towerRest = onTower && !leavingTower ? towerRest + dt : 0;
+        bool turnTower = pushTower || towerRest > TowerSpinDelay;
         var carriedByTower = world.CatTower.Advance(CatPosition, onTower, turnTower, dt, out float towerAngle);
-        if (onTower && towerAngle > 0) motor.transform.Rotate(0, towerAngle, 0, Space.World);
+        spinningOnTower = onTower && !leavingTower && world.CatTower.Pace > .15f;
+        if (onTower && !leavingTower && towerAngle > 0) motor.transform.Rotate(0, towerAngle, 0, Space.World);
         if (turnTower)
         {
             z = Mathf.Min(z, 0);
@@ -775,7 +782,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         FadeCelebration(dt);
         if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
-            && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
+            && !cameraDrag && !backpedaling && !spinningOnTower && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
             if (cameraTurning && steeringInput != Vector2.zero)
             {

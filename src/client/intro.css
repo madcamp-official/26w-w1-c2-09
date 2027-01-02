@@ -65,6 +65,9 @@
 .intro-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 24px; }
 /* 어두운 소개 화면의 흰 글자를 물려받지 않게 밝은 버튼 글자는 검정으로 둔다. */
 .intro-buttons .button { color: #000; }
+/* 새 집사 등록과 게임 시작은 같은 크기로 위아래에 둔다. */
+.park-buttons { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 10px; }
+.park-buttons :is(.button, .intro-start) { width: 100%; min-height: 50px; border: 0; border-radius: 10px; font-family: Jua, 'Apple SD Gothic Neo', sans-serif; font-size: 20px; font-weight: 400; }
 
 .intro-records { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: 13px; margin-top: 28px; color: var(--ink); }
 .party-notice { margin-bottom: 12px; }

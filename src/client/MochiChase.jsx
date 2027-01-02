@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { CircleHelp, LayoutGrid, Map, MessageCircle, Minimize, Swords, Trophy } from 'lucide-react';
+import { CircleHelp, LayoutGrid, Map, MessageCircle, Minimize, Swords, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { SOLO_MODES } from '../game/modes.js';
 import { Dialog } from './ui.jsx';
 import { PauseButton, SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
@@ -8,7 +8,16 @@ import { PARK_TALK } from '../game/parkTalk.js';
 import { SkytrailTalk } from './SkytrailTalk.jsx';
 import { SkytrailHall } from './SkytrailHall.jsx';
 import { createSkytrailProgress } from './skytrailProgress.js';
+import { playVillageSound, wakeVillageSound } from './villageSound.js';
 import './chase.css';
+
+const SOUND_KEY = 'sseudam.park.sound';
+// Unity가 위치와 함께 보내는 동작 번호
+const ACT_SOUNDS = { 1: 'happy', 2: 'spin' };
+
+function loadSound() {
+  try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
+}
 
 const buildRoot = `${import.meta.env.BASE_URL}mochi-chase/`;
 
@@ -63,6 +72,9 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       sendQuestMessage('park-match-prepare', { id: match.id });
     }
   }, onParkAccessLost);
+  const [soundOn, setSoundOn] = useState(loadSound);
+  const [act, setAct] = useState(0);
+  const [hidden, setHidden] = useState(document.hidden);
   const [health, setHealth] = useState(100);
   const [coins, setCoins] = useState(0);
 
@@ -96,6 +108,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         inQuest: event.data.position.inQuest !== false || Boolean(questRun.current || returningQuest.current) };
       setHealth(event.data.position.health ?? (event.data.position.hearts > 0 ? 100 : 0));
       setCoins(event.data.position.coins ?? 0);
+      setAct(event.data.position.act ?? 0);
     }
     if (event.data?.type === 'park-wager-ack' && wagerAck.current?.id === event.data.id) {
       wagerAck.current.resolve(event.data.accepted === true);
@@ -272,6 +285,45 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
 
   const villageReady = parkReady && !quest && !parkRoom;
   const covered = Boolean(quest || parkRoom);
+  const sound = villageReady && soundOn && !hidden && !paused && !hallOpen && !gamesOpen && !catalogOpen ? ACT_SOUNDS[act] : undefined;
+  useEffect(() => {
+    if (sound) {
+      playVillageSound(sound);
+      return;
+    }
+    // 걷다가 발이 잠깐 떠도 소리가 끊기지 않게 조금 기다렸다 멈춘다.
+    const timer = setTimeout(() => playVillageSound(null), 200);
+    return () => clearTimeout(timer);
+  }, [sound]);
+
+  useEffect(() => {
+    if (!skytrail || status !== 'ready') return;
+    const frame = unityFrame.current;
+    const wake = () => wakeVillageSound();
+    const hush = () => { setHidden(document.hidden); if (document.hidden) playVillageSound(null); };
+    const listen = (target) => ['pointerdown', 'touchend', 'keydown'].forEach((type) => target.addEventListener(type, wake, true));
+    // 마을 화면은 iframe이라 그 안에서 누른 것도 따로 들어야 한다.
+    const listenInside = () => listen(frame.contentWindow);
+    wake();
+    listen(window);
+    listenInside();
+    frame.addEventListener('load', listenInside);
+    document.addEventListener('visibilitychange', hush);
+    return () => {
+      ['pointerdown', 'touchend', 'keydown'].forEach((type) => window.removeEventListener(type, wake, true));
+      frame.removeEventListener('load', listenInside);
+      document.removeEventListener('visibilitychange', hush);
+      playVillageSound(null);
+    };
+  }, [skytrail, status]);
+
+  function toggleSound() {
+    const next = !soundOn;
+    setSoundOn(next);
+    try { localStorage.setItem(SOUND_KEY, next ? 'on' : 'off'); } catch { /* 이번 접속에서는 그대로 적용된다. */ }
+    unityFrame.current?.focus({ preventScroll: true });
+  }
+
   return (
     <section className={`mochi-chase${skytrail ? ' mochi-chase--village' : ''}`} aria-labelledby="chase-title">
       {hallOpen && <SkytrailHall token={parkAccount.token} onClose={() => toggleHall(false)} />}
@@ -306,6 +358,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           <span className="skytrail-toolbar-status">
             {parkReady && (park.connected ? `마을 집사 ${park.count}명` : '마을 연결 중')}
           </span>
+          <VillageIcon icon={soundOn ? Volume2 : VolumeX} label={soundOn ? '소리 끄기' : '소리 켜기'} onClick={toggleSound} />
           <VillageIcon icon={Minimize} label="일시정지 및 화면 축소 (Esc)" onClick={onPause} />
           <VillageIcon icon={Map} label="지도" disabled={!villageReady} onClick={() => sendQuestMessage('skytrail-map')} />
         </nav>
