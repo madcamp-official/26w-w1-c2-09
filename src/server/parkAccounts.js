@@ -18,6 +18,7 @@ function validProgress(wallet) {
     || !integer(wallet.clothes, 3) || ![0, 1, 2].includes(wallet.equipped)
     || !integer(wallet.discovered, 255) || !integer(wallet.cleared, 255)
     || !integer(wallet.shelter, 7) || wallet.shelter === 6 || !integer(wallet.bestSeconds, 1_000_000)
+    || wallet.wheelMeters !== undefined && !(Number.isFinite(wallet.wheelMeters) && wallet.wheelMeters >= 0 && wallet.wheelMeters < 400)
     || !['bow', 'blessing', 'blessingActive'].every((key) => typeof wallet[key] === 'boolean')) return false;
   const run = wallet.summit;
   return (!run || integer(run.seeds, 63) && integer(run.seals, 7) && integer(run.hearts, 3)

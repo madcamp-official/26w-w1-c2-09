@@ -128,6 +128,10 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       });
     }
     if (event.data?.type === 'park-talk-open' && villageReady && !gamesOpen && !hallOpen && !catalogOpen && !paused) setTalkOpen(true);
+    if (event.data?.type === 'park-talk-key' && villageReady && !talkOpen && !gamesOpen && !hallOpen && !catalogOpen && !paused
+      && Number.isInteger(event.data.number) && event.data.number >= 1 && event.data.number <= 10) {
+      say(Object.keys(PARK_TALK)[event.data.number - 1]);
+    }
     if (event.data?.type === 'park-attack' && parkReady) {
       park.attack(event.data.target, event.data.damage).catch((error) => {
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 공격해 주세요.' });

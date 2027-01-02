@@ -20,6 +20,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float JumpSpeed = 8.9f;
     private const float Speed = 5.55f;
     private const float KeyboardTurnSpeed = 280f;
+    // 방향키로 방향을 바꾸면 시점이 새 방향으로 이 시간 동안 천천히 돈다.
+    private const float CameraTurnSeconds = .5f;
+    private const float CameraFollowSeconds = .5f;
+    internal const float WheelRewardMeters = 400;
     private SkytrailRoute route;
     private CharacterController motor;
     private MochiModel mochi;
@@ -35,6 +39,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private bool browserPaused;
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
+    private float cameraTurnFrom, cameraTurnGoal, cameraTurnStart;
+    private bool cameraTurning;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
     private float recoveryTick, recoverySaveTime, submergedSeconds;
     private bool thornContact;
@@ -294,7 +300,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
             else Interact();
         }
         if (Cleared || JournalOpen || Health == 0 || AdventureBlocksInput) return;
-        if (Input.GetKeyDown(KeyCode.F)) GreetGuest("wave");
+        if (Input.GetKeyDown(KeyCode.F)) AttackNearbyGuest();
         if (Input.GetKeyDown(KeyCode.G)) GreetGuest("heart");
 
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
@@ -304,15 +310,17 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
-        world.CatWheel.Advance(RidingCatWheel ? Mathf.Clamp01(z + stick.y) : 0, dt);
+        bool wheelSprint = RidingCatWheel && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        float wheelMeters = world.CatWheel.Advance(RidingCatWheel ? Mathf.Clamp01(z + stick.y) : 0, wheelSprint, dt);
         if (RidingCatWheel)
         {
+            RunCatWheel(wheelMeters);
             if (Input.GetKeyDown(KeyCode.Space) || touchJump) ToggleCatWheel();
             else
             {
                 float pace = world.CatWheel.Pace;
                 stride += 19f * pace * dt;
-                mochi.Pose(stride, 29f * pace * Mathf.Sin(stride), false, 0);
+                mochi.Pose(stride, 29f * Mathf.Min(pace, 1) * Mathf.Sin(stride), false, 0);
             }
             return;
         }
@@ -340,7 +348,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
                 steeringInput = Vector2.zero;
                 cameraYawVelocity = 0;
             }
-            else direction = SteerFromCamera(direction);
+            else direction = SteerFromCamera(direction, x != 0 || z != 0);
         }
         else
         {
@@ -375,8 +383,21 @@ public sealed partial class SkytrailGame : MonoBehaviour
         (Input.GetKey(positive) || Input.GetKey(altPositive) ? 1 : 0) -
         (Input.GetKey(negative) || Input.GetKey(altNegative) ? 1 : 0);
 
+    // 캣휠로 달린 거리는 내려도 이어지고, 400m마다 간식 코인 1개를 받는다.
+    private void RunCatWheel(float meters)
+    {
+        Wallet.wheelMeters = Mathf.Max(0, Wallet.wheelMeters) + meters;
+        if (Wallet.wheelMeters < WheelRewardMeters) return;
+        int coins = Mathf.FloorToInt(Wallet.wheelMeters / WheelRewardMeters);
+        Wallet.wheelMeters -= coins * WheelRewardMeters;
+        Wallet.leaves = Mathf.Min(Wallet.leaves + coins, 1_000_000);
+        Wallet.Save();
+        Announce($"캣휠 {WheelRewardMeters:0}m 달리기  ·  간식 코인 +{coins}", 3);
+    }
+
     private void ToggleCatWheel()
     {
+        if (RidingCatWheel) Wallet.Save();
         RidingCatWheel = !RidingCatWheel;
         var wheel = world.CatWheel;
         motor.enabled = false;
@@ -399,7 +420,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
-    private Vector2 SteerFromCamera(Vector2 direction)
+    private Vector2 SteerFromCamera(Vector2 direction, bool keyboard)
     {
         // Keep held movement on its original heading as the follow camera turns behind the cat.
         var unit = direction.normalized;
@@ -407,6 +428,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
         {
             steeringInput = unit;
             steeringYaw = yaw;
+            cameraTurning = keyboard;
+            cameraTurnFrom = yaw;
+            cameraTurnGoal = yaw + Mathf.Atan2(unit.x, unit.y) * Mathf.Rad2Deg;
+            cameraTurnStart = Time.unscaledTime;
         }
         var local = Quaternion.Euler(0, Mathf.DeltaAngle(yaw, steeringYaw), 0)
             * new Vector3(direction.x, 0, direction.y);
@@ -730,7 +755,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if ((Nearby != -1 || NearCatWheel) && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
             Mathf.Abs(pointer.x - Screen.width * .5f) <= (NearCatWheel ? 173 : 132) * scale) return;
         if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
-            Mathf.Abs(pointer.x - Screen.width * .5f) <= 158 * scale && NearbyGuestName != null) return;
+            Mathf.Abs(pointer.x - Screen.width * .5f) <= 168 * scale && NearbyGuestName != null) return;
         if (TryAttackAt(pointer) || !move) return;
         if (!Physics.Raycast(view.ScreenPointToRay(pointer), out var hit, 40, ChaseRoom.ObstacleMask, QueryTriggerInteraction.Ignore)
             || hit.normal.y < .55f) return;
@@ -759,8 +784,18 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
             && !cameraDrag && !backpedaling && !spinningOnTower && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
-            yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
-                ref cameraYawVelocity, .23f, 520f, dt), 360f);
+            if (cameraTurning && steeringInput != Vector2.zero)
+            {
+                float t = Mathf.Clamp01((Time.unscaledTime - cameraTurnStart) / CameraTurnSeconds);
+                yaw = Mathf.Repeat(Mathf.LerpAngle(cameraTurnFrom, cameraTurnGoal, t * t * (3 - 2 * t)), 360f);
+                cameraYawVelocity = 0;
+            }
+            else
+            {
+                cameraTurning = false;
+                yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
+                    ref cameraYawVelocity, CameraFollowSeconds, 520f, dt), 360f);
+            }
         }
         UpdateCamera(dt);
         if (Physics.Raycast(motor.transform.position + Vector3.up * .3f, Vector3.down, out var floor,
@@ -809,6 +844,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
         yaw = steeringYaw = Mathf.Repeat(yaw + x, 360);
         cameraYawVelocity = 0;
+        cameraTurning = false;
         manualViewUntil = Time.unscaledTime + 1.2f;
         pitch = Mathf.Clamp(pitch - y, 7, 62);
     }
