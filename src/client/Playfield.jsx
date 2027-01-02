@@ -7,6 +7,8 @@ import { catArrows, catPoint } from './catControls.js';
 import { tigerAt } from '../game/solo.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
+import { Fur } from './fur.js';
+import { deformRig } from './SiameseRig.jsx';
 import { ScratchMarks, ScratchPaw } from './ScratchPaw.jsx';
 import turnBody from '../assets/mochi-turn-body.webp';
 import scratchBody from '../assets/mochi-scratch-body.webp';
@@ -29,7 +31,7 @@ function onCat(target, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
-function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 'sit' }) {
+function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 'sit', furCanvas, rigMotion }) {
   const mochi = character.id === 'mochi';
   const pose = scratching ? 'scratch' : poseFor[phase];
   const poses = character.rig ? {} : {
@@ -47,13 +49,33 @@ function Cat({ phase, holding, walkingSprite, character, scratching, restPose = 
         <span className="cat-tail cat-tail--turn" />
       </span>}
       {scratching && <ScratchPaw />}
-      <RestingSprites character={character} pose={character.rig && pose !== 'idle' ? pose : restPose} />
+      <RestingSprites character={character} pose={character.rig && pose !== 'idle' ? pose : restPose} rigMotion={rigMotion} />
       <WalkingSprites character={character} spriteRef={walkingSprite} />
+      <canvas className="cat-fur" ref={furCanvas} />
       {holding && phase === 'petting' && (
         <span className="pet-hearts"><Heart size={19} /><Heart size={14} /><Heart size={11} /></span>
       )}
     </span>
   );
+}
+
+// 지금 화면에 보이는 고양이 그림과 얼굴 자리. 돌아보거나 끝났으면 털을 그리지 않는다.
+function furPicture(character, phase, walkFrame, restPose) {
+  if (stoppedPoses.includes(phase)) return {};
+  if (walkFrame !== null) return { picture: character.walk[walkFrame], face: character.face.walk[walkFrame] };
+  if (character.rig) return { picture: character.idle };
+  // 회색 고양이는 놀라면 얼굴을 보여서 털을 눕힌다.
+  if (phase === 'warning' || phase === 'fake') return character.warning === character.turn ? {} : { picture: character.warning };
+  return { picture: character.rest[restPose] ?? character.idle, face: character.face[restPose] };
+}
+
+// 손 그림이 실제로 보이는 자리를 고양이 그림 안의 좌표로 바꾼다.
+function handOnFur(cat, hand, angle) {
+  const box = cat.getBoundingClientRect();
+  const palm = hand.getBoundingClientRect();
+  const x = (palm.left + palm.width / 2 - box.left) / box.width;
+  const mirrored = angle > 90;
+  return { x: mirrored ? 1 - x : x, y: (palm.top + palm.height / 2 - box.top) / box.height, mirrored };
 }
 
 function Scene({ state, background, character, mode, scratching, controls, children }) {
@@ -129,6 +151,12 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   const board = useRef(null);
   const manual = useRef({ keys: new Set(), point: null, active: false, y: 0 });
   const canMove = mode.id !== 'classic';
+  const handImage = useRef(null);
+  const furCanvas = useRef(null);
+  const rigMotion = useRef(null);
+  const [fur] = useState(() => new Fur([...new Set([
+    character.idle, character.warning, ...character.walk, character.rest?.rump, character.rest?.loaf, character.rest?.lie,
+  ].filter(Boolean))]));
   const tigerTarget = useRef(null);
   const hitTiger = useRef(false);
   finishRef.current = onFinish;
@@ -247,6 +275,12 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
           tailSwing = (tailSwing + frameTime / TAIL_SWING_MS * (annoyed ? 3 : 1)) % 1;
           walkingSprite.current.style.setProperty('--tail-frame', Math.floor(tailSwing * TAIL_FRAMES));
         }
+        fur.draw(furCanvas.current, {
+          now, elapsed: frameTime,
+          hand: latest.holding ? handOnFur(cat, handImage.current, walk.angle) : null,
+          ...furPicture(character, latest.phase, walking ? walk.frame : null, latest.restPose),
+          deform: character.rig && !walking && rigMotion.current ? (x, y) => deformRig(rigMotion.current, x, y) : null,
+        });
       }
       const previous = current.current;
       if (Object.keys(latest).some((key) => latest[key] !== previous[key])) {
@@ -270,7 +304,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       document.removeEventListener('visibilitychange', releaseInput);
       window.removeEventListener('blur', releaseInput);
     };
-  }, [engine, walk, mode, startedAt, canMove, clock]);
+  }, [engine, walk, mode, startedAt, canMove, clock, character, fur]);
 
   function end(id) {
     if (pointer.current?.id !== id) return;
@@ -332,8 +366,9 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
         onPointerCancel={(event) => end(event.pointerId)}
         onLostPointerCapture={(event) => end(event.pointerId)}
       >
-        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} scratching={scratching} restPose={state.restPose} />
-        <span className="stroke-hand" aria-hidden="true"><img src={handBack} alt="" draggable="false" /></span>
+        <Cat phase={state.phase} holding={state.holding} walkingSprite={walkingSprite} character={character} scratching={scratching} restPose={state.restPose}
+          furCanvas={furCanvas} rigMotion={rigMotion} />
+        <span className="stroke-hand" aria-hidden="true"><img ref={handImage} src={handBack} alt="" draggable="false" /></span>
         {(state.phase === 'warning' || state.phase === 'fake') && <span className="cat-alert" aria-hidden="true">💢</span>}
       </button>
       {state.tiger && !state.result && (

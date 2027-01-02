@@ -41,6 +41,30 @@ void main() {
 
   gl_Position = vec4(p.x / ${SIZE / 2}.0 - 1.0, 1.0 - p.y / ${SIZE / 2}.0, 0.0, 1.0);
 }`;
+
+// VERTEX의 움직임을 뒷모습 기준으로 똑같이 계산한다. 털 뿌리를 몸에 붙여 둘 때 쓰며, VERTEX를 고치면 여기도 고친다.
+const smooth = (from, to, value) => { const k = min(1, max(0, (value - from) / (to - from))); return k * k * (3 - 2 * k); };
+function spin([x, y], pivotX, pivotY, angle) {
+  const [c, s] = [Math.cos(angle), sin(angle)];
+  return [pivotX + c * (x - pivotX) - s * (y - pivotY), pivotY + s * (x - pivotX) + c * (y - pivotY)];
+}
+export function deformRig(motion, u, v) {
+  const [x, y] = [u * SIZE, v * SIZE];
+  const skull = 1 - smooth(178, 238, y);
+  const left = (1 - smooth(58, 128, y)) * (1 - smooth(245, 275, x));
+  const right = (1 - smooth(38, 128, y)) * smooth(262, 300, x);
+  let p = spin([x, y], 238, 118, -motion.ears * left);
+  p = spin(p, 318, 122, motion.ears * 0.9 * right);
+  p[0] += (292 + (p[0] - 292) * motion.width - p[0]) * skull;
+  p = spin(p, 284, 212, motion.tilt * radians * skull);
+  p[0] += motion.x * skull;
+  p[1] += motion.y * skull + (motion.crouch - motion.breath) * (405 - min(405, max(205, y)));
+  const belly = smooth(200, 320, y) * (1 - smooth(385, 430, y)) * smooth(95, 150, x);
+  p[0] += (x - 235) * (motion.crouch * 0.34 + motion.breath * 0.5) * belly;
+  const tip = smooth(120, 232, x) * (1 - smooth(244, 272, x)) * smooth(392, 436, y);
+  return [(p[0] - 0.35 * motion.tail * tip) / SIZE, (p[1] - motion.tail * tip) / SIZE];
+}
+
 const FRAGMENT = `
 precision mediump float;
 uniform sampler2D picture;
@@ -147,7 +171,7 @@ export function createRig(canvas, images) {
 }
 
 // 샴고양이의 걷기를 뺀 모든 자세. 그림을 갈아 끼우지 않고 한 몸이 이어서 움직인다.
-export function SiameseRig({ character, pose }) {
+export function SiameseRig({ character, pose, motion }) {
   const host = useRef(null);
   const latest = useRef(pose);
   latest.current = pose;
@@ -201,12 +225,14 @@ export function SiameseRig({ character, pose }) {
         const size = round(min(SIZE, max(1, canvas.clientWidth * min(2, devicePixelRatio))));
         if (canvas.width !== size) canvas.width = canvas.height = size;
         const live = still ? { tilt: 0, x: 0, y: 0, breath: 0, tail: 0, ears: 0 } : liveliness(current, time / 1_000);
-        rig.draw(facing >= 0.5, {
+        const moved = {
           tilt: now.tilt + live.tilt, x: now.x + live.x, y: now.y + live.y, crouch: now.crouch, ears: now.ears + live.ears,
           breath: live.breath, tail: live.tail,
           // 고개를 돌리는 중간에는 머리 폭을 좁혀 뒷모습에서 얼굴로 넘어간다.
           width: 1 - 0.28 * sin(facing * PI),
-        });
+        };
+        rig.draw(facing >= 0.5, moved);
+        if (motion) motion.current = moved;
       }
       frame = requestAnimationFrame(render);
     }
@@ -219,7 +245,7 @@ export function SiameseRig({ character, pose }) {
       canvas.remove();
       setReady(false);
     };
-  }, [character]);
+  }, [character, motion]);
 
   return (
     <span className="cat-rest cat-rest--rig" ref={host}>

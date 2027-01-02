@@ -357,6 +357,16 @@ h1 em { color: var(--accent); font-style: normal; }
 .cat-target--walking .cat { animation: none; }
 .cat-target--walking .cat-pose { opacity: 0; transition: none; }
 .cat-target--walking .cat-walk { visibility: visible; }
+/* 쓰다듬은 자리의 털. 고양이가 돌아서는 각도를 똑같이 따라간다. */
+.cat-fur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform: perspective(650px) rotateY(var(--rest-angle, 0deg));
+  transform-origin: 50% 87%;
+}
 .cat-shadow {
   z-index: -1;
   left: 17%;
