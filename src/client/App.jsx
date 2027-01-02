@@ -9,7 +9,8 @@ import { findBackground, loadBackground, saveBackground } from './backgrounds.js
 import { StartScreen } from './StartScreen.jsx';
 import { Party, PartyArena } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
-import { characters, findCharacter } from './characters.js';
+import { findCharacter } from './characters.js';
+import { findParkCat, parkCats } from './parkCats.js';
 import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
 import { GameGuide, ModeGuide } from './GameGuide.jsx';
@@ -19,7 +20,7 @@ const emptyRanking = { list: [], loading: true, error: '' };
 const parkCatKey = 'sseudam.park.cat';
 
 function loadParkCat() {
-  try { return findCharacter(localStorage.getItem(parkCatKey)).id; } catch { return 'mochi'; }
+  try { return findParkCat(localStorage.getItem(parkCatKey)).id; } catch { return 'mochi'; }
 }
 
 async function request(path, options = {}) {
@@ -332,7 +333,7 @@ export function App() {
             pausedActions={village && <button type="button" className="button" onClick={openModeGuide}>게임 방법</button>}
             dialog={villageGuideOpen && <ModeGuide modeId="skytrail" onClose={closeGuide} inVillage />}>
             <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena}
-              parkBreed={characters.findIndex(({ id }) => id === parkCat)}
+              parkBreed={parkCats.findIndex(({ id }) => id === parkCat)}
               paused={display.paused} onPause={display.pause} onLobby={(id) => id ? openIntro(id) : returnToLobby()}
               onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
               onHelp={openModeGuide} />

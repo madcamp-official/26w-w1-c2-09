@@ -53,6 +53,7 @@ internal sealed partial class MochiModel
     private readonly Transform[] eyes;
     private readonly Vector3[] standingLegs;
     private readonly Vector3 tongueSize;
+    private readonly float legLength;
 
     private readonly struct HappyKey
     {
@@ -182,7 +183,7 @@ internal sealed partial class MochiModel
         var stretch = new Vector3(1.05f - .10f * lift, 1, .92f + lift * .13f);
         body.localRotation = Quaternion.Slerp(body.localRotation, facing * leanBack, weight);
         body.localPosition = Vector3.Lerp(body.localPosition,
-            facing * (pivot - leanBack * Vector3.Scale(pivot, stretch)) + Vector3.up * (.105f + .38f * lift), weight);
+            facing * (pivot - leanBack * Vector3.Scale(pivot, stretch)) + Vector3.up * (.105f - .47f * legLength + .38f * lift), weight);
         body.localScale = Vector3.Lerp(body.localScale, stretch, weight);
 
         TurnJoint(head, new Vector3(49 + lift * 13, -.42f * lean, -.54f * lean), weight);
@@ -199,16 +200,16 @@ internal sealed partial class MochiModel
         float lift = GroomPaw.Evaluate(phase);
         float wash = GroomWash.Evaluate(phase);
         float lick = GroomLick.Evaluate(phase);
-        body.localPosition = Vector3.Lerp(body.localPosition, Vector3.up * .055f, weight);
+        body.localPosition = Vector3.Lerp(body.localPosition, Vector3.up * (.055f - .55f * legLength), weight);
         body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(-20, towardsCamera + 36, -4), weight);
 
         TurnJoint(head, new Vector3(lift * 31 + lick * 7, -lift * (12 + wash * 10), lift * (9 + 11 * wash)), weight);
         TurnJoint(legs[0], new Vector3(-47, 0, -17), weight);
         TurnJoint(legs[2], new Vector3(-47, 0, 17), weight);
         TurnJoint(legs[3], new Vector3(20, 0, 4), weight);
-        legs[3].localPosition += Vector3.down * (.11f * weight);
+        legs[3].localPosition += Vector3.down * ((.11f - .6f * legLength) * weight);
         TurnJoint(legs[1], new Vector3(20 - (102 + wash * 25) * lift, lift * 4, lift * 11), weight);
-        legs[1].localPosition += new Vector3(.073f, .039f + .077f * wash, .075f) * (lift * weight);
+        legs[1].localPosition += new Vector3(.073f, .039f + .077f * wash, .075f - legLength) * (lift * weight);
 
         TurnJoint(tail, new Vector3(-30, 37 + 4 * Mathf.Sin(time * 2.5f), 0), weight);
         SetSquint(weight * lift * .96f);

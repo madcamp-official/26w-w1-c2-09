@@ -159,11 +159,12 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         Label(new Rect(x, panel.y + 53, width, 52), cleared ? "모찌의 구름길 완주!" : "체력이 모두 떨어졌어요", 29, Paper, true);
         string summary = cleared
             ? $"완주  {Clock(game.ElapsedSeconds)}     최고 기록  {Clock(game.BestSeconds)}"
-            : $"부활하면 간식 코인 {game.ReviveCost}개가 줄고 체력이 100으로 회복돼요.";
-        Label(new Rect(x, panel.y + 115, width, 38), summary, 16, Mist);
+            : game.DroppedSummary == null ? "떨어뜨린 코인과 아이템이 없어요.\n다시 시작하면 체력 100으로 처음 자리에서 시작해요."
+            : $"쓰러진 자리에 꾸러미를 떨어뜨렸어요  ·  {game.DroppedSummary}\n그 자리에 다시 가면 누구든 주울 수 있어요.";
+        Label(new Rect(x, panel.y + 111, width, 46), summary, cleared ? 16 : 14, Mist);
         if (cleared) Label(new Rect(x, panel.y + 151, width, 23),
             $"간식 코인 +{game.SummitPayment}{(game.HiddenShard ? "  ·  숨은 츄르 발견" : "")}", 14, Jade, true);
-        if (Button(new Rect(x, panel.yMax - 61, width, 37), cleared ? "마을로 돌아가기" : $"부활하기  ·  간식 코인 -{game.ReviveCost}", true))
+        if (Button(new Rect(x, panel.yMax - 61, width, 37), cleared ? "마을로 돌아가기" : "다시 시작하기", true))
         {
             if (cleared) game.ContinueExploring();
             else game.RetryCheckpoint();

@@ -4,13 +4,64 @@ using static ChaseRoom;
 
 internal static class SkytrailCatArt
 {
-    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask }
+    internal const int BreedCount = 8;
 
-    private static Mesh round, detail, pointedEar, curledTail;
+    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask, RagdollMask }
+
+    // 색만 바꾸지 않고 체형, 귀, 눈, 털 길이까지 품종마다 따로 둔다. 순서는 웹의 parkCats와 같다.
+    private sealed class Look
+    {
+        internal uint Coat, Chin, Ears, Points, Marking, Iris, Paws, Tail;
+        internal uint InnerEar = 0xDD9386u, Nose = 0xA86B6Bu;
+        internal Vector3 Body = new(.56f, .48f, .79f), Head = new(.55f, .50f, .49f), TailSize = Vector3.one;
+        internal Vector2 Ear = new(.174f, .236f);
+        internal float EarSpread = .176f, EarTilt = 19, EyeSize = 1, LegLength = .06f, LegWidth = 1;
+        internal float FaceDepth;
+        internal bool Tabby, LongHair, FoldedEars;
+        internal FurPattern Mask = FurPattern.Solid;
+    }
+
+    private static readonly Look[] Looks = {
+        // 치즈태비
+        new() { Coat = 0xEDA45A, Chin = 0xFBE4BE, Ears = 0xD58744, Points = 0xE19A55, Marking = 0xB35F26, Iris = 0xD2AA58,
+            Paws = 0xFBE4BE, Tail = 0xEDA45A, Tabby = true },
+        // 샴: 마른 몸과 긴 다리, 큰 귀
+        new() { Coat = 0xEFE0C8, Chin = 0xEFE0C8, Ears = 0x583E36, Points = 0x684940, Marking = 0x604439, Iris = 0x62B5DB,
+            Paws = 0x684940, Tail = 0x684940, InnerEar = 0xA6766D, Nose = 0x513139, Mask = FurPattern.SiameseMask,
+            Body = new(.46f, .42f, .79f), Head = new(.48f, .48f, .47f), TailSize = new(.76f, 1.12f, 1.14f),
+            Ear = new(.174f, .284f), LegLength = .08f },
+        // 러시안 블루
+        new() { Coat = 0x8997A6, Chin = 0xA5ADB7, Ears = 0x768391, Points = 0x788796, Marking = 0x6E7887, Iris = 0x9ABD6F,
+            Paws = 0x788796, Tail = 0x8997A6, TailSize = new(1.03f, .9f, .88f) },
+        // 랙돌: 크고 긴 몸, 긴 털, 파란 눈, 얼굴 가운데와 발이 흰 포인트 무늬
+        new() { Coat = 0xF3E9DB, Chin = 0xFFFBF4, Ears = 0x7D6358, Points = 0x8B7165, Marking = 0x8B7165, Iris = 0x5AA2E0,
+            Paws = 0xFFFBF4, Tail = 0x84695D, InnerEar = 0xC99A8E, Nose = 0xD08D8C, Mask = FurPattern.RagdollMask, LongHair = true,
+            Body = new(.60f, .50f, .86f), Head = new(.56f, .50f, .49f), Ear = new(.172f, .215f), EyeSize = 1.06f },
+        // 페르시안: 납작하고 넓은 얼굴, 작고 벌어진 귀, 짧고 굵은 다리
+        new() { Coat = 0xE9C79C, Chin = 0xF8E8CF, Ears = 0xDDB483, Points = 0xE3BE90, Marking = 0xD8AA76, Iris = 0xD98228,
+            Paws = 0xF3DCBB, Tail = 0xE6C193, Nose = 0xB8716A, LongHair = true, FaceDepth = -.042f,
+            Body = new(.62f, .50f, .74f), Head = new(.62f, .53f, .47f), TailSize = new(1.08f, .95f, .80f),
+            Ear = new(.142f, .150f), EarSpread = .212f, EarTilt = 30, EyeSize = 1.18f, LegLength = .04f, LegWidth = 1.14f },
+        // 아메리칸 숏헤어: 은색 바탕에 검은 줄무늬, 넓은 가슴
+        new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Iris = 0xA3BE62,
+            Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
+            Body = new(.58f, .49f, .80f), Head = new(.56f, .50f, .49f), LegWidth = 1.06f },
+        // 흰 고양이
+        new() { Coat = 0xFDFCF9, Chin = 0xFFFFFF, Ears = 0xFAF7F3, Points = 0xFDFCF9, Marking = 0xFDFCF9, Iris = 0xE5B23C,
+            Paws = 0xFFFFFF, Tail = 0xFDFCF9, InnerEar = 0xF3B5B0, Nose = 0xE79A9A,
+            Body = new(.53f, .46f, .79f), Ear = new(.172f, .250f) },
+        // 스코티시 폴드: 앞으로 접힌 귀, 둥근 머리와 큰 눈
+        new() { Coat = 0xA9A3A4, Chin = 0xF4F0EC, Ears = 0x979092, Points = 0xA9A3A4, Marking = 0x979092, Iris = 0xE0A53C,
+            Paws = 0xF4F0EC, Tail = 0xA19A9C, Nose = 0xB67C7A, FoldedEars = true,
+            Body = new(.59f, .50f, .76f), Head = new(.61f, .55f, .50f), TailSize = new(1.1f, .92f, .84f),
+            Ear = new(.190f, .165f), EarSpread = .168f, EyeSize = 1.2f, LegLength = .05f, LegWidth = 1.1f },
+    };
+
+    private static Mesh round, detail, pointedEar, curledTail, shaggy, plume;
     private static Material fur;
 
     internal static Transform Build(Transform root, Transform[] legs, int breed, Transform[] eyes,
-        out Transform headJoint, out Transform tongue)
+        out Transform headJoint, out Transform tongue, out float legLength)
     {
         if (!round) round = Surface("Cat head and body", 40, 26, SpherePoint);
         if (!detail) detail = Surface("Cat details", 18, 14, SpherePoint);
@@ -18,86 +69,104 @@ internal static class SkytrailCatArt
         if (!curledTail) curledTail = Surface("Cat tail", 22, 24, TailPoint);
         if (!fur) fur = new Material(Resources.Load<Shader>("SkytrailFur"));
 
-        bool tabby = breed == 0;
-        bool siamese = breed == 1;
-        (uint coat, uint chin, uint ears, uint points, uint marking, uint iris) colors = breed switch
-        {
-            1 => (0xEFE0C8u, 0xD6B9A0u, 0x583E36u, 0x684940u, 0x604439u, 0x62B5DBu),
-            2 => (0x8997A6u, 0xA5ADB7u, 0x768391u, 0x788796u, 0x6E7887u, 0x9ABD6Fu),
-            _ => (0xEDA45Au, 0xFBE4BEu, 0xD58744u, 0xE19A55u, 0xB35F26u, 0xD2AA58u),
-        };
-
-        var bodySize = siamese ? new Vector3(.46f, .42f, .79f) : new Vector3(.56f, .48f, .79f);
-        var headSize = siamese ? new Vector3(.48f, .48f, .47f) : new Vector3(.55f, .50f, .49f);
-        Piece(root, "몸통", round, new Vector3(0, .335f, -.018f), bodySize, colors.coat,
-            tabby ? FurPattern.TabbyBack : FurPattern.Solid, colors.marking);
-        Piece(root, "가슴 털", round, new Vector3(0, .314f, .249f), new Vector3(bodySize.x * .76f, .37f, .33f),
-            siamese ? colors.coat : colors.chin);
+        var look = Looks[breed];
+        legLength = look.LegLength;
+        // 다리가 길어진 만큼 몸을 들어 발바닥은 그대로 땅에 닿게 한다.
+        var upper = Group(root, "다리 위", Vector3.up * legLength);
+        Piece(upper, "몸통", round, new Vector3(0, .335f, -.018f), look.Body, look.Coat,
+            look.Tabby ? FurPattern.TabbyBack : FurPattern.Solid, look.Marking);
+        Piece(upper, "가슴 털", round, new Vector3(0, .314f, .249f), new Vector3(look.Body.x * .76f, .37f, .33f), look.Chin);
         var neck = new Vector3(0, .46f, .30f);
-        headJoint = Group(root, "머리 관절", neck);
+        headJoint = Group(upper, "머리 관절", neck);
         var face = Group(headJoint, "얼굴", -neck);
-        Piece(face, "머리", round, new Vector3(0, .516f, .345f), headSize, colors.coat,
-            tabby ? FurPattern.TabbyHead : siamese ? FurPattern.SiameseMask : FurPattern.Solid, colors.marking);
-        tongue = Piece(face, "혀", detail, new Vector3(0, .411f, .643f), new Vector3(.074f, .038f, .090f), 0xE57E95u);
+        Piece(face, "머리", round, new Vector3(0, .516f, .345f), look.Head, look.Coat,
+            look.Tabby ? FurPattern.TabbyHead : look.Mask, look.Marking);
+        tongue = Piece(face, "혀", detail, new Vector3(0, .411f, .643f + look.FaceDepth), new Vector3(.074f, .038f, .090f), 0xE57E95u);
         tongue.localRotation = Quaternion.Euler(20, 0, 0);
         tongue.gameObject.SetActive(false);
+        if (look.LongHair) AddLongHair(upper, face, look);
 
         for (int side = -1; side <= 1; side += 2)
         {
-            eyes[side > 0 ? 1 : 0] = BuildFace(face, side, siamese, colors.ears, colors.chin, colors.points, colors.iris);
+            eyes[side > 0 ? 1 : 0] = BuildFace(face, side, look);
             for (int row = -1; row <= 1; row += 2)
             {
                 int index = (side > 0 ? 2 : 0) + (row > 0 ? 1 : 0);
-                var leg = Group(root, "발 관절", new Vector3(side * bodySize.x * .29f, .24f, row * .236f));
+                var leg = Group(root, "발 관절", new Vector3(side * look.Body.x * .29f, .24f + legLength, row * .236f));
                 legs[index] = leg;
                 bool back = row < 0;
-                Piece(leg, "다리", detail, new Vector3(0, -.081f, back ? .006f : 0),
-                    new Vector3(back ? .183f : .144f, back ? .267f : .234f, back ? .226f : .154f),
-                    siamese ? colors.points : colors.coat);
-                Piece(leg, "둥근 발", detail, new Vector3(0, -.193f, .044f),
-                    new Vector3(.153f, .106f, .188f), tabby ? colors.chin : colors.points);
+                Piece(leg, "다리", detail, new Vector3(0, -.081f - legLength * .5f, back ? .006f : 0),
+                    new Vector3((back ? .183f : .144f) * look.LegWidth, (back ? .267f : .234f) + legLength,
+                        (back ? .226f : .154f) * look.LegWidth),
+                    look.Mask == FurPattern.SiameseMask ? look.Points : look.Coat);
+                Piece(leg, "둥근 발", detail, new Vector3(0, -.193f - legLength, .044f),
+                    new Vector3(.153f * look.LegWidth, .106f, .188f), look.Paws);
             }
         }
 
-        var tail = Group(root, "꼬리 관절", new Vector3(0, .342f, -.341f));
-        var tailSize = siamese ? new Vector3(.76f, 1.12f, 1.14f) : breed == 2 ? new Vector3(1.03f, .9f, .88f) : Vector3.one;
-        Piece(tail, "굽은 꼬리", curledTail, Vector3.zero, tailSize, siamese ? colors.points : colors.coat,
-            tabby ? FurPattern.TabbyTail : FurPattern.Solid, colors.marking);
+        var tail = Group(upper, "꼬리 관절", new Vector3(0, .342f, -.341f));
+        Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
+            look.Tabby ? FurPattern.TabbyTail : FurPattern.Solid, look.Marking);
         return tail;
     }
 
-    private static Transform BuildFace(Transform parent, int side, bool siamese, uint earColor, uint chin, uint points, uint iris)
+    private static void AddLongHair(Transform upper, Transform face, Look look)
     {
-        var ear = Group(parent, "귀 관절", new Vector3(side * .176f, siamese ? .783f : .753f, .327f));
-        ear.localRotation = Quaternion.Euler(-7, side * 12, -side * 19);
-        float height = siamese ? .284f : .236f;
-        Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(.174f, height, .132f), earColor);
-        Piece(ear, "귀 안쪽", pointedEar, new Vector3(0, -.018f, .047f),
-            new Vector3(.12f, height * .71f, .055f), siamese ? 0xA6766Du : 0xDD9386u);
+        if (!shaggy) shaggy = Surface("Long cat fur", 72, 26, ShaggyPoint);
+        if (!plume) plume = Surface("Plumed cat tail", 48, 40, PlumePoint);
+        Piece(upper, "목 갈기", shaggy, new Vector3(0, .405f, .262f), new Vector3(look.Head.x * 1.06f, .47f, .40f), look.Chin);
+        Piece(upper, "배 털", shaggy, new Vector3(0, .262f, -.045f), new Vector3(look.Body.x * .98f, .34f, look.Body.z * .88f), look.Coat);
+        for (int side = -1; side <= 1; side += 2)
+            Piece(face, "볼 털", shaggy, new Vector3(side * look.Head.x * .29f, .432f, .315f),
+                new Vector3(.27f, .27f, .34f), look.Coat).localRotation = Quaternion.Euler(0, 0, side * 16);
+    }
 
-        Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f),
-            new Vector3(.147f, .119f, .152f), siamese ? points : chin);
-        var eye = Group(parent, "눈 관절", new Vector3(side * .112f, .551f, .556f));
+    private static Transform BuildFace(Transform parent, int side, Look look)
+    {
+        float crown = .516f + look.Head.y * .5f;
+        float height = look.Ear.y;
+        var ear = Group(parent, "귀 관절", new Vector3(side * look.EarSpread,
+            crown - .104f + height * .385f - (look.EarSpread - .176f) * .9f, .327f));
+        ear.localRotation = Quaternion.Euler(-7, side * 12, -side * look.EarTilt);
+        if (look.FoldedEars)
+        {
+            // 귀뿌리는 세우고 끝은 이마 쪽으로 접어 머리에 붙인다.
+            ear.localPosition = new Vector3(side * look.EarSpread, crown - .066f, .425f);
+            ear.localRotation = Quaternion.Euler(132, side * 20, side * -14);
+            Piece(ear, "접힌 귀", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .085f), look.Ears);
+        }
+        else
+        {
+            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .132f), look.Ears);
+            Piece(ear, "귀 안쪽", pointedEar, new Vector3(0, -.018f, .047f),
+                new Vector3(look.Ear.x * .69f, height * .71f, .055f), look.InnerEar);
+        }
+
+        float depth = look.FaceDepth;
+        Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f + depth),
+            new Vector3(.147f, .119f, .152f), look.Mask == FurPattern.SiameseMask ? look.Points : look.Chin);
+        var eye = Group(parent, "눈 관절", new Vector3(side * (.112f + (look.EyeSize - 1) * .07f), .551f, .556f + depth * .45f));
+        float size = look.EyeSize;
         Piece(eye, "눈 외곽", detail, Vector3.zero,
-            new Vector3(.104f, .112f, .079f), 0x302721u, gloss: .45f);
+            new Vector3(.104f * size, .112f * size, .079f), 0x302721u, gloss: .45f);
         Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .035f),
-            new Vector3(.077f, .086f, .027f), iris, gloss: .75f);
+            new Vector3(.077f * size, .086f * size, .027f), look.Iris, gloss: .75f);
         Piece(eye, "동공", detail, new Vector3(-side * .007f, .001f, .049f),
-            new Vector3(.031f, .063f, .016f), 0x171821u, gloss: .9f);
+            new Vector3(.031f * size, .063f * size, .016f), 0x171821u, gloss: .9f);
         Piece(eye, "눈빛", detail, new Vector3(-side * .006f - .015f, .019f, .057f),
             new Vector3(.019f, .022f, .011f), 0xFFFAEEu, gloss: 1);
 
         for (int strand = 0; strand < 3; strand++)
         {
-            var from = new Vector3(side * .102f, .457f - strand * .017f, .629f);
-            var to = new Vector3(side * (.322f + .014f * strand), .489f - strand * .044f, .568f - .024f * strand);
+            var from = new Vector3(side * .102f, .457f - strand * .017f, .629f + depth);
+            var to = new Vector3(side * (.322f + .014f * strand), .489f - strand * .044f, .568f + depth - .024f * strand);
             var whisker = Piece(parent, "수염", detail, (from + to) * .5f,
                 new Vector3(.006f, .006f, Vector3.Distance(from, to)), 0xE3D9CBu);
             whisker.localRotation = Quaternion.LookRotation(to - from);
         }
         if (side < 0)
-            Piece(parent, "코", detail, new Vector3(0, .481f, .652f), new Vector3(.071f, .043f, .036f),
-                siamese ? 0x513139u : 0xA86B6Bu, gloss: .4f);
+            Piece(parent, "코", detail, new Vector3(0, .481f - depth * .5f, .652f + depth), new Vector3(.071f, .043f, .036f),
+                look.Nose, gloss: .4f);
         return eye;
     }
 
@@ -129,6 +198,15 @@ internal static class SkytrailCatArt
         return new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(vertical) * .5f, Mathf.Sin(angle) * radius);
     }
 
+    private static Vector3 ShaggyPoint(float angle, float height)
+    {
+        // 아래로 갈수록 털 뭉치가 갈라져 늘어진다.
+        float tuft = Mathf.Pow(Mathf.Sin(angle * 5.5f + Mathf.Sin(height * 7 + angle * 2) * .8f), 2);
+        float loose = Mathf.Pow(1 - height, 1.3f) * Mathf.Sin(Mathf.Clamp01(height * 2.4f) * Mathf.PI * .5f);
+        var point = SpherePoint(angle, height) * (1 + .11f * tuft * loose);
+        return point + Vector3.down * (.075f * tuft * loose);
+    }
+
     private static Vector3 EarPoint(float angle, float height)
     {
         float roundness = Mathf.Max(0, Mathf.Sin(height * Mathf.PI));
@@ -136,10 +214,19 @@ internal static class SkytrailCatArt
         return new Vector3(Mathf.Cos(angle) * taper * .63f, height - .5f, Mathf.Sin(angle) * taper * .51f);
     }
 
-    private static Vector3 TailPoint(float angle, float length)
+    private static Vector3 TailPoint(float angle, float length) => TailSurface(angle, length,
+        .072f * (1 - .54f * length) * Mathf.Max(.007f, Mathf.Sqrt(1 - Mathf.Pow(length, 10))));
+
+    private static Vector3 PlumePoint(float angle, float length)
+    {
+        float body = .058f + .066f * Mathf.Sin(Mathf.Pow(length, .85f) * Mathf.PI * .93f);
+        float tuft = 1 + .10f * Mathf.Pow(Mathf.Sin(angle * 2.5f + length * 6), 2) * length;
+        return TailSurface(angle, length, body * tuft * Mathf.Max(.007f, Mathf.Sqrt(1 - Mathf.Pow(length, 3.5f))));
+    }
+
+    private static Vector3 TailSurface(float angle, float length, float radius)
     {
         float bend = length * Mathf.PI * .82f;
-        float radius = .072f * (1 - .54f * length) * Mathf.Max(.007f, Mathf.Sqrt(1 - Mathf.Pow(length, 10)));
         var centre = new Vector3(0, .35f * (1 - Mathf.Cos(bend)) * .68f, -.64f * length);
         var tangent = new Vector3(0, .35f * .68f * .82f * Mathf.PI * Mathf.Sin(bend), -.64f).normalized;
         var perpendicular = Vector3.Cross(Vector3.right, tangent);

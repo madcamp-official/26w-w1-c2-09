@@ -3,7 +3,7 @@ import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
-import { characters } from './characters.js';
+import { findParkCat, parkCats } from './parkCats.js';
 
 const PETTING_MODES = modesInGroup('petting');
 const PETTING = {
@@ -52,7 +52,7 @@ export function StartScreen({
   const park = mode.id === 'skytrail';
   return (
     <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
-      cat={park ? parkCat : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
+      catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
         onStart('login');
@@ -60,10 +60,10 @@ export function StartScreen({
         {mode.group && <ModePicker mode={mode} onChange={onModeChange} disabled={busy} />}
         {park && <fieldset className="mode-picker park-cat-picker" disabled={busy}>
           <legend>고양이 선택</legend>
-          {characters.map(({ id, breed, idle }) => (
+          {parkCats.map(({ id, breed, image }) => (
             <label key={id} className="mode-option">
               <input type="radio" name="park-cat" value={id} checked={id === parkCat} onChange={() => onParkCatChange(id)} />
-              <span className="mode-option-art"><img src={idle} alt="" draggable="false" /></span>
+              <span className="mode-option-art"><img src={image} alt="" draggable="false" /></span>
               <span>{breed}</span>
             </label>
           ))}

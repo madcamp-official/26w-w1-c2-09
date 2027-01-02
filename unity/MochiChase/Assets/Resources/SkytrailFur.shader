@@ -70,6 +70,10 @@ Shader "Sseudam/SkytrailFur"
                     marked = max(band(input.along * 35) * .68, smoothstep(.83, .98, input.along) * .44);
                 else if (_Pattern == 4)
                     marked = smoothstep(.16, .48, localPosition.z - abs(localPosition.x) * .24 - max(0, localPosition.y) * .52);
+                else if (_Pattern == 5)
+                    // 이마에서 입으로 넓어지는 흰 줄을 남기고 눈가만 진하게 한다.
+                    marked = smoothstep(.02, .34, localPosition.z - max(0, -localPosition.y) * .5)
+                        * smoothstep(.01, .09, abs(localPosition.x) - .035 - max(0, .16 - localPosition.y) * .42);
 
                 half3 coat = lerp(_Color.rgb, _Accent.rgb, marked);
                 float grain = dot(localPosition, float3(94, 172, 79)) + 1.7 * sin(dot(localPosition, float3(45, -25, 53)));
