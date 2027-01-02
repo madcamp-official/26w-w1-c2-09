@@ -2,10 +2,10 @@ mergeInto(LibraryManager.library, {
   MochiPartyReady: function () {
     window.dispatchEvent(new Event('mochi-unity-ready'));
   },
-  MochiParkPosition: function (x, y, z, yaw, coat, hearts, cleared, coins, wagers, inRange, inQuest) {
+  MochiParkPosition: function (x, y, z, yaw, coat, health, cleared, coins, wagers, inRange, inQuest) {
     document.body.classList.toggle("target-range", inRange !== 0);
     if (window.parent !== window) {
-      window.parent.postMessage({ type: 'park-position', position: { x: x, y: y, z: z, yaw: yaw, coat: coat, hearts: hearts, cleared: cleared, coins: coins, inRange: inRange !== 0, inQuest: inQuest !== 0, wagers: wagers ? UTF8ToString(wagers).split(",").filter(Boolean) : [] } }, location.origin);
+      window.parent.postMessage({ type: 'park-position', position: { x, y, z, yaw, coat, health, cleared, coins, inRange: inRange !== 0, inQuest: inQuest !== 0, wagers: wagers ? UTF8ToString(wagers).split(",").filter(Boolean) : [] } }, location.origin);
     }
   },
   MochiParkWagerAck: function (id, accepted) {

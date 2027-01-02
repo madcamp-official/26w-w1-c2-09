@@ -46,7 +46,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
       sendQuestMessage('park-match-prepare', { id: match.id });
     }
   }, onParkAccessLost);
-  const [hearts, setHearts] = useState(3);
+  const [health, setHealth] = useState(100);
   const [coins, setCoins] = useState(0);
 
   function sendQuestMessage(type, fields) {
@@ -65,7 +65,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
     if (event.data?.type === 'park-position') {
       position.current = { ...event.data.position,
         inQuest: event.data.position.inQuest !== false || Boolean(questRun.current || returningQuest.current) };
-      setHearts(event.data.position.hearts);
+      setHealth(event.data.position.health ?? (event.data.position.hearts > 0 ? 100 : 0));
       setCoins(event.data.position.coins ?? 0);
     }
     if (event.data?.type === 'park-wager-ack' && wagerAck.current?.id === event.data.id) {
@@ -203,7 +203,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
   return (
     <section className="mochi-chase" aria-labelledby="chase-title">
       {hallOpen && <SkytrailHall token={parkAccount.token} onClose={() => toggleHall(false)} />}
-      {gamesOpen && <SkytrailGameMenu park={park} coins={coins} hearts={hearts} onReserve={reserveWager}
+      {gamesOpen && <SkytrailGameMenu park={park} coins={coins} health={health} onReserve={reserveWager}
         onAccepted={() => toggleGames(false)} onClose={() => toggleGames(false)}
         canResume={dismissedMatch.current === park.games.mine?.id} onResumeMatch={() => {
           dismissedMatch.current = null;

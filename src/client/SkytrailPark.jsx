@@ -97,11 +97,11 @@ const roomNames = { duel: '1:1 쓰담 대결', standoff: '1:1 역할 교대전',
 const peak = {
   'shared-won': '협업 완료',
   won: '대결 승리',
-  failed: '도전 실패 · 하트 −1',
-  draw: '도전 종료 · 하트 유지',
+  failed: '도전 실패 · 체력 −30',
+  draw: '도전 종료 · 체력 유지',
 };
 
-export function SkytrailGameMenu({ park, coins, hearts, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
+export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
   const [mode, setMode] = useState('duel');
   const [amount, setAmount] = useState('0');
   const [busy, setBusy] = useState(false);
@@ -109,7 +109,7 @@ export function SkytrailGameMenu({ park, coins, hearts, onReserve, onAccepted, o
   const { mine, offers } = park.games;
   const value = Number(amount);
   const valid = amount.trim() !== '' && Number.isSafeInteger(value) && value >= 0 && value <= coins;
-  const available = !busy && park.connected && hearts > 0;
+  const available = !busy && park.connected && health > 0;
 
   async function request(work) {
     setBusy(true);

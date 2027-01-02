@@ -27,8 +27,10 @@ internal sealed class SkytrailWallet
     }
 
     public List<Hold> wagers = new();
-    public int version = 2;
-    public int hearts = SkytrailGame.MaxHearts;
+    public int version = 3;
+    public float health = SkytrailGame.MaxHealth;
+    public float recoveryDelay;
+    public int hearts;
     public string[] parkSettlements = Array.Empty<string>();
     public int leaves;
     public int arrows;
@@ -51,13 +53,8 @@ internal sealed class SkytrailWallet
             var saved = JsonUtility.FromJson<SkytrailWallet>(json);
             if (saved != null && saved.RestoreRegionRecords())
             {
-                // Prior saves used version one implicitly and did not persist health.
-                if (!json.Contains("\"version\"") || saved.version < 2)
-                {
-                    saved.version = 2;
-                    saved.hearts = SkytrailGame.MaxHearts;
-                }
-                saved.hearts = Mathf.Clamp(saved.hearts, 0, SkytrailGame.MaxHearts);
+                if (!json.Contains("\"version\"")) saved.version = 1;
+                saved.RestoreHealth();
                 if (!json.Contains("\"bestSeconds\"")) saved.bestSeconds = PlayerPrefs.GetInt("skytrail.bestSeconds", 0);
                 saved.parkSettlements ??= Array.Empty<string>();
                 saved.wagers ??= new List<Hold>();
@@ -72,6 +69,20 @@ internal sealed class SkytrailWallet
     {
         if (best?.Length == 7) Array.Resize(ref best, SkytrailWorld.Regions.Length);
         return best?.Length == SkytrailWorld.Regions.Length;
+    }
+
+    internal void RestoreHealth()
+    {
+        if (version < 3)
+        {
+            health = version == 2 ? Mathf.Round(SkytrailGame.MaxHealth * (Mathf.Clamp(hearts, 0, 3) / 3f))
+                : SkytrailGame.MaxHealth;
+            recoveryDelay = 0;
+            version = 3;
+        }
+        health = Mathf.Clamp(health, 0, SkytrailGame.MaxHealth);
+        recoveryDelay = Mathf.Clamp(recoveryDelay, 0, SkytrailGame.RecoveryDelay);
+        hearts = 0;
     }
 
     internal static SkytrailWallet ClaimLocalProgress(string account)

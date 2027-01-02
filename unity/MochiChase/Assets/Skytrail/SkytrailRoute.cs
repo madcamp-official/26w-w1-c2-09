@@ -67,10 +67,10 @@ internal sealed class SkytrailRoute
 
         Hearts[0] = Relic("회복 열매", Steps[7] + new Vector3(-.65f, .52f, .55f), 0xF67D78u, .42f);
         Hearts[1] = Relic("회복 열매", Steps[12] + new Vector3(.65f, .52f, .55f), 0xF67D78u, .42f);
-        MakeThorns(Steps[7] + new Vector3(.65f, 0, -.28f));
-        MakeThorns(Steps[9] + new Vector3(0, 0, -.62f));
-        MakeThorns(Steps[12] + new Vector3(-.66f, 0, -.32f));
-        MakeThorns(Steps[14] + new Vector3(.48f, 0, -.56f));
+        Thorns.Add(MakeThorns(root, Steps[7] + new Vector3(.65f, 0, -.28f)));
+        Thorns.Add(MakeThorns(root, Steps[9] + new Vector3(0, 0, -.62f)));
+        Thorns.Add(MakeThorns(root, Steps[12] + new Vector3(-.66f, 0, -.32f)));
+        Thorns.Add(MakeThorns(root, Steps[14] + new Vector3(.48f, 0, -.56f)));
 
         var summit = Steps[^1] + Vector3.forward * 1.75f;
         Gate = Group(root, "결승점", summit);
@@ -221,10 +221,9 @@ internal sealed class SkytrailRoute
         BlockTree(shrine, new Vector3(2.67f, 0, -.75f), .76f + index * .12f);
     }
 
-    private void MakeThorns(Vector3 location)
+    internal static Bounds MakeThorns(Transform parent, Vector3 location)
     {
-        Thorns.Add(new Bounds(location + Vector3.up * .14f, new Vector3(.93f, .28f, .75f)));
-        var bed = Group(root, "가시덩굴", location);
+        var bed = Group(parent, "가시덩굴", location);
         Box(bed, "덩굴 뿌리", Vector3.up * .03f, new Vector3(.95f, .075f, .75f), 0x673F4Au);
         for (int i = 0; i < 9; i++)
         {
@@ -232,6 +231,7 @@ internal sealed class SkytrailRoute
                 new Vector3(.18f, .19f, .16f), i % 2 == 0 ? 0xCF7883u : 0x9E5363u);
             spike.localRotation = Quaternion.Euler(30, i * 61, 38);
         }
+        return new Bounds(location + Vector3.up * .14f, new Vector3(.93f, .28f, .75f));
     }
 
     private Transform Relic(string name, Vector3 at, uint color, float size)

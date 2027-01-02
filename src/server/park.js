@@ -71,7 +71,8 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     const visitor = res.locals.visitor;
     const p = req.body?.position;
     const now = performance.now();
-    visitor.availableAt = p?.inQuest === false && p.hearts > 0 ? now : null;
+    const health = p?.health ?? p?.hearts;
+    visitor.availableAt = p?.inQuest === false && Number.isFinite(health) && health > 0 && health <= 100 ? now : null;
     if (p && [p.x, p.y, p.z, p.yaw].every(Number.isFinite)
       && Math.abs(p.x) <= 88 && p.y >= -6 && p.y <= 18 && p.z >= -52 && p.z <= 80) {
       visitor.position = { x: p.x, y: p.y, z: p.z, yaw: p.yaw % 360, coat: [1, 2].includes(p.coat) ? p.coat : 0 };

@@ -60,7 +60,7 @@ public sealed partial class SkytrailGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
-        float x, float y, float z, float heading, int coat, int hearts, int cleared, int coins, string wagers, int inRange, int inQuest);
+        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
@@ -246,8 +246,8 @@ public sealed partial class SkytrailGame
                 Announce("대결 승리 · 간식 코인 +1", 4);
                 break;
             case "failed" when !outcome.staked:
-                ChangeHealth(-1);
-                Announce("도전 실패 · 하트 -1", 4);
+                ChangeHealth(-QuestDamage);
+                Announce($"도전 실패 · 체력 -{QuestDamage}", 4);
                 break;
         }
         Wallet.Save();
@@ -295,8 +295,8 @@ public sealed partial class SkytrailGame
                     Announce($"대결 승리 · 건 코인 {amount * 2}개 · 보상 +1", 4);
                     break;
                 case "lost":
-                    ChangeHealth(-1);
-                    Announce($"게임 실패 · 건 코인 {amount}개 차감 · 하트 -1", 4);
+                    ChangeHealth(-QuestDamage);
+                    Announce($"게임 실패 · 건 코인 {amount}개 차감 · 체력 -{QuestDamage}", 4);
                     break;
                 case "refund":
                     Wallet.leaves += amount;

@@ -7,7 +7,12 @@ using UnityEngine.Scripting;
 public sealed partial class SkytrailGame : MonoBehaviour
 {
     internal const string SceneName = "Skytrail";
-    internal const int MaxHearts = 3;
+    internal const int MaxHealth = 100;
+    internal const float RecoveryDelay = 10;
+    private const int WaterDamage = 20;
+    private const int ThornDamage = 10;
+    private const int QuestDamage = 30;
+    private const int FruitHealing = 30;
     private const float Gravity = 23f;
     private const float JumpSpeed = 8.9f;
     private const float Speed = 5.55f;
@@ -24,7 +29,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private float yaw, pitch, cameraDistance;
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
-    private float stride, airTime, jumpBuffer, shield, noticeTime;
+    private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
+    private float recoveryTick, recoverySaveTime;
+    private bool waterContact, thornContact;
     private float elapsed;
     private bool touchJump;
     private bool cameraDrag;
@@ -43,7 +50,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         public SkytrailWallet wallet;
     }
 
-    internal int Health => Wallet?.hearts ?? MaxHearts;
+    internal float Health => Wallet?.health ?? MaxHealth;
+    internal float RecoveryRemaining => Wallet?.recoveryDelay ?? 0;
     internal int ReviveCost => Wallet.leaves - Wallet.leaves / 2;
     internal int SeedCount { get; private set; }
     internal int SealCount { get; private set; }
@@ -52,7 +60,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal bool TouchControls { get; private set; }
     internal string Notice { get; private set; }
     internal float NoticeOpacity => Mathf.Clamp01(noticeTime * 2);
-    internal float DamageOpacity => Mathf.Clamp01((shield - .80f) * 2.5f);
+    internal float DamageOpacity => Mathf.Clamp01(damageFlash / .45f);
     internal int ElapsedSeconds => Mathf.FloorToInt(elapsed);
     internal int BestSeconds => Wallet.bestSeconds;
     internal bool PuzzleSolved => puzzleProgress == 3;
@@ -127,6 +135,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (profile == null || !System.Guid.TryParse(profile.id, out _)) return;
         var saved = profile.hasWallet ? profile.wallet : SkytrailWallet.ClaimLocalProgress(profile.id);
         if (saved == null || !saved.RestoreRegionRecords()) return;
+        saved.RestoreHealth();
         if (saved.equipped == 6) saved.equipped = 0;
         Wallet = saved;
         profileLoaded = true;
@@ -205,7 +214,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         SeedCount = SealCount = 0;
         checkpoint = -1;
-        elapsed = shield = 0;
+        elapsed = damageFlash = 0;
         Cleared = JournalOpen = HiddenShard = NearPuzzle = puzzleClueSeen = summitLit = false;
         puzzleProgress = 0;
         lastPlate = -1;
@@ -240,6 +249,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (!profileLoaded) return;
         UpdateParkPresence();
         ReadAdventureInput();
+        if (runningToken == 0 && !parkPaused) AdvanceRecovery(Time.unscaledDeltaTime);
         if (Input.GetKeyDown(KeyCode.Escape) && Panel != AdventurePanel.None) CloseAdventurePanel();
         else if (!rangeActive && !AdventureBlocksInput && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Escape)))
         {
@@ -268,7 +278,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         if (summitActive) elapsed += Time.unscaledDeltaTime;
         noticeTime = Mathf.Max(0, noticeTime - dt);
-        shield = Mathf.Max(0, shield - dt);
+        damageFlash = Mathf.Max(0, damageFlash - dt);
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
@@ -355,27 +365,32 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private void CheckRoute()
     {
         var feet = motor.transform.position;
-        if (feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaReturnDepth))
+        bool inWater = SkytrailTerrain.TouchesWater(feet, out bool atSea);
+        bool fell = feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaReturnDepth);
+        if ((inWater || fell) && !waterContact)
+            HitHazard(WaterDamage, atSea ? "바다에 빠졌어요 · 쉼터로 이동" : fell ? "추락 · 쉼터로 이동" : "물에 닿았어요");
+        waterContact = inWater;
+        if (Health == 0) return;
+        if (fell || inWater && atSea)
         {
-            if (summitActive) Damage(true);
-            else
-            {
-                EndRange();
-                Teleport();
-                Announce("바다에 빠져 마지막 쉼터로 돌아왔어요");
-            }
+            EndRange();
+            Teleport();
             return;
         }
-        if (!summitActive) return;
 
         var centre = feet + Vector3.up * .3f;
-        foreach (var thorn in route.Thorns)
+        bool onThorns = false;
+        foreach (var thorn in summitActive ? route.Thorns : world.Thorns)
         {
             var bounds = thorn;
             bounds.Expand(new Vector3(.32f, .40f, .32f));
-            if (bounds.Contains(centre)) Damage(false);
-            if (Health == 0) return;
+            if (!bounds.Contains(centre)) continue;
+            onThorns = true;
+            break;
         }
+        if (onThorns && !thornContact) HitHazard(ThornDamage, "가시덩굴에 닿았어요");
+        thornContact = onThorns;
+        if (Health == 0 || !summitActive) return;
 
         int previousPuzzle = puzzleProgress;
         UpdatePuzzle(feet);
@@ -410,10 +425,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         foreach (var fruit in route.Hearts)
         {
-            if (Health == MaxHearts || !Consume(fruit, centre, .68f)) continue;
-            ChangeHealth(1);
+            if (Health >= MaxHealth || RecoveryRemaining > 0 || !Consume(fruit, centre, .68f)) continue;
+            ChangeHealth(FruitHealing);
             summitChanged = true;
-            Announce("회복 간식  ·  하트 +1");
+            Announce($"회복 간식 · 체력 +{FruitHealing}");
         }
 
         if (summitChanged) SaveSummit();
@@ -497,30 +512,39 @@ public sealed partial class SkytrailGame : MonoBehaviour
         foreach (var fruit in route.Hearts) fruit.Rotate(0, 80 * dt, 0, Space.World);
     }
 
-    private void Damage(bool fell)
+    private void HitHazard(int damage, string message)
     {
-        if (shield <= 0 || fell)
+        ChangeHealth(-damage);
+        if (Health > 0) Announce($"{message} · 체력 -{damage}");
+    }
+
+    private void AdvanceRecovery(float dt)
+    {
+        if (Health <= 0 || Health >= MaxHealth) return;
+        float blocked = Mathf.Min(Wallet.recoveryDelay, dt);
+        Wallet.recoveryDelay -= blocked;
+        recoveryTick += dt - blocked;
+        int ticks = Mathf.FloorToInt(recoveryTick);
+        recoveryTick -= ticks;
+        Wallet.health = Mathf.Min(Health + ticks * .5f, MaxHealth);
+
+        recoverySaveTime += dt;
+        if (recoverySaveTime >= 5 || Health == MaxHealth)
         {
-            ChangeHealth(-1);
-            shield = 1.25f;
-            if (Health == 0)
-            {
-                stick = Vector2.zero;
-                touchJump = false;
-                return;
-            }
-            Announce(fell ? "추락  ·  마지막 쉼터로 돌아왔어요" : "가시덩굴  ·  하트 -1");
-        }
-        if (fell)
-        {
-            EndRange();
-            Teleport();
+            recoverySaveTime = 0;
+            Wallet.Save();
         }
     }
 
     private void ChangeHealth(int change)
     {
-        Wallet.hearts = Mathf.Clamp(Health + change, 0, MaxHearts);
+        Wallet.health = Mathf.Clamp(Health + change, 0, MaxHealth);
+        if (change < 0)
+        {
+            Wallet.recoveryDelay = RecoveryDelay;
+            recoveryTick = recoverySaveTime = 0;
+            damageFlash = .45f;
+        }
         Wallet.Save();
         if (Health == 0)
         {
@@ -536,10 +560,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (Health != 0) return;
         Wallet.leaves /= 2;
-        ChangeHealth(MaxHearts);
-        shield = 0;
+        Wallet.recoveryDelay = 0;
+        ChangeHealth(MaxHealth);
+        damageFlash = 0;
         Teleport();
-        Announce("하트가 찼어요. 마지막 쉼터에서 이어가요.");
+        Announce("체력이 100으로 회복됐어요. 마지막 쉼터에서 이어가요.");
     }
 
     private void Announce(string message, float duration = 2.1f)
@@ -556,6 +581,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         velocity = Vector3.zero;
         stick = Vector2.zero;
         airTime = jumpBuffer = 0;
+        waterContact = thornContact = false;
         clickDestination = null;
         touchJump = cameraDrag = false;
         lastPlate = -1;
