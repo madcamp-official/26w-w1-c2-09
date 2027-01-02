@@ -13,7 +13,8 @@ internal sealed class SkytrailCatReactions
     internal void Advance(MochiModel model, bool approachedFlower, bool nearFlower, bool grounded, bool still,
         float towardsCamera, float dt)
     {
-        if (approachedFlower)
+        // 다가갈 때뿐 아니라 꽃 옆에 멈춰 설 때마다 춤을 시작한다.
+        if (approachedFlower || nearFlower && still && !happyRequested)
         {
             happyRequested = true;
             if (reaction == Reaction.Happy) time = 0;
@@ -166,7 +167,11 @@ internal sealed partial class MochiModel
     {
         head.localRotation = Quaternion.identity;
         body.localRotation = Quaternion.identity;
-        for (int i = 0; i < legs.Length; i++) legs[i].localPosition = standingLegs[i];
+        for (int i = 0; i < legs.Length; i++)
+        {
+            legs[i].localPosition = standingLegs[i];
+            legs[i].localScale = Vector3.one;
+        }
         SetSquint(0);
         if (tongue.gameObject.activeSelf) tongue.gameObject.SetActive(false);
     }
@@ -197,6 +202,13 @@ internal sealed partial class MochiModel
         TurnJoint(legs[1], new Vector3(16 * (1 - pose.y), 0, -12 - 66 * pose.y), weight);
         TurnJoint(legs[3], new Vector3(16 * (1 - pose.z), 0, 12 + 66 * pose.z), weight);
         TurnJoint(tail, new Vector3(13f, lean * -1.5f, lean), weight);
+    }
+
+    // 캣타워에서 돌 때는 다리를 감추고 몸통만 바닥에 붙인다.
+    internal void PoseLoaf(float weight)
+    {
+        foreach (var leg in legs) leg.localScale = Vector3.one * (1 - weight);
+        body.localPosition = Vector3.Lerp(body.localPosition, Vector3.down * (legLength + .10f), weight);
     }
 
     internal void PoseGroom(float time, float towardsCamera, float weight)

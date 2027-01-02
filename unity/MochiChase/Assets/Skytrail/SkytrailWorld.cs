@@ -80,8 +80,8 @@ internal sealed class SkytrailWorld
             Thorns.Add(SkytrailRoute.MakeThorns(root, new Vector3(point.x, SkytrailTerrain.Height(point.x, point.y), point.y)));
         MakeStall();
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
-        Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u);
-        Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u);
+        Block(Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u));
+        Block(Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u));
         ClearFlags[SummitId] = MakeClearFlag(entrance, new Vector3(-.05f, 0, .13f));
         ClimbGate = Group(root, "구름길 입장 게이트", new Vector3(0, 0, 3.57f));
         for (int i = -2; i <= 2; i++)
@@ -94,7 +94,7 @@ internal sealed class SkytrailWorld
     {
         var peak = Group(root, Regions[PeakId].Name, SkytrailTerrain.Peak);
         var post = Group(peak, "정상 퀘스트 안내소", Vector3.forward * .85f);
-        Box(post, "정상 표지석", Vector3.up * .38f, new Vector3(.7f, .76f, .7f), 0xDEC48Fu);
+        Block(Box(post, "정상 표지석", Vector3.up * .38f, new Vector3(.7f, .76f, .7f), 0xDEC48Fu));
         Markers[PeakId] = Box(post, "정상 퀘스트 수정", Vector3.up * 1.13f, new Vector3(.48f, .54f, .48f), 0xFFAE75u);
         Markers[PeakId].localRotation = Quaternion.Euler(28, 38, 33);
         ClearFlags[PeakId] = MakeClearFlag(post, Vector3.up * .76f);
@@ -131,8 +131,8 @@ internal sealed class SkytrailWorld
         SkytrailRoute.BlockTree(stage, new Vector3(3.3f, 0, 2.95f), .89f);
         for (int i = -1; i <= 1; i += 2)
         {
-            Box(stage, "표식 기둥", new Vector3(i * 2.95f, .6f, 2.6f), new Vector3(.39f, 1.2f, .41f), 0x52666Bu);
-            Box(stage, "표식 깃발", new Vector3(i * 2.95f, 1.39f, 2.6f), new Vector3(.69f, .58f, .13f), data.Colour);
+            Block(Box(stage, "표식 기둥", new Vector3(i * 2.95f, .6f, 2.6f), new Vector3(.39f, 1.2f, .41f), 0x52666Bu));
+            Block(Box(stage, "표식 깃발", new Vector3(i * 2.95f, 1.39f, 2.6f), new Vector3(.69f, .58f, .13f), data.Colour));
             Box(stage, "깃발 끝", new Vector3(i * 2.95f, 1.1f, 2.6f), new Vector3(.69f, .11f, .13f), 0xFCE8ABu);
         }
 
@@ -141,7 +141,7 @@ internal sealed class SkytrailWorld
                 new Vector3(.76f, .02f, .39f), 0xE8D6A6u);
 
         var post = Group(stage, "퀘스트 안내소", Vector3.forward * .85f);
-        Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u);
+        Block(Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u));
         Markers[index] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
         Markers[index].localRotation = Quaternion.Euler(28, 38, 33);
         ClearFlags[index] = MakeClearFlag(post, Vector3.up * .28f);
@@ -177,7 +177,7 @@ internal sealed class SkytrailWorld
         {
             var target = Group(stage, $"다트 과녁 {i + 1}", new Vector3((i - 1) * 1.92f, .98f, -2.95f));
             Targets[i] = target;
-            Box(target, "과녁 받침", new Vector3(0, -.49f, -.09f), new Vector3(.16f, .98f, .17f), 0x956C4Cu);
+            Block(Box(target, "과녁 받침", new Vector3(0, -.49f, -.09f), new Vector3(.16f, .98f, .17f), 0x956C4Cu));
             var disc = Part(target, "과녁 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.04f, .046f, 1.04f), 0x354D53u);
             disc.localRotation = Quaternion.Euler(90, 0, 0);
             disc.gameObject.layer = ObstacleLayer;
@@ -222,12 +222,12 @@ internal sealed class SkytrailWorld
     {
         var shop = Group(root, "모찌네 가게", Shop);
         for (int i = -1; i <= 1; i += 2)
-            Box(shop, "가판대 기둥", new Vector3(i * .56f, .57f, 0),
-                new Vector3(.13f, 1.14f, .15f), 0x87664Du);
-        Box(shop, "진열대", new Vector3(0, .46f, .09f), new Vector3(1.33f, .23f, .65f), 0xBC9666u);
+            Block(Box(shop, "가판대 기둥", new Vector3(i * .56f, .57f, 0),
+                new Vector3(.13f, 1.14f, .15f), 0x87664Du));
+        Block(Box(shop, "진열대", new Vector3(0, .46f, .09f), new Vector3(1.33f, .23f, .65f), 0xBC9666u));
         for (int i = -2; i <= 2; i++)
-            Box(shop, "차양", new Vector3(i * .29f, 1.16f, .08f),
-                new Vector3(.29f, .13f, .86f), i % 2 == 0 ? 0xD28C62u : 0xF3D395u);
-        Box(shop, "교환 상자", new Vector3(.24f, .66f, .21f), new Vector3(.29f, .23f, .3f), 0x7DAD87u);
+            Block(Box(shop, "차양", new Vector3(i * .29f, 1.16f, .08f),
+                new Vector3(.29f, .13f, .86f), i % 2 == 0 ? 0xD28C62u : 0xF3D395u));
+        Block(Box(shop, "교환 상자", new Vector3(.24f, .66f, .21f), new Vector3(.29f, .23f, .3f), 0x7DAD87u));
     }
 }

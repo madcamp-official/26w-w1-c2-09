@@ -26,11 +26,15 @@ internal sealed class SkytrailCatWheel
         Box(stand, "캣휠 입구 발판", new Vector3(0, .045f, -.89f), new Vector3(.80f, .09f, .46f), 0xDCA873u, true);
         for (int side = -1; side <= 1; side += 2)
         {
-            Box(stand, "받침대 끝 나무", new Vector3(side * 1.06f, .22f, 0),
-                new Vector3(.49f, .30f, 1.18f), 0xDCA873u).localRotation = Quaternion.Euler(0, 0, side * 18);
+            Block(Box(stand, "받침대 끝 나무", new Vector3(side * 1.06f, .22f, 0),
+                new Vector3(.49f, .30f, 1.18f), 0xDCA873u)).localRotation = Quaternion.Euler(0, 0, side * 18);
             Part(stand, "바퀴 받침 롤러", PrimitiveType.Cylinder, new Vector3(side * .73f, .27f, 0),
                 new Vector3(.28f, .49f, .28f), 0x65534Bu).localRotation = Quaternion.Euler(90, 0, 0);
         }
+
+        // 올라탈 때만 바퀴 안으로 들어간다. 입구에서 버튼으로 타므로 바퀴 전체를 막아도 된다.
+        var body = Group(stand, "캣휠 몸통", Vector3.up * AxleHeight).gameObject.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.5f, 2.5f, 1.01f);
 
         wheel = Group(stand, "회전하는 캣휠", Vector3.up * AxleHeight);
         Band("나무 테두리", 1.175f, 1.31f, 1.01f, 0xDCAB75u);
