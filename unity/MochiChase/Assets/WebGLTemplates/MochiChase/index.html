@@ -196,7 +196,8 @@
           if (event.pointerId !== villageDrag?.id) return;
           const { orbiting, x, y } = villageDrag;
           villageDrag = null;
-          if (!controlsReady || sitePaused || type !== 'pointerup' || orbiting || event.pointerType === 'touch'
+          // 터치 탭도 보내 가까운 고양이를 공격할 수 있게 한다. 이동은 Unity가 조이스틱 모드에서 막는다.
+          if (!controlsReady || sitePaused || type !== 'pointerup' || orbiting
             || Math.hypot(event.clientX - x, event.clientY - y) >= 6) return;
           const bounds = canvas.getBoundingClientRect();
           const viewX = (event.clientX - bounds.left) / bounds.width;

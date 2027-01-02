@@ -36,7 +36,10 @@ public sealed partial class SkytrailGame
     private bool resultRecorded, summitLit, summitActive;
     private Vector3 ReturnFromSummit;
     private int summitPayment;
+    private float celebrationTime;
     internal SkytrailWallet Wallet { get; private set; }
+    internal string Celebration { get; private set; }
+    internal float CelebrationOpacity => Mathf.Clamp01(celebrationTime * 1.6f);
     internal AdventurePanel Panel { get; private set; }
     internal int Nearby => nearby;
     internal int SelectedRegion => selectedRegion;
@@ -69,6 +72,7 @@ public sealed partial class SkytrailGame
             new Vector3(.17f, .13f, .18f), 0x558C8Cu);
         dartModel = MakeDart();
         RefreshEquipment();
+        world.ShowCleared(Wallet);
     }
 
     private void RefreshEquipment()
@@ -148,6 +152,11 @@ public sealed partial class SkytrailGame
             return;
         }
         if (nearby < 1) return;
+        if (Wallet.Cleared(nearby))
+        {
+            Announce("이미 완료한 퀘스트예요 · 깃발로 표시돼요");
+            return;
+        }
         selectedRegion = nearby;
         TogglePanel(AdventurePanel.Quest);
     }
@@ -221,6 +230,11 @@ public sealed partial class SkytrailGame
     internal void BeginQuest()
     {
         if (Panel != AdventurePanel.Quest || selectedRegion != nearby) return;
+        if (Wallet.Cleared(selectedRegion))
+        {
+            CloseAdventurePanel();
+            return;
+        }
         var region = SkytrailWorld.Regions[selectedRegion];
         if (selectedRegion == SkytrailWorld.SummitId)
         {
@@ -279,13 +293,26 @@ public sealed partial class SkytrailGame
     private void FinishQuest(int region, int score, int goal)
     {
         int payment = Wallet.Record(region, score, goal);
-        if (payment > 0) Announce($"퀘스트 완료  ·  간식 코인 +{payment}", 4);
+        if (payment > 0)
+        {
+            world.ShowCleared(Wallet);
+            Celebrate("퀘스트 완료!");
+            Announce($"퀘스트 완료  ·  간식 코인 +{payment}", 4);
+        }
         else
         {
             ChangeHealth(-QuestDamage);
             Announce($"목표 미달 · {score} / {goal}점 · 체력 -{QuestDamage}", 3);
         }
     }
+
+    internal void Celebrate(string message)
+    {
+        Celebration = message;
+        celebrationTime = 2.6f;
+    }
+
+    private void FadeCelebration(float dt) => celebrationTime = Mathf.Max(0, celebrationTime - dt);
 
     internal void ContinueExploring()
     {

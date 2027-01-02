@@ -56,6 +56,7 @@ internal sealed class SkytrailWorld
         new[] { EastCrossing, new Vector3(0, 0, 32), PeakApproach, Regions[PeakId].Centre },
     };
     internal readonly Transform[] Markers = new Transform[Regions.Length];
+    internal readonly Transform[] ClearFlags = new Transform[Regions.Length];
     internal readonly SkytrailCatTower CatTower;
     internal readonly SkytrailCatWheel CatWheel;
     internal readonly List<Bounds> Thorns = new();
@@ -81,6 +82,7 @@ internal sealed class SkytrailWorld
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
         Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u);
         Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u);
+        ClearFlags[SummitId] = MakeClearFlag(entrance, new Vector3(-.05f, 0, .13f));
         ClimbGate = Group(root, "구름길 입장 게이트", new Vector3(0, 0, 3.57f));
         for (int i = -2; i <= 2; i++)
             Box(ClimbGate, "입장 차단 블록", new Vector3(i * .72f, .95f, 0),
@@ -95,6 +97,7 @@ internal sealed class SkytrailWorld
         Box(post, "정상 표지석", Vector3.up * .38f, new Vector3(.7f, .76f, .7f), 0xDEC48Fu);
         Markers[PeakId] = Box(post, "정상 퀘스트 수정", Vector3.up * 1.13f, new Vector3(.48f, .54f, .48f), 0xFFAE75u);
         Markers[PeakId].localRotation = Quaternion.Euler(28, 38, 33);
+        ClearFlags[PeakId] = MakeClearFlag(post, Vector3.up * .76f);
         for (int x = 0; x < 32; x += 4)
         {
             float top = SkytrailTerrain.Height(x, PeakApproach.z);
@@ -141,7 +144,29 @@ internal sealed class SkytrailWorld
         Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u);
         Markers[index] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
         Markers[index].localRotation = Quaternion.Euler(28, 38, 33);
+        ClearFlags[index] = MakeClearFlag(post, Vector3.up * .28f);
         if (index == RangeId) MakeDartboards(stage);
+    }
+
+    private static Transform MakeClearFlag(Transform parent, Vector3 position)
+    {
+        var flag = Group(parent, "퀘스트 완료 깃발", position);
+        Box(flag, "완료 깃대", Vector3.up * .62f, new Vector3(.06f, 1.24f, .06f), 0x6B4E3Au);
+        Box(flag, "완료 깃발 천", new Vector3(.27f, 1.06f, 0), new Vector3(.48f, .32f, .035f), 0xF0C64Au);
+        Box(flag, "완료 발자국", new Vector3(.27f, 1.06f, .022f), new Vector3(.13f, .13f, .012f), 0x8C3B3Fu);
+        Part(flag, "깃대 꼭지", PrimitiveType.Sphere, Vector3.up * 1.27f, Vector3.one * .1f, 0xFFE9A3u);
+        flag.gameObject.SetActive(false);
+        return flag;
+    }
+
+    internal void ShowCleared(SkytrailWallet wallet)
+    {
+        for (int i = 1; i < Regions.Length; i++)
+        {
+            bool cleared = wallet.Cleared(i);
+            if (ClearFlags[i]) ClearFlags[i].gameObject.SetActive(cleared);
+            if (Markers[i]) Markers[i].gameObject.SetActive(!cleared);
+        }
     }
 
     private void MakeDartboards(Transform stage)

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { CircleHelp, LayoutGrid, Map, Minimize, Swords, Trophy } from 'lucide-react';
 import { SOLO_MODES } from '../game/modes.js';
 import { Dialog } from './ui.jsx';
-import { SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
+import { PauseButton, SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
 import { SkytrailGameMenu, SkytrailParkRoom, useSkytrailPark } from './SkytrailPark.jsx';
 import { SkytrailHall } from './SkytrailHall.jsx';
 import { createSkytrailProgress } from './skytrailProgress.js';
@@ -26,7 +26,6 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
   const questRun = useRef(null);
   const returningQuest = useRef(null);
   const [quest, setQuest] = useState(null);
-  const [questScore, setQuestScore] = useState(null);
   const unityFrame = useRef(null);
   const position = useRef(null);
   const [parkReady, setParkReady] = useState(false);
@@ -111,6 +110,11 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 인사해 주세요.' });
       });
     }
+    if (event.data?.type === 'park-attack' && parkReady) {
+      park.attack(event.data.target, event.data.damage).catch((error) => {
+        sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 공격해 주세요.' });
+      });
+    }
     if (event.data?.type === 'skytrail-quest' && !parkRoom && !gamesOpen && !hallOpen && !catalogOpen && !paused && questRun.current === null
       && validSkytrailQuest(event.data.quest)) {
       questRun.current = { token: event.data.quest.token, score: null };
@@ -183,7 +187,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     if (!run || run.token !== token || run.score !== null || !Number.isSafeInteger(score) || score < 0) return;
     run.score = score;
     sendQuestMessage('skytrail-result', { token, score });
-    setQuestScore(score);
+    resumeAdventure();
   }
 
   function resumeAdventure() {
@@ -191,7 +195,6 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     returningQuest.current = questRun.current;
     questRun.current = null;
     setQuest(null);
-    setQuestScore(null);
   }
 
   useLayoutEffect(() => {
@@ -233,6 +236,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
   }, [status, paused]);
 
   const villageReady = parkReady && !quest && !parkRoom;
+  const covered = Boolean(quest || parkRoom);
   return (
     <section className={`mochi-chase${skytrail ? ' mochi-chase--village' : ''}`} aria-labelledby="chase-title">
       {hallOpen && <SkytrailHall token={parkAccount.token} onClose={() => toggleHall(false)} />}
@@ -256,7 +260,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         </Dialog>
       )}
       {skytrail ? (
-        <nav className="skytrail-toolbar" aria-label="쓰담쓰담 마을 메뉴">
+        <nav className="skytrail-toolbar" aria-label="쓰담쓰담 마을 메뉴" hidden={covered}>
           <h1 id="chase-title" className="sr-only">{mode.name}</h1>
           <VillageIcon icon={Trophy} label="명예의 전당" disabled={!villageReady} onClick={() => toggleHall(true)} />
           <VillageIcon icon={Swords} label="대결방" disabled={!villageReady} onClick={() => toggleGames(true)} />
@@ -291,9 +295,10 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
             <iframe ref={unityFrame} className="chase-unity" src={`${buildRoot}index.html${skytrail ? "?mode=skytrail" : ""}`}
               title={mode.name} aria-describedby="chase-controls" />
           </div>
-          {quest && <SkytrailQuest key={quest.token} quest={quest} score={questScore} paused={paused}
+          {quest && <SkytrailQuest key={quest.token} quest={quest} paused={paused} onPause={onPause}
             onFinish={(score) => finishQuest(quest.token, score)} onReturn={resumeAdventure} />}
           {parkRoom && <SkytrailParkRoom session={parkRoom} Arena={partyArena} paused={paused}
+            tools={<PauseButton onPause={onPause} />}
             onOutcome={(outcome) => {
               parkOutcome.current = outcome;
               sendQuestMessage('park-outcome', { outcome });

@@ -10,6 +10,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal const string SceneName = "Skytrail";
     internal const int MaxHealth = 100;
     internal const float RecoveryDelay = 10;
+    private const float RecoveryInterval = 10;
     private const int WaterDamage = 20;
     private const float WaterDamageInterval = 1;
     private const int ThornDamage = 10;
@@ -157,6 +158,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         profileLoaded = true;
         RestoreShelter();
         RefreshEquipment();
+        world.ShowCleared(Wallet);
         Wallet.Save();
     }
 
@@ -533,6 +535,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (Wallet.bestSeconds == 0 || seconds < Wallet.bestSeconds) Wallet.bestSeconds = seconds;
         summitPayment = Wallet.Record(SkytrailWorld.SummitId, 1, 1);
         route.Beacon.gameObject.SetActive(true);
+        world.ShowCleared(Wallet);
+        // 완주 결과 창 없이 바로 마을로 돌아가 화면 가운데에 완료를 알린다.
+        ContinueExploring();
+        Celebrate("퀘스트 완료!");
     }
 
     private void UpdatePuzzle(Vector3 feet)
@@ -629,9 +635,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float blocked = Mathf.Min(Wallet.recoveryDelay, dt);
         Wallet.recoveryDelay -= blocked;
         if (submergedSeconds <= 0) recoveryTick += dt - blocked;
-        int ticks = Mathf.FloorToInt(recoveryTick);
-        recoveryTick -= ticks;
-        Wallet.health = Mathf.Min(Health + ticks * .5f, MaxHealth);
+        int ticks = Mathf.FloorToInt(recoveryTick / RecoveryInterval);
+        recoveryTick -= ticks * RecoveryInterval;
+        Wallet.health = Mathf.Min(Health + ticks, MaxHealth);
 
         recoverySaveTime += dt;
         if (recoverySaveTime >= 5 || Health == MaxHealth)
@@ -702,7 +708,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
-    private void ReadClickDestination(Vector2 pointer)
+    private void ReadClickDestination(Vector2 pointer, bool move = true)
     {
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
         if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
@@ -710,6 +716,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
             Mathf.Abs(pointer.x - Screen.width * .5f) <= (NearCatWheel ? 173 : 132) * scale) return;
         if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
             Mathf.Abs(pointer.x - Screen.width * .5f) <= 158 * scale && NearbyGuestName != null) return;
+        if (TryAttackAt(pointer) || !move) return;
         if (!Physics.Raycast(view.ScreenPointToRay(pointer), out var hit, 40, ChaseRoom.ObstacleMask, QueryTriggerInteraction.Ignore)
             || hit.normal.y < .55f) return;
         clickDestination = hit.point;
@@ -733,6 +740,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+        FadeCelebration(Time.unscaledDeltaTime);
         if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
             && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
@@ -824,11 +832,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
     [Preserve]
     public void MoveToBrowserPoint(string value)
     {
-        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || RidingCatWheel || TouchControls) return;
+        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || RidingCatWheel) return;
         var parts = value.Split(' ');
         if (parts.Length != 2 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)
             || x < 0 || x > 1 || y < 0 || y > 1) return;
-        ReadClickDestination(new Vector2(x * Screen.width, y * Screen.height));
+        ReadClickDestination(new Vector2(x * Screen.width, y * Screen.height), !TouchControls);
     }
 
     [Preserve]

@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto';
 const MAX_VISITORS = 48;
 const VISITOR_TIMEOUT = 12_000;
 const MATCH_PULSE_MS = 3_000;
+// 자주 오는 위치 요청마다 DB를 읽지 않도록 계정 확인 결과를 잠시 재사용한다.
+const ACCOUNT_CHECK_MS = 5_000;
+const ATTACK_DAMAGE = [10, 20];
+const NEAR_DISTANCE = 3.65;
+const NEAR_HEIGHT = 1.35;
 
 export function installPark(api, accounts, games, hall, resolveWagers) {
   const visitors = new Map();
@@ -20,11 +25,14 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     const visitor = header?.startsWith('Bearer ') && visitors.get(header.slice(7));
     const now = performance.now();
     if (!visitor || now - visitor.seen > VISITOR_TIMEOUT) return res.status(403).json({ message: '마을에 다시 연결해 주세요.' });
-    if (!await accounts.identify(visitor.accountToken)) {
-      visitors.delete(visitor.token);
-      return res.status(401).json({ message: '이 접속이 끝났어요. 닉네임과 확인번호로 다시 접속해 주세요.' });
+    if (now - visitor.checkedAt > ACCOUNT_CHECK_MS) {
+      if (!await accounts.identify(visitor.accountToken)) {
+        visitors.delete(visitor.token);
+        return res.status(401).json({ message: '이 접속이 끝났어요. 닉네임과 확인번호로 다시 접속해 주세요.' });
+      }
+      if (visitors.get(visitor.token) !== visitor) return res.status(403).json({ message: '마을에 다시 연결해 주세요.' });
+      visitor.checkedAt = performance.now();
     }
-    if (visitors.get(visitor.token) !== visitor) return res.status(403).json({ message: '마을에 다시 연결해 주세요.' });
     visitor.seen = now;
     res.locals.visitor = visitor;
     next();
@@ -39,8 +47,9 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     if (!prior && active.length >= MAX_VISITORS) return res.status(503).json({ message: '고양이 마을이 가득 찼어요.' });
     if (prior) visitors.delete(prior.token);
     const visitor = {
-      token: randomUUID(), id: randomUUID(), seen: performance.now(), name: account.nickname, playerId: account.id, accountToken,
-      greetings: [], nextGreeting: 0, availableAt: null,
+      token: randomUUID(), id: randomUUID(), seen: performance.now(), checkedAt: performance.now(),
+      name: account.nickname, playerId: account.id, accountToken,
+      greetings: [], nextGreeting: 0, nextAttack: 0, availableAt: null, inQuest: true, health: 0,
       position: { x: 0, y: .08, z: -.8, yaw: 0, coat: 0 },
     };
     visitors.set(visitor.token, visitor);
@@ -53,19 +62,44 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     if (typeof target !== 'string' || !['wave', 'heart'].includes(kind)) {
       return res.status(400).json({ message: '인사할 고양이를 골라 주세요.' });
     }
-    const friend = activeVisitors().find(({ id }) => id === target && id !== sender.id);
-    if (!friend || Math.hypot(friend.position.x - sender.position.x, friend.position.z - sender.position.z) > 3.65
-      || Math.abs(friend.position.y - sender.position.y) > 1.35) {
-      return res.status(409).json({ message: '고양이 가까이에서 다시 인사해 주세요.' });
-    }
+    const friend = nearbyFriend(sender, target);
+    if (!friend) return res.status(409).json({ message: '고양이 가까이에서 다시 인사해 주세요.' });
     const now = performance.now();
     if (now < sender.nextGreeting) return res.status(204).end();
     sender.nextGreeting = now + 1_100;
-    const event = { id: randomUUID(), kind, until: now + 4_000 };
-    sender.greetings = [...sender.greetings.slice(-5), { ...event, cat: friend.id, name: friend.name, received: false }];
-    friend.greetings = [...friend.greetings.slice(-5), { ...event, cat: sender.id, name: sender.name, received: true }];
+    deliver(sender, friend, { kind });
     return res.status(204).end();
   });
+
+  api.post('/api/park/attack', authorize, (req, res) => {
+    const sender = res.locals.visitor;
+    const { target, damage } = req.body ?? {};
+    if (typeof target !== 'string' || !ATTACK_DAMAGE.includes(damage)) {
+      return res.status(400).json({ message: '공격할 고양이를 골라 주세요.' });
+    }
+    const friend = nearbyFriend(sender, target);
+    if (!friend) return res.status(409).json({ message: '고양이 가까이에서 다시 공격해 주세요.' });
+    if (sender.inQuest || sender.health <= 0) return res.status(409).json({ message: '지금은 공격할 수 없어요.' });
+    if (friend.inQuest || friend.health <= 0) return res.status(409).json({ message: '퀘스트 중이거나 쓰러진 고양이는 공격할 수 없어요.' });
+    const now = performance.now();
+    if (now < sender.nextAttack) return res.status(204).end();
+    sender.nextAttack = now + 650;
+    deliver(sender, friend, { kind: 'attack', damage });
+    return res.status(204).end();
+  });
+
+  function nearbyFriend(sender, target) {
+    const friend = activeVisitors().find(({ id }) => id === target && id !== sender.id);
+    if (!friend || Math.hypot(friend.position.x - sender.position.x, friend.position.z - sender.position.z) > NEAR_DISTANCE
+      || Math.abs(friend.position.y - sender.position.y) > NEAR_HEIGHT) return null;
+    return friend;
+  }
+
+  function deliver(sender, friend, fields) {
+    const event = { id: randomUUID(), ...fields, until: performance.now() + 4_000 };
+    sender.greetings = [...sender.greetings.slice(-11), { ...event, cat: friend.id, name: friend.name, received: false }];
+    friend.greetings = [...friend.greetings.slice(-11), { ...event, cat: sender.id, name: sender.name, received: true }];
+  }
 
   api.post('/api/park/pulse', authorize, async (req, res) => {
     const visitor = res.locals.visitor;
@@ -73,6 +107,8 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     const now = performance.now();
     const health = p?.health ?? p?.hearts;
     visitor.availableAt = p?.inQuest === false && Number.isFinite(health) && health > 0 && health <= 100 ? now : null;
+    visitor.inQuest = p?.inQuest !== false;
+    visitor.health = Number.isFinite(health) ? health : 0;
     if (p && [p.x, p.y, p.z, p.yaw].every(Number.isFinite)
       && Math.abs(p.x) <= 88 && p.y >= -6 && p.y <= 18 && p.z >= -52 && p.z <= 80) {
       visitor.position = { x: p.x, y: p.y, z: p.z, yaw: p.yaw % 360,

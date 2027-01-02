@@ -15,6 +15,9 @@ async function parkRequest(action, body, token, signal, keepalive = false) {
   return data;
 }
 
+// 다른 집사 고양이가 늦게 보이지 않도록 응답을 받자마자 짧게 쉬고 다음 위치를 보낸다.
+const PULSE_MS = 90;
+
 export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
   const [count, setCount] = useState(0);
   const [connected, setConnected] = useState(false);
@@ -74,7 +77,7 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
         setCount(0);
         receive({ players: [], wagers: [] });
       }
-      timer = setTimeout(pulse, 360);
+      timer = setTimeout(pulse, PULSE_MS);
     }
 
     window.addEventListener('pagehide', leave);
@@ -91,16 +94,11 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
     count, connected, games,
     game: (action, fields) => parkRequest('games', { action, ...fields }, token.current),
     greet: (target, kind) => parkRequest('greet', { target, kind }, token.current),
+    attack: (target, damage) => parkRequest('attack', { target, damage }, token.current),
   };
 }
 
 const roomNames = { duel: '1:1 쓰담 대결', standoff: '1:1 역할 교대전', shared: '한 손 두 집사' };
-const peak = {
-  'shared-won': '협업 완료',
-  won: '대결 승리',
-  failed: '도전 실패 · 체력 −30',
-  draw: '도전 종료 · 체력 유지',
-};
 
 export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
   const [mode, setMode] = useState('duel');
@@ -180,7 +178,7 @@ export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, o
   );
 }
 
-export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }) {
+export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused, tools }) {
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
@@ -189,6 +187,7 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }
   const phase = useRef(null);
   const localPause = useRef(null);
   const deliver = useEffectEvent(onOutcome);
+  const leaveRoom = useEffectEvent(onReturn);
   const setRoomPaused = useRoomPauseCommands(room, session.playerId, command);
 
   const syncPause = useEffectEvent(() => {
@@ -239,6 +238,15 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }
     };
   }, [session]);
 
+  // 결과 화면 없이 마을로 돌아간다. 결과는 마을 화면 가운데와 알림으로 보여준다.
+  const finished = room?.phase === 'finished';
+  const settled = Boolean(room?.parkOutcome);
+  useEffect(() => {
+    if (!finished) return;
+    const timer = setTimeout(() => leaveRoom(), settled ? 0 : 1500);
+    return () => clearTimeout(timer);
+  }, [finished, settled]);
+
   async function command(action, extra = {}) {
     try {
       setError('');
@@ -254,7 +262,6 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }
     }
   }
 
-  const outcome = room?.parkOutcome?.outcome;
   return (
     <section className="skytrail-quest" aria-labelledby="park-room-title">
       <header className="skytrail-quest-header">
@@ -265,7 +272,10 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }
             : '상대가 들킨 뒤 상대 점수를 넘거나, 두 집사가 모두 들키면 점수로 승부해요.'}
             {room?.wager && ` · 각자 코인 ${room.wager.amount}개 걸기`}</p>
         </div>
-        <button type="button" className="button" onClick={onReturn}>마을로 돌아가기</button>
+        <div className="skytrail-quest-tools">
+          <button type="button" className="button" onClick={onReturn}>마을로 돌아가기</button>
+          {tools}
+        </div>
       </header>
       {error && <p role="alert">{error}</p>}
       {!connected && <p role="status">방에 연결하는 중이에요.</p>}
@@ -280,18 +290,6 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }
       {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
         <div className="arcade-board party-board"><Arena key={room.roundId} room={room} me={session.playerId}
           sendInput={sendInput} command={command} connected={connected} /></div>
-      )}
-      {room?.phase === 'finished' && (
-        <div className="skytrail-quest-result" role="status">
-          <strong>{peak[outcome] ?? '도전 종료'}</strong>
-          {session.mode === 'shared' && <p>팀 점수 {room.result.score} / {room.teamGoal}점</p>}
-          {session.mode === 'duel' && <p>{room.players.map((player) => `${player.name} ${player.score}점`).join(' · ')}</p>}
-          {session.mode === 'standoff' && room.match?.first && <p>{[room.match.first, room.result].map(({ sitter, petMs }) =>
-            `${room.players.find(({ id }) => id === sitter)?.name} ${(petMs / 1000).toFixed(1)}초`).join(' · ')}</p>}
-          {['won', 'shared-won'].includes(outcome) && <p>성공 보상 간식 코인 1개</p>}
-          {room.wager && <p>{outcome === 'won' ? `양쪽이 건 코인 ${room.wager.amount * 2}개 획득`
-            : outcome === 'failed' ? `건 코인 ${room.wager.amount}개 차감` : `건 코인 ${room.wager.amount}개 반환`}</p>}
-        </div>
       )}
     </section>
   );
