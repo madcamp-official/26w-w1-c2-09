@@ -344,6 +344,13 @@ public sealed partial class SkytrailGame
         }
     }
 
+    private void DrawGuestShadows()
+    {
+        foreach (var guest in guests.Values)
+            if ((guest.cat.position - view.transform.position).sqrMagnitude < 24f * 24f)
+                SkytrailCatShadow.Draw(guest.cat, guest.model.Body, view);
+    }
+
     [Preserve]
     public void ApplyParkPlayers(string json)
     {
