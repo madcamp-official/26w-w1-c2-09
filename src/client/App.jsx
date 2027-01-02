@@ -47,7 +47,7 @@ async function request(path, options = {}) {
 }
 
 const MUSIC_KEY = 'sseudam.music';
-// 쓰담쓰담 마을을 메인으로 쓴다. 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
+// 모찌나가요 마을을 메인으로 쓴다. 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
 // VITE_VILLAGE_HOME=0을 두면 예전처럼 게임 목록에서 시작한다.
 const VILLAGE_HOME = import.meta.env.VITE_VILLAGE_HOME !== '0';
 
@@ -341,9 +341,9 @@ export function App() {
     <div className={playing || unityMode || party ? 'app app--arcade' : 'app'}>
       {VILLAGE_HOME ? showingStart && <MusicToggle on={musicOn} onToggle={toggleMusic} floating /> : <header className="site-header">
         <div className="header-inner">
-          <button className="wordmark" onClick={() => returnToLobby()} aria-label="쓰담쓰담 시작 화면으로">
+          <button className="wordmark" onClick={() => returnToLobby()} aria-label="모찌나가요 시작 화면으로">
             <span className="brand-icon"><PawPrint size={22} strokeWidth={2.4} /></span>
-            <span>쓰담쓰담</span>
+            <span>모찌나가요</span>
           </button>
           <nav className="site-nav" aria-label="주요 메뉴">
             <button aria-current={playing || unityMode ? 'page' : undefined} onClick={() => returnToLobby()}>
@@ -377,7 +377,7 @@ export function App() {
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={VILLAGE_HOME && introMode?.id === 'skytrail' ? undefined : () => returnToLobby()}
-            backLabel={VILLAGE_HOME ? '← 쓰담쓰담 마을' : undefined}
+            backLabel={VILLAGE_HOME ? '← 모찌나가요' : undefined}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             parkPin={parkPin} onParkPinChange={(value) => { setParkPin(value); setStartError(''); }}
             parkCat={parkCat} onParkCatChange={changeParkCat}

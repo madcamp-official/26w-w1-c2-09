@@ -318,7 +318,7 @@ public sealed partial class SkytrailGame
         }
 #endif
         CloseAdventurePanel();
-        Announce("웹 쓰담쓰담에서 이 미니게임을 열 수 있어요", 4);
+        Announce("웹 모찌나가요에서 이 미니게임을 열 수 있어요", 4);
     }
 
     [Preserve]

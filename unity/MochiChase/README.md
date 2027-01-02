@@ -1,4 +1,4 @@
-# 쓰담쓰담 Unity 게임
+# 모찌나가요 Unity 게임
 
 ## 모찌 술래잡기
 
@@ -60,12 +60,12 @@ PC 브라우저에서 [localhost:5173](http://127.0.0.1:5173/)을 열고 **혼�
 | [`ChaseRoom.cs`](Assets/ChaseRoom.cs) | 거실과 가구, 충돌, 모찌 이동에 사용하는 NavMesh |
 | [`ChaseCamera.cs`](Assets/ChaseCamera.cs) | 3인칭 시점 회전과 벽 근처 카메라 처리 |
 | [`MochiChaseBuild.cs`](Assets/Editor/MochiChaseBuild.cs) | 압축 Web 빌드 생성 및 이전 산출물 교체 |
-| [`MochiChase.jsx`](../../src/client/MochiChase.jsx) | 쓰담쓰담 안에서 Unity 플레이 화면 연결 |
+| [`MochiChase.jsx`](../../src/client/MochiChase.jsx) | 모찌나가요 안에서 Unity 플레이 화면 연결 |
 | [`partyChase.js`](../../src/game/partyChase.js) | 함께하기 이동 충돌과 잡기·시간 초과 승패를 서버에서 판정 |
 
-## 쓰담쓰담 마을
+## 모찌나가요 마을
 
-Unity Hub에서 이 프로젝트를 **Unity 6.3 LTS (`6000.3.31f1`)**로 연 뒤 [구름길 씬](Assets/Skytrail/Skytrail.unity)을 열고 **Play**를 누른다. Web Build Support가 설치된 환경에서 **Mochi Chase → Build for Sseudam Web**을 실행하면 두 게임을 포함한 빌드가 `public/mochi-chase/`에 생성된다. 쓰담쓰담에서 **혼자 하기 → 쓰담쓰담 마을**로 실행한다.
+Unity Hub에서 이 프로젝트를 **Unity 6.3 LTS (`6000.3.31f1`)**로 연 뒤 [구름길 씬](Assets/Skytrail/Skytrail.unity)을 열고 **Play**를 누른다. Web Build Support가 설치된 환경에서 **Mochi Chase → Build for Sseudam Web**을 실행하면 두 게임을 포함한 빌드가 `public/mochi-chase/`에 생성된다. 모찌나가요에서 **혼자 하기 → 모찌나가요 마을**로 실행한다.
 
 | 파일 | 구현 |
 | --- | --- |
@@ -87,7 +87,7 @@ PC와 모바일의 3인칭 이동 조작은 Poki의 게임 안내를 참고했�
 
 ### 실행 환경
 
-Unity Editor의 Play로 블록 마을, 지역 지도, 과녁 놀이터와 구름길 퀘스트를 실행한다. 츄르 먹기·물 피하기·쓰다듬기와 실시간 협업·대결은 쓰담쓰담 웹에서 실행한다. 웹 서버는 마을 접속자와 두 명의 방을 관리하고, 방 엔진이 결과를 확정한 뒤 참가자의 Unity 세션에 전달한다. 진행 기록과 명예의 전당 등록은 닉네임으로 인증한 집사 계정에 저장된다.
+Unity Editor의 Play로 블록 마을, 지역 지도, 과녁 놀이터와 구름길 퀘스트를 실행한다. 츄르 먹기·물 피하기·쓰다듬기와 실시간 협업·대결은 모찌나가요 웹에서 실행한다. 웹 서버는 마을 접속자와 두 명의 방을 관리하고, 방 엔진이 결과를 확정한 뒤 참가자의 Unity 세션에 전달한다. 진행 기록과 명예의 전당 등록은 닉네임으로 인증한 집사 계정에 저장된다.
 
 웹 퀘스트와 결과 화면이 열려 있는 동안에도 마을 캔버스 크기를 유지한다. 마을을 다시 표시한 뒤 현재 퀘스트의 결과와 복귀 신호를 전달하며, Unity는 같은 결과를 한 번만 지갑에 반영한다.
 
@@ -105,4 +105,4 @@ Unity Editor의 Play로 블록 마을, 지역 지도, 과녁 놀이터와 구름
 
 Railway의 빌드 명령은 `npm ci --include=dev && npm run build`, 시작 명령은 `npm start`입니다. `NODE_ENV=production`을 지정하면 32자 이상의 무작위 `JWT_SECRET`도 설정해야 합니다. Vite가 커밋된 `public/mochi-chase/`를 `dist/mochi-chase/`로 복사하고, Unity 로더가 Brotli로 압축된 파일을 해제합니다. Railway에서 Unity를 따로 빌드하지 않습니다.
 
-카드에 **Unity Web 빌드가 필요해요**가 표시되면 사용 중인 브랜치에 `public/mochi-chase/build.json`과 `public/mochi-chase/Build/`가 있는지 확인하세요. 쓰담쓰담 전체 환경 변수와 운영 절차는 [저장소 README](../../README.md#railway-배포와-unity-web-빌드)를 참고하세요.
+카드에 **Unity Web 빌드가 필요해요**가 표시되면 사용 중인 브랜치에 `public/mochi-chase/build.json`과 `public/mochi-chase/Build/`가 있는지 확인하세요. 모찌나가요 전체 환경 변수와 운영 절차는 [저장소 README](../../README.md#railway-배포와-unity-web-빌드)를 참고하세요.

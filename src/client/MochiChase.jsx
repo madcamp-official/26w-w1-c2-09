@@ -369,7 +369,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         </Dialog>
       )}
       {skytrail ? (
-        <nav className="skytrail-toolbar" aria-label="쓰담쓰담 마을 메뉴" hidden={covered}>
+        <nav className="skytrail-toolbar" aria-label="모찌나가요 마을 메뉴" hidden={covered}>
           <h1 id="chase-title" className="sr-only">{mode.name}</h1>
           <VillageIcon icon={Trophy} label="명예의 전당" disabled={!villageReady} onClick={() => toggleHall(true)} />
           <VillageIcon icon={Swords} label="대결방" disabled={!villageReady} onClick={() => toggleGames(true)} />

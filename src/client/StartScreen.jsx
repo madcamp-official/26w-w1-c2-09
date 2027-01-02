@@ -1,3 +1,4 @@
+import { villageName } from '../game/villageName.js';
 import { SOLO_MODES, modesInGroup } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
@@ -78,6 +79,7 @@ export function StartScreen({
               onChange={(event) => onNicknameChange(event.target.value)} autoComplete="nickname"
               placeholder="닉네임" minLength={2} maxLength={20}
               aria-describedby={error ? 'start-error' : undefined} required disabled={busy} />
+            {park && nickname.trim() && <span className="village-name">→ {villageName(nickname.trim())}</span>}
           </div>
           {park ? <div className="catalog-field">
             <label htmlFor="park-pin">확인번호 네 자리</label>
@@ -90,7 +92,7 @@ export function StartScreen({
         <div className={`intro-buttons${park ? ' park-buttons' : ''}`}>
           {/* 위에 있어도 Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
           {park && <button type="button" className="button" disabled={busy}
-            onClick={(event) => { if (event.currentTarget.form.reportValidity()) onStart('register'); }}>새 집사 등록</button>}
+            onClick={(event) => { if (event.currentTarget.form.reportValidity()) onStart('register'); }}>새 모찌 등록</button>}
           <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
         </div>
       </form>}>

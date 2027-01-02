@@ -56,9 +56,9 @@
     const skytrail = location.search === '?mode=skytrail';
     const receiver = skytrail ? 'Skytrail' : 'Mochi Chase';
     if (skytrail) {
-      document.title = '쓰담쓰담 마을';
+      document.title = '모찌나가요';
       document.body.classList.add('skytrail-layout');
-      canvas.setAttribute('aria-label', '쓰담쓰담 마을 3D 게임');
+      canvas.setAttribute('aria-label', '모찌나가요 3D 게임');
     }
     const touchMode = matchMedia('(any-pointer: coarse)').matches;
     let instance;
