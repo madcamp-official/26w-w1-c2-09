@@ -198,8 +198,8 @@ internal sealed class SkytrailRoute
             BlockTree(platform, new Vector3(2.85f, 0, -.5f), .8f);
             for (int side = -1; side <= 1; side += 2)
             {
-                Box(platform, "입구 기둥", new Vector3(side * 2.45f, .78f, 2.6f), new Vector3(.56f, 1.56f, .52f), Stone);
-                Box(platform, "입구 상인방", new Vector3(side * 2.45f, 1.60f, 2.6f), new Vector3(.78f, .18f, .72f), LightStone);
+                Block(Box(platform, "입구 기둥", new Vector3(side * 2.45f, .78f, 2.6f), new Vector3(.56f, 1.56f, .52f), Stone));
+                Block(Box(platform, "입구 상인방", new Vector3(side * 2.45f, 1.60f, 2.6f), new Vector3(.78f, .18f, .72f), LightStone));
             }
         }
     }
@@ -212,9 +212,9 @@ internal sealed class SkytrailRoute
         for (int side = -1; side <= 1; side += 2)
         {
             var column = Group(shrine, "유적 기둥", new Vector3(side * 2.5f, 0, 1.45f));
-            Box(column, "기단", Vector3.up * .14f, new Vector3(.79f, .28f, .79f), DarkStone);
-            Box(column, "기둥 몸체", Vector3.up * .91f, new Vector3(.54f, 1.35f, .58f), Stone);
-            Box(column, "주두", Vector3.up * 1.65f, new Vector3(.72f, .18f, .72f), LightStone);
+            Block(Box(column, "기단", Vector3.up * .14f, new Vector3(.79f, .28f, .79f), DarkStone));
+            Block(Box(column, "기둥 몸체", Vector3.up * .91f, new Vector3(.54f, 1.35f, .58f), Stone));
+            Block(Box(column, "주두", Vector3.up * 1.65f, new Vector3(.72f, .18f, .72f), LightStone));
             Box(column, "청록 타일", new Vector3(0, 1.17f, -.294f), new Vector3(.16f, .30f, .022f), Mint)
                 .localRotation = Quaternion.Euler(0, 0, 45);
         }
@@ -266,10 +266,10 @@ internal sealed class SkytrailRoute
     {
         var tree = Group(parent, "블록 나무", basePoint);
         tree.localScale = Vector3.one * scale;
-        Box(tree, "통나무", Vector3.up * .76f, new Vector3(.32f, 1.52f, .32f), 0x896146u);
-        Box(tree, "잎 블록", Vector3.up * 1.48f, new Vector3(1.36f, .49f, 1.36f), 0x498957u);
-        Box(tree, "잎 블록", Vector3.up * 1.86f, new Vector3(1.03f, .40f, 1.03f), 0x559E58u);
-        Box(tree, "잎 블록", Vector3.up * 2.14f, new Vector3(.60f, .28f, .60f), 0x6AAB64u);
+        Block(Box(tree, "통나무", Vector3.up * .76f, new Vector3(.32f, 1.52f, .32f), 0x896146u));
+        Block(Box(tree, "잎 블록", Vector3.up * 1.48f, new Vector3(1.36f, .49f, 1.36f), 0x498957u));
+        Block(Box(tree, "잎 블록", Vector3.up * 1.86f, new Vector3(1.03f, .40f, 1.03f), 0x559E58u));
+        Block(Box(tree, "잎 블록", Vector3.up * 2.14f, new Vector3(.60f, .28f, .60f), 0x6AAB64u));
     }
 
     private static Transform Cylinder(Transform parent, string name, Vector3 center, Vector3 size, uint color) =>

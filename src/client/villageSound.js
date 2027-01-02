@@ -56,9 +56,18 @@ function steadyRandom() {
   return () => { seed = (seed * 48_271) % 2_147_483_647; return seed / 2_147_483_647; };
 }
 
-function finish(track) {
+// drive가 클수록 작은 소리까지 키워 꽉 차게 들린다.
+function finish(track, drive = 1.5) {
   const peak = track.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
-  return track.map((value) => Math.tanh(1.5 * value / peak) / Math.tanh(1.5) * .9);
+  return track.map((value) => Math.tanh(drive * value / peak) / Math.tanh(drive) * .9);
+}
+
+// 숨소리 "ㅎ", 모음 "ㅐ", 입술을 닫았다 터뜨리는 "ㅍ", 모음 "ㅣ"를 이어 "해피"로 들리게 한다.
+function singHappy(track, start, step, first, second, random) {
+  noise(track, start, .05, .2, random);
+  sing(track, start + .03, step - .065, first, 'ae', .62);
+  noise(track, start + step, .03, .5, random);
+  sing(track, start + step + .022, step * .8, second, 'i', .6);
 }
 
 // "해피 해피 해피": Unity 해피캣 춤 한 바퀴(MochiModel.HappyDuration)와 길이가 같다.
@@ -69,46 +78,67 @@ export function composeHappy() {
   const step = seconds / 24;
   const melody = [67, 72, 71, 67, 69, 72, 67, 64, 65, 69, 67, 65, 64, 67, 62, 62, 64, 67, 69, 71, 72, 76, 74, 72];
   const chords = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [57, 60, 64], [55, 59, 62]];
-  melody.forEach((note, i) => {
-    const at = i * step;
-    if (i % 2 === 0) {
-      noise(track, at, .035, .10, random);
-      sing(track, at + .022, step * .74, note, 'ae', .52);
-    } else {
-      noise(track, at, .016, .22, random);
-      sing(track, at + .012, step * .86, note, 'i', .5);
-    }
-  });
   for (let beat = 0; beat < 12; beat++) {
     const at = beat * step * 2;
     const chord = chords[Math.floor(beat / 2)];
+    singHappy(track, at, step, melody[beat * 2] - 3, melody[beat * 2 + 1] - 3, random);
     kick(track, at);
-    pluck(track, at, chord[0] - 12, .30);
-    for (const note of chord) pluck(track, at + step, note + 12, .09, .15);
-    noise(track, at + step, .045, beat % 2 ? .13 : .07, random);
+    pluck(track, at, chord[0] - 15, .24);
+    for (const note of chord) pluck(track, at + step, note + 9, .06, .15);
+    noise(track, at + step * 1.5, .03, .07, random);
   }
   return finish(track);
 }
 
-// "오 이 이 아 이 오": 고양이가 빠르게 도는 동안 반복한다.
+// 높낮이가 전혀 흔들리지 않는 톱니파를 모음 울림에 통과시키고 거칠게 깎아 로봇 목소리를 만든다.
+function robot(track, start, seconds, note, vowel, volume) {
+  const base = pitch(note);
+  const voices = [1, 1.007].map((detune) => {
+    const harmonics = [];
+    for (let k = 1; k * base * detune < 7000; k++) {
+      const loudness = VOWELS[vowel].reduce((sum, formant, j) =>
+        sum + WEIGHTS[j] / (1 + ((k * base - formant) / WIDTHS[j]) ** 2), 0);
+      harmonics.push((loudness + .12) / Math.sqrt(k));
+    }
+    return { rate: base * detune, harmonics, level: volume / Math.hypot(...harmonics) };
+  });
+  let held = 0;
+  let tick = 0;
+  add(track, start, seconds, (t, x) => {
+    if (tick++ % 2 === 0) {
+      let value = 0;
+      for (const { rate, harmonics, level } of voices) {
+        for (let k = 0; k < harmonics.length; k++) value += harmonics[k] * Math.sin(TAU * (k + 1) * rate * t) * level;
+      }
+      value *= .72 + .28 * Math.sign(Math.sin(TAU * 70 * t));
+      held = Math.round(value * 14) / 14;
+    }
+    return held * envelope(x, .04, .08);
+  });
+}
+
+// "오 이 이 아 이 오"를 1초에 열 번씩 기계음으로 뱉는다. 고양이가 빠르게 도는 동안 반복한다.
 export function composeSpin() {
-  const step = 60 / 140 / 2;
-  const track = new Float32Array(Math.round(step * 16 * SAMPLE_RATE));
+  const step = .1;
+  const track = new Float32Array(Math.round(step * 32 * SAMPLE_RATE));
   const random = steadyRandom();
-  const words = [['o', 62], ['i', 69], ['i', 69], ['a', 65], ['i', 70], ['o', 62], null, ['o', 62],
-    ['i', 69], ['i', 69], ['a', 67], ['i', 65], ['o', 60], ['i', 67], ['i', 69], ['a', 64]];
-  words.forEach((word, i) => { if (word) sing(track, i * step, step * .92, word[1], word[0], .6); });
+  const words = 'o i i a i o i i  a i o i i a i o  o i i a i o i i  i a i a o i o i'.split(/\s+/);
+  const notes = [50, 57, 57, 53, 57, 50, 57, 58, 53, 57, 50, 57, 57, 53, 58, 50,
+    48, 55, 55, 52, 55, 48, 55, 57, 60, 53, 60, 53, 50, 57, 50, 62];
+  words.forEach((vowel, i) => robot(track, i * step, step * .86, notes[i], vowel, .75));
   for (let beat = 0; beat < 8; beat++) {
-    const at = beat * step * 2;
+    const at = beat * step * 4;
     kick(track, at);
-    pluck(track, at + step, [38, 38, 34, 34, 41, 41, 36, 36][beat], .42, .18);
-    noise(track, at + step, .04, .12, random);
+    kick(track, at + step * 2);
+    noise(track, at + step * 2, .07, .2, random);
+    for (let hat = 1; hat < 4; hat += 2) noise(track, at + step * hat, .025, .12, random);
+    robot(track, at + step * 2, step * 1.5, [26, 26, 26, 26, 24, 24, 29, 31][beat] + 12, 'o', .28);
   }
-  return finish(track);
+  return finish(track, 3.2);
 }
 
 const COMPOSERS = { happy: composeHappy, spin: composeSpin };
-const VOLUME = .32;
+const VOLUME = .45;
 const buffers = {};
 let context;
 let playing;

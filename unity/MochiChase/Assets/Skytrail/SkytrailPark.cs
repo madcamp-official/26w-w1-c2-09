@@ -46,7 +46,7 @@ public sealed partial class SkytrailGame
         internal Transform cat;
         internal MochiModel model;
         internal ParkPlayer data;
-        internal float stride, danceTime, danceBlend;
+        internal float stride, danceTime, danceBlend, loafBlend;
         internal float greetingUntil;
         internal string greeting, heardId;
     }
@@ -227,6 +227,8 @@ public sealed partial class SkytrailGame
             else guest.cat.rotation = Quaternion.Slerp(guest.cat.rotation, Quaternion.Euler(0, guest.data.yaw, 0), alpha);
             guest.stride += Time.unscaledDeltaTime * 16;
             guest.model.Pose(guest.stride, delta.sqrMagnitude > .015f ? Mathf.Sin(guest.stride) * 24f : 0, false, 0);
+            guest.loafBlend = Mathf.MoveTowards(guest.loafBlend, guest.data.act == 2 ? 1 : 0, Time.unscaledDeltaTime / .25f);
+            if (guest.loafBlend > 0) guest.model.PoseLoaf(guest.loafBlend);
             guest.danceBlend = Mathf.MoveTowards(guest.danceBlend, guest.data.act == 1 ? 1 : 0, Time.unscaledDeltaTime / .25f);
             if (guest.danceBlend == 0)
             {

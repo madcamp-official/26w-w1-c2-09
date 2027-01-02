@@ -356,7 +356,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           <VillageIcon icon={CircleHelp} label="게임 방법" onClick={onHelp} showLabel />
           <VillageIcon icon={LayoutGrid} label="게임 목록" onClick={() => toggleCatalog(true)} />
           <span className="skytrail-toolbar-status">
-            {parkReady && (park.connected ? `마을 집사 ${park.count}명` : '마을 연결 중')}
+            {parkReady && (park.connected ? `마을 고양이 ${park.count}마리` : '마을 연결 중')}
           </span>
           <VillageIcon icon={soundOn ? Volume2 : VolumeX} label={soundOn ? '소리 끄기' : '소리 켜기'} onClick={toggleSound} />
           <VillageIcon icon={Minimize} label="일시정지 및 화면 축소 (Esc)" onClick={onPause} />

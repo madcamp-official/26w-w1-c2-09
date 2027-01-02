@@ -64,7 +64,7 @@ internal sealed class SkytrailFlowers
         foreach (var bed in beds)
         {
             var offset = feet - bed;
-            if (Mathf.Abs(offset.y) > .72f || offset.x * offset.x + offset.z * offset.z > 1.21f) continue;
+            if (Mathf.Abs(offset.y) > .72f || offset.x * offset.x + offset.z * offset.z > 2.25f) continue;
             nearby = true;
             break;
         }

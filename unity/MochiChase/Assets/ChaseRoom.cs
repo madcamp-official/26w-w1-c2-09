@@ -199,6 +199,13 @@ internal static class ChaseRoom
         return part.transform;
     }
 
+    // 고양이만 막는다. 시점까지 막으면 나무 옆을 지날 때마다 화면이 확 당겨진다.
+    internal static Transform Block(Transform part)
+    {
+        part.GetComponent<BoxCollider>().enabled = true;
+        return part;
+    }
+
     internal static void Paint(MeshRenderer renderer, uint rgb)
     {
         if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));

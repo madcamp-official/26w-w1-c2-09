@@ -9,7 +9,7 @@ internal sealed class SkytrailCatTower
     private const float MaxSpinSpeed = 315f;
     private const float SpinAcceleration = 420f;
     private const float SpinDeceleration = 300f;
-    internal const float CatSpinSpeed = 1080f;
+    internal const float CatSpinSpeed = 1440f;
     private readonly Transform platform;
     private float speed;
     internal float Pace => speed / MaxSpinSpeed;

@@ -39,6 +39,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private bool browserPaused;
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
+    private float clickStuck;
     private float cameraTurnFrom, cameraTurnGoal, cameraTurnStart;
     private bool cameraTurning;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
@@ -461,6 +462,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var contact = motor.Move(velocity * dt + platformMotion);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
+        // 누른 곳으로 가다 나무나 건물에 막히면 제자리걸음하지 않고 멈춘다.
+        bool stuck = clickDestination != null && (contact & CollisionFlags.Sides) != 0
+            && new Vector2(motor.velocity.x, motor.velocity.z).sqrMagnitude < .5f;
+        clickStuck = stuck ? clickStuck + dt : 0;
+        if (clickStuck > .3f) clickDestination = null;
         if (!backpedaling && heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
@@ -474,6 +480,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float faceCamera = Mathf.DeltaAngle(motor.transform.eulerAngles.y, Mathf.Atan2(towardsCamera.x, towardsCamera.z) * Mathf.Rad2Deg);
         bool still = motor.isGrounded && !OnCatTower && direction.sqrMagnitude <= .015f && horizontal.sqrMagnitude <= .032f;
         catReactions.Advance(mochi, approachedFlower, flowers.Nearby, motor.isGrounded, still, faceCamera, dt);
+        if (spinningOnTower) mochi.PoseLoaf(Mathf.InverseLerp(.15f, .5f, world.CatTower.Pace));
         AnimateRelics(dt);
         CheckRoute(dt);
     }
