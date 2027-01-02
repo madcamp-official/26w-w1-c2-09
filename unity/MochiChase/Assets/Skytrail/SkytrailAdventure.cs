@@ -28,9 +28,7 @@ public sealed partial class SkytrailGame
 #endif
 
     private SkytrailWorld world;
-    private Transform scarf, cape, bowModel, arrowModel;
-    private Vector3 arrowFrom, arrowTo;
-    private float arrowFlight;
+    private Transform scarf, cape, dartGlove;
     private int nearby = -1;
     private int selectedRegion;
     private int currentRegion;
@@ -38,32 +36,11 @@ public sealed partial class SkytrailGame
     private bool resultRecorded, summitLit, summitActive;
     private Vector3 ReturnFromSummit;
     private int summitPayment;
-    private bool rangeActive;
-    private int rangeHits, rangeScore, trainingArrows;
-    private Vector3 rangeReturn, rangeCameraPosition, rangeCameraTarget;
-    private Quaternion rangeReturnRotation;
-    private float rangeAim, rangeLastShot, rangeStill, rangeTouch;
-    private bool rangeArmed;
-
     internal SkytrailWallet Wallet { get; private set; }
     internal AdventurePanel Panel { get; private set; }
     internal int Nearby => nearby;
     internal int SelectedRegion => selectedRegion;
     internal int CurrentRegion => currentRegion;
-    internal bool RangeActive => rangeActive;
-    internal int RangeScore => rangeScore;
-    internal int RangeGoal => world.Targets.Length;
-    internal Vector2 RangeReticle
-    {
-        get
-        {
-            var point = view.WorldToViewportPoint(RangeAimPoint);
-            return new Vector2(point.x, 1 - point.y);
-        }
-    }
-
-    private Vector3 RangeAimPoint => SkytrailWorld.Regions[SkytrailWorld.RangeId].Centre + new Vector3(-rangeAim, .88f, -2.95f);
-    internal int TrainingArrows => trainingArrows;
     internal Vector3 CatPosition => motor ? motor.transform.position : Vector3.zero;
     internal Vector3[] SummitSteps => route.Steps;
     internal bool SummitLit => summitLit;
@@ -88,15 +65,9 @@ public sealed partial class SkytrailGame
             new Vector3(.41f, .085f, .55f), 0xB9666E);
         ChaseRoom.Box(cape, "망토 자수", new Vector3(0, .55f, -.28f),
             new Vector3(.88f, .10f, .11f), 0xFFD18C);
-        bowModel = ChaseRoom.Group(cat, "장난감 활", new Vector3(.31f, .36f, -.05f));
-        for (int i = -1; i <= 1; i++)
-            ChaseRoom.Box(bowModel, "활대", new Vector3(0, i * .11f, i == 0 ? -.045f : .01f),
-                new Vector3(.044f, .15f, .048f), 0xE4A76D).localRotation = Quaternion.Euler(i * 27, 0, 0);
-        ChaseRoom.Box(bowModel, "활 시위", new Vector3(0, 0, .047f),
-            new Vector3(.018f, .30f, .017f), 0xF4E4AA);
-        arrowModel = ChaseRoom.Box(transform, "장난감 화살", Vector3.zero,
-            new Vector3(.044f, .044f, .40f), 0xFFF0A5);
-        arrowModel.gameObject.SetActive(false);
+        dartGlove = ChaseRoom.Part(cat, "다트 장갑", PrimitiveType.Sphere, new Vector3(.15f, .066f, .27f),
+            new Vector3(.17f, .13f, .18f), 0x558C8Cu);
+        dartModel = MakeDart();
         RefreshEquipment();
     }
 
@@ -104,7 +75,7 @@ public sealed partial class SkytrailGame
     {
         scarf.gameObject.SetActive(Wallet.equipped == 1);
         cape.gameObject.SetActive(Wallet.equipped == 2);
-        bowModel.gameObject.SetActive(Wallet.bow || rangeActive);
+        dartGlove.gameObject.SetActive(Wallet.bow);
     }
 
     private void ResetAdventureRun()
@@ -141,8 +112,6 @@ public sealed partial class SkytrailGame
 
     private void TrackAdventure(float dt)
     {
-        AnimateArrow(dt);
-
         var position = CatPosition;
         currentRegion = summitActive ? SkytrailWorld.SummitId : 0;
         nearby = -1;
@@ -311,130 +280,6 @@ public sealed partial class SkytrailGame
             ChangeHealth(-QuestDamage);
             Announce($"목표 미달 · {score} / {goal}점 · 체력 -{QuestDamage}", 3);
         }
-    }
-
-    private void StartRange()
-    {
-        rangeActive = true;
-        rangeHits = rangeScore = 0;
-        rangeAim = rangeLastShot = rangeStill = rangeTouch = 0;
-        rangeArmed = true;
-        trainingArrows = Wallet.blessingActive ? 5 : 4;
-        rangeReturn = CatPosition;
-        rangeReturnRotation = motor.transform.rotation;
-        var centre = SkytrailWorld.Regions[SkytrailWorld.RangeId].Centre;
-        rangeCameraPosition = centre + new Vector3(0, 2.03f, 4.62f);
-        rangeCameraTarget = centre + new Vector3(0, .87f, -1.42f);
-        motor.enabled = false;
-        motor.transform.SetPositionAndRotation(centre + Vector3.forward * .55f, Quaternion.Euler(0, 180, 0));
-        motor.enabled = true;
-        velocity = Vector3.zero;
-        clickDestination = null;
-        stick = steeringInput = Vector2.zero;
-        touchJump = cameraDrag = false;
-        mochi.Pose(0, 0, false, 0);
-        foreach (var target in world.Targets) target.gameObject.SetActive(true);
-        world.Markers[SkytrailWorld.RangeId].parent.gameObject.SetActive(false);
-        RefreshEquipment();
-        UpdateCamera(0);
-        noticeTime = 0;
-    }
-
-    internal void SteerRangeFromTouch(int direction)
-    {
-        if (rangeActive) rangeTouch = direction * .16f;
-    }
-
-    internal void CancelRange()
-    {
-        EndRange();
-        Announce("과녁 장난감 도전을 중단했어요");
-    }
-
-    private void EndRange()
-    {
-        if (!rangeActive) return;
-        rangeActive = false;
-        arrowFlight = 0;
-        arrowModel.gameObject.SetActive(false);
-        motor.enabled = false;
-        motor.transform.SetPositionAndRotation(rangeReturn, rangeReturnRotation);
-        motor.enabled = true;
-        foreach (var target in world.Targets) target.gameObject.SetActive(true);
-        world.Markers[SkytrailWorld.RangeId].parent.gameObject.SetActive(true);
-        RefreshEquipment();
-    }
-
-    private void AnimateArrow(float dt)
-    {
-        if (arrowFlight > 0)
-        {
-            arrowFlight = Mathf.Max(0, arrowFlight - dt);
-            arrowModel.position = Vector3.Lerp(arrowTo, arrowFrom, arrowFlight / .24f);
-            arrowModel.gameObject.SetActive(arrowFlight > 0);
-        }
-
-    }
-
-    private void AdvanceRange(float dt)
-    {
-        AnimateArrow(dt);
-        if (arrowFlight > 0) return;
-        if (rangeScore == RangeGoal || trainingArrows + Wallet.arrows == 0)
-        {
-            FinishQuest(SkytrailWorld.RangeId, rangeScore, RangeGoal);
-            EndRange();
-            return;
-        }
-
-        int direction = rangeTouch > 0 ? 1 : rangeTouch < 0 ? -1 : 0;
-        if (Input.GetKey(KeyCode.LeftArrow)) direction--;
-        if (Input.GetKey(KeyCode.RightArrow)) direction++;
-        rangeTouch = Mathf.MoveTowards(rangeTouch, 0, dt);
-        if (direction != 0)
-        {
-            rangeAim = Mathf.Clamp(rangeAim + Mathf.Clamp(direction, -1, 1) * dt * 3.1f, -2.92f, 2.92f);
-            if (Mathf.Abs(rangeAim - rangeLastShot) >= .11f) rangeArmed = true;
-            rangeStill = 0;
-            return;
-        }
-        if (!rangeArmed) return;
-        rangeStill += dt;
-        if (rangeStill >= .48f) FireRangeShot();
-    }
-
-    private void FireRangeShot()
-    {
-        rangeArmed = false;
-        rangeLastShot = rangeAim;
-        if (trainingArrows > 0) trainingArrows--;
-        else
-        {
-            Wallet.arrows--;
-            Wallet.Save();
-        }
-
-        int hit = -1;
-        var aim = RangeAimPoint;
-        float tolerance = Wallet.bow ? .54f : .37f;
-        for (int i = 0; i < world.Targets.Length; i++)
-        {
-            if ((rangeHits & (1 << i)) != 0) continue;
-            if (Mathf.Abs(world.Targets[i].position.x - aim.x) > tolerance) continue;
-            hit = i;
-            break;
-        }
-
-        arrowFrom = CatPosition + Vector3.up * .61f;
-        arrowTo = hit < 0 ? aim : world.Targets[hit].position;
-        arrowModel.position = arrowFrom;
-        arrowModel.rotation = Quaternion.LookRotation(arrowTo - arrowFrom);
-        arrowFlight = .24f;
-        arrowModel.gameObject.SetActive(true);
-        if (hit < 0) return;
-        rangeHits |= 1 << hit;
-        rangeScore++;
-        world.Targets[hit].gameObject.SetActive(false);
     }
 
     internal void ContinueExploring()

@@ -22,6 +22,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private SkytrailRoute route;
     private CharacterController motor;
     private MochiModel mochi;
+    private SkytrailFlowers flowers;
     private Camera view;
     private Transform shadow;
     private Vector3 velocity;
@@ -71,6 +72,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal int PuzzleProgress => puzzleProgress;
     internal bool HiddenShard { get; private set; }
     internal bool NearPuzzle { get; private set; }
+    internal bool OnCatTower => motor.isGrounded && world.CatTower.IsOnTop(CatPosition);
 
     internal static bool TryOpenFromWeb()
     {
@@ -113,6 +115,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.minMoveDistance = 0;
         mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
+        flowers = new SkytrailFlowers(transform, cat);
         shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
             new Vector3(.6f, .015f, .88f), 0x526957);
 
@@ -293,8 +296,18 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
+        bool onTower = OnCatTower;
+        bool turnTower = onTower && (z > 0 || stick.y > .55f);
+        var carriedByTower = world.CatTower.Advance(CatPosition, onTower, turnTower, dt, out float towerAngle);
+        if (onTower && towerAngle > 0) motor.transform.Rotate(0, towerAngle, 0, Space.World);
+        if (turnTower)
+        {
+            z = Mathf.Min(z, 0);
+            clickDestination = null;
+        }
         backpedaling = z < 0;
-        var direction = backpedaling ? Vector2.down : Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
+        var moveStick = turnTower ? new Vector2(stick.x, Mathf.Min(stick.y, 0)) : stick;
+        var direction = backpedaling ? Vector2.down : Vector2.ClampMagnitude(new Vector2(x, z) + moveStick, 1);
         if (direction.sqrMagnitude > .015f)
         {
             clickDestination = null;
@@ -330,7 +343,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         touchJump = false;
         bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         float turnSpeed = x != 0 || z != 0 ? KeyboardTurnSpeed : 1000f;
-        Advance(direction, jump, sprint, dt, turnSpeed);
+        Advance(direction, carriedByTower, jump, sprint, dt, turnSpeed);
         TrackAdventure(dt);
     }
 
@@ -352,7 +365,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         return new Vector2(local.x, local.z);
     }
 
-    private void Advance(Vector2 direction, bool jump, bool sprint, float dt, float turnSpeed)
+    private void Advance(Vector2 direction, Vector3 platformMotion, bool jump, bool sprint, float dt, float turnSpeed)
     {
         airTime = motor.isGrounded ? .10f : Mathf.Max(0, airTime - dt);
         jumpBuffer = jump ? .13f : Mathf.Max(0, jumpBuffer - dt);
@@ -372,7 +385,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var nextFeet = motor.transform.position + velocity * dt;
         if (dt > 0 && nextFeet.y < SkytrailTerrain.SeaMaxDepth && SkytrailTerrain.TouchesWater(nextFeet, out bool swimmingAtSea) && swimmingAtSea)
             velocity.y += (SkytrailTerrain.SeaMaxDepth - nextFeet.y) / dt;
-        var contact = motor.Move(velocity * dt);
+        var contact = motor.Move(velocity * dt + platformMotion);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
         if (!backpedaling && heading.sqrMagnitude > .015f)
@@ -381,7 +394,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
-        mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
+        if (flowers.Advance(CatPosition, view, dt)) Announce("꽃향기가 좋아요 ♥");
+        mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0, flowers.Nearby);
         AnimateRelics(dt);
         CheckRoute(dt);
     }
@@ -622,6 +636,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void Teleport()
     {
+        flowers.Clear();
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
         motor.enabled = true;
@@ -693,8 +708,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (rangeActive)
         {
-            view.transform.position = rangeCameraPosition;
-            view.transform.LookAt(rangeCameraTarget);
+            view.transform.SetPositionAndRotation(rangeCameraPosition, DartView);
             return;
         }
 
@@ -710,7 +724,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void Orbit(float x, float y)
     {
-        if (JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive) return;
+        if (JournalOpen || Cleared || Health == 0 || AdventureBlocksInput) return;
+        if (rangeActive)
+        {
+            AimDart(x, y);
+            return;
+        }
         yaw = steeringYaw = Mathf.Repeat(yaw + x, 360);
         cameraYawVelocity = 0;
         manualViewUntil = Time.unscaledTime + 1.2f;

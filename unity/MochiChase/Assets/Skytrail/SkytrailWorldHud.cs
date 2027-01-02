@@ -4,11 +4,11 @@ internal sealed partial class SkytrailHud
 {
     private Texture2D atlasPaths, valleyPaths;
     private static readonly string[] ItemNames = {
-        "초록 스카프", "딸기 망토", "장난감 활", "장난감 화살 ×5", "츄르 응원권"
+        "초록 스카프", "딸기 망토", "다트 장갑", "장난감 다트 ×5", "츄르 응원권"
     };
     private static readonly string[] ItemDetails = {
         "모찌의 목에 두르는 초록 스카프", "등에 장착하는 딸기색 망토", "과녁을 맞힐 수 있는 조준 폭 증가",
-        "연습 화살을 다 쓰면 표적장에서 사용", "미니게임 목표 점수 15% 감소"
+        "연습 다트를 다 쓰면 사용", "미니게임 목표 점수 15% 감소"
     };
 
     private void DrawAdventureStatus(float width, float height)
@@ -43,7 +43,13 @@ internal sealed partial class SkytrailHud
             if (Button(new Rect(social.x + 138, social.y + 3, 83, 27), game.TouchControls ? "인사" : "인사 [F]", false)) game.GreetGuest("wave");
             if (Button(new Rect(social.x + 225, social.y + 3, 83, 27), game.TouchControls ? "하트" : "하트 [G]", false)) game.GreetGuest("heart");
         }
-        if (game.Nearby != -1)
+        if (game.OnCatTower)
+        {
+            var prompt = new Rect((width - 300) / 2, height - 116, 300, 34);
+            Fill(prompt, Ink);
+            Label(prompt, game.TouchControls ? "조이스틱을 앞으로 밀면 캣타워 회전" : "↑ 또는 W를 누르면 캣타워 회전", 15, Paper, true, true);
+        }
+        else if (game.Nearby != -1)
         {
             string name = SkytrailWorld.Regions[game.Nearby].Quest;
             string key = game.TouchControls ? "" : "  [Enter]";
@@ -56,29 +62,41 @@ internal sealed partial class SkytrailHud
         var bar = new Rect(width - 363, 20, 343, 61);
         Panel(bar);
         Label(new Rect(bar.x + 12, bar.y + 7, bar.width - 24, 23),
-            $"과녁  {game.RangeScore}/{game.RangeGoal}   ·   남은 화살  {game.TrainingArrows + game.Wallet.arrows}",
+            $"과녁  {game.RangeScore}/{game.RangeGoal}   ·   남은 다트  {game.DartsLeft}",
             18, Paper, true, true);
         Label(new Rect(bar.x + 12, bar.y + 31, bar.width - 24, 20),
-            game.TouchControls ? "좌우 버튼으로 조준 · 멈추면 자동 발사" : "← → 로 조준 · 멈추면 자동 발사", 13, Mist, false, true);
-        var aim = game.RangeReticle;
-        float x = aim.x * width, y = aim.y * height;
+            game.TouchControls ? "화면을 밀어 조준하고 다트 던지기" : "시점을 돌려 조준 · Space로 던지기", 13, Mist, false, true);
+        if (game.Panel != SkytrailGame.AdventurePanel.None) return;
+
+        float x = width * .5f, y = height * .5f;
+        Fill(new Rect(x - 10, y - 2, 20, 4), Ink);
+        Fill(new Rect(x - 2, y - 10, 4, 20), Ink);
         Fill(new Rect(x - 9, y - 1, 18, 2), Amber);
         Fill(new Rect(x - 1, y - 9, 2, 18), Amber);
-        if (game.Panel != SkytrailGame.AdventurePanel.None) return;
 
         if (Button(new Rect(width - 107, 91, 87, 27), game.TouchControls ? "상점" : "상점 [E]", false))
             game.TogglePanel(SkytrailGame.AdventurePanel.Shop);
 
-        if (game.TouchControls)
+        float actionX = (width - 287) / 2;
+        float actionY = height - 64;
+        if (game.NoticeOpacity > 0)
         {
-            var left = new Rect(24, height - 62, 76, 43);
-            var right = new Rect(width - 100, height - 62, 76, 43);
-            Fill(left, Line);
-            Fill(right, Line);
-            if (GUI.RepeatButton(left, "←", action)) game.SteerRangeFromTouch(-1);
-            if (GUI.RepeatButton(right, "→", action)) game.SteerRangeFromTouch(1);
+            var notice = new Rect((width - 280) / 2, actionY - 38, 280, 30);
+            Fill(notice, Ink);
+            Label(notice, game.Notice, 15, Amber, true, true);
         }
-        if (Button(new Rect((width - 130) / 2, height - 49, 130, 32), "도전 중단", false)) game.CancelRange();
+        var throwButton = new Rect(actionX, actionY, 162, 42);
+        if (game.CanThrowDart)
+        {
+            if (Button(throwButton, game.TouchControls ? "던지기" : "던지기  [Space]", true)) game.ThrowDart();
+        }
+        else
+        {
+            Fill(throwButton, Ink);
+            Label(throwButton, game.DartsLeft > 0 && game.RangeScore < game.RangeGoal ? "다트가 날아가는 중" : "결과 확인 중",
+                14, Mist, true, true);
+        }
+        if (Button(new Rect(actionX + 171, actionY, 116, 42), "도전 중단", false)) game.CancelRange();
     }
 
     private void DrawAdventurePanel(float width, float height)
@@ -237,7 +255,7 @@ internal sealed partial class SkytrailHud
         float x = area.x + 22;
         float right = area.xMax - 22;
         Label(new Rect(x, area.y + 13, area.width - 120, 35), shop ? "모찌네 가게" : "모찌의 가방", 24, Paper, true);
-        Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개     ·     장난감 화살 {game.Wallet.arrows}발",
+        Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개     ·     장난감 다트 {game.Wallet.arrows}개",
             16, Amber, true);
         for (int i = 0; i < (shop ? 5 : ItemNames.Length); i++)
         {
@@ -263,7 +281,7 @@ internal sealed partial class SkytrailHud
                     game.Equip(i);
             }
             else
-                Label(actionBounds, game.HasItem(i) ? (i == 2 ? "장착 중" : $"{game.Wallet.arrows}발") : (i == 5 ? "협업 전용" : "미보유"), 13, Mist, true, true);
+                Label(actionBounds, game.HasItem(i) ? (i == 2 ? "장착 중" : $"{game.Wallet.arrows}개") : (i == 5 ? "협업 전용" : "미보유"), 13, Mist, true, true);
         }
     }
 }

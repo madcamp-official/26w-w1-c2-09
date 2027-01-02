@@ -129,11 +129,12 @@ internal sealed class MochiModel
         Object.Destroy(Marker.gameObject);
     }
 
-    internal void Pose(float phase, float stride, bool resting, float height)
+    internal void Pose(float phase, float stride, bool resting, float height, bool pleased = false)
     {
         for (int i = 0; i < legs.Length; i++)
             legs[i].localRotation = Quaternion.Euler(i == 0 || i == 3 ? stride : -stride, 0, 0);
-        tail.localRotation = Quaternion.Euler(resting ? -10 : 0, Mathf.Sin(phase * .47f) * 19, 0);
+        tail.localRotation = Quaternion.Euler(resting ? -10 : 0,
+            Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 36 : 19), 0);
         body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
         Marker.gameObject.SetActive(resting);
