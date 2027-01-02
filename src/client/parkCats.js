@@ -20,5 +20,5 @@ export const parkCats = [
   { id: 'fold', breed: '스코티시 폴드', image: fold },
 ];
 
-// 없어진 페르시안을 골라 둔 사람은 그 자리에 들어온 밥테일로 이어 준다.
+// 없어진 페르시안을 골라 둔 사람은 그 자리에 들어온 삼색냥이로 이어 준다.
 export const findParkCat = (id) => parkCats.find((cat) => cat.id === (id === 'persian' ? 'bobtail' : id)) ?? parkCats[0];

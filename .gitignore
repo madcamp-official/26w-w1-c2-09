@@ -61,6 +61,7 @@ data/
 
 # Mochi Chase staging and local Editor artifacts
 /.mochi-chase-build-*/
+/.park-cat-portraits/
 /unity/MochiChase/Logs/
 /unity/MochiChase/obj/
 /unity/MochiChase/MemoryCaptures/
