@@ -400,6 +400,13 @@ public sealed partial class MochiChaseGame : MonoBehaviour
 
     public void PauseFromBrowser() => PauseRound();
 
+    public void SetBrowserPaused(string value)
+    {
+        if (partyMode) return;
+        if (value == "1") PauseRound();
+        else if (paused) ResumeRound();
+    }
+
     public void EnableTouchControls() => touchControls = true;
 
     public void ResumeFromTouch()

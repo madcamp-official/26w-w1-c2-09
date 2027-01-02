@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useGameClock } from './useGameClock.js';
 import { Droplets, PawPrint } from 'lucide-react';
 import { DROP_SIZE, WATER_START_MS, WATER_WARN_MS, WATER_ZIGZAG_STAGE, WaterGame } from '../game/water.js';
 import dropAsset from '../assets/water-drop.webp';
@@ -43,7 +44,8 @@ function drawDrops(context, image, game) {
   }
 }
 
-export function WaterDodge({ character, background, mode, onFinish, children }) {
+export function WaterDodge({ character, background, mode, onFinish, children, paused = false }) {
+  const clock = useGameClock(paused);
   const [game] = useState(() => new WaterGame(mode));
   const [status, setStatus] = useState({
     score: 0, stage: 1, seconds: mode.seconds, frame: null, angle: 0, hit: false, soaked: false, over: false,
@@ -60,7 +62,15 @@ export function WaterDodge({ character, background, mode, onFinish, children }) 
   const finish = useRef(onFinish);
   finish.current = onFinish;
 
-  useLayoutEffect(() => { scene.current.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    if (!paused) {
+      scene.current.focus({ preventScroll: true });
+      return;
+    }
+    keys.current.clear();
+    destination.current = null;
+    if (stick.current) releaseStick({ pointerId: stick.current.id, currentTarget: padElement.current });
+  }, [paused]);
 
   useLayoutEffect(() => {
     const board = scene.current;
@@ -70,10 +80,15 @@ export function WaterDodge({ character, background, mode, onFinish, children }) 
     let active = true;
     let animationFrame;
     let finishTimer;
-    let last = performance.now();
+    let last = clock.now();
     image.decode().catch(() => {}).then(() => { if (active) game.start(); });
 
-    function draw(now) {
+    function draw() {
+      if (clock.pausedAt !== null) {
+        animationFrame = requestAnimationFrame(draw);
+        return;
+      }
+      const now = clock.now();
       const { clientWidth: width, clientHeight: height } = board;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
       if (canvas.current.width !== Math.round(width * ratio) || canvas.current.height !== Math.round(height * ratio)) {
@@ -116,12 +131,12 @@ export function WaterDodge({ character, background, mode, onFinish, children }) 
       cancelAnimationFrame(animationFrame);
       clearTimeout(finishTimer);
     };
-  }, [game]);
+  }, [game, clock]);
 
   useEffect(() => {
     const held = keys.current;
     function press(event) {
-      if (!directionKeys[event.key] || game.result) return;
+      if (!directionKeys[event.key] || game.result || clock.pausedAt !== null) return;
       event.preventDefault();
       destination.current = null;
       held.add(event.key);
@@ -136,7 +151,7 @@ export function WaterDodge({ character, background, mode, onFinish, children }) 
       window.removeEventListener('keyup', release);
       window.removeEventListener('blur', releaseAll);
     };
-  }, [game]);
+  }, [game, clock]);
 
   // 길게 눌러도 확대나 메뉴가 뜨지 않게 한다. React의 터치 이벤트는 passive라 직접 등록한다.
   useEffect(() => {

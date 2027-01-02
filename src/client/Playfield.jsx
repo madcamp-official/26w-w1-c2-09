@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, Hand, Heart, MapPin, PawPrint, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { PetGame } from '../game/engine.js';
+import { useGameClock } from './useGameClock.js';
 import { advanceCatGait, CatWalk, Stroll } from '../game/walk.js';
 import { catArrows, catPoint } from './catControls.js';
 import { tigerAt } from '../game/solo.js';
@@ -112,7 +113,8 @@ function positionHand(target, x, y) {
   target.style.setProperty('--hand-y', `${relativePosition(y, bounds.top, bounds.height)}%`);
 }
 
-export function LiveGame({ background, character = findCharacter('mochi'), mode, onFinish, children }) {
+export function LiveGame({ background, character = findCharacter('mochi'), mode, onFinish, children, paused = false }) {
+  const clock = useGameClock(paused);
   const [engine] = useState(() => new PetGame(Math.random, mode));
   const [startedAt] = useState(() => performance.now());
   const [walk] = useState(() => new CatWalk());
@@ -131,6 +133,17 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
   const hitTiger = useRef(false);
   finishRef.current = onFinish;
 
+  useEffect(() => {
+    if (!paused) {
+      if (canMove) board.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (pointer.current?.touching) engine.release(clock.now());
+    pointer.current = null;
+    manual.current.keys.clear();
+    manual.current.point = null;
+  }, [paused, clock, engine, canMove]);
+
   // 모찌가 움직이거나 손이 움직일 때마다 손이 모찌 위에 있는지 다시 판정한다.
   function track(now) {
     const held = pointer.current;
@@ -147,11 +160,16 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
 
   useEffect(() => {
     let frame;
-    let lastFrame = performance.now();
+    let lastFrame = clock.now();
     let tailSwing = 0;
     if (canMove) board.current?.focus({ preventScroll: true });
 
-    function render(now) {
+    function render() {
+      if (clock.pausedAt !== null) {
+        frame = requestAnimationFrame(render);
+        return;
+      }
+      const now = clock.now();
       const elapsed = now - startedAt;
       const frameTime = now - lastFrame;
       const timeLeft = mode.seconds ? Math.max(0, mode.seconds * 1_000 - elapsed) : null;
@@ -241,7 +259,7 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
     }
     frame = requestAnimationFrame(render);
     function releaseInput() {
-      if (pointer.current?.touching) engine.release(performance.now());
+      if (pointer.current?.touching) engine.release(clock.now());
       pointer.current = null;
       manual.current.keys.clear();
     }
@@ -252,11 +270,11 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
       document.removeEventListener('visibilitychange', releaseInput);
       window.removeEventListener('blur', releaseInput);
     };
-  }, [engine, walk, mode, startedAt, canMove]);
+  }, [engine, walk, mode, startedAt, canMove, clock]);
 
   function end(id) {
     if (pointer.current?.id !== id) return;
-    if (pointer.current.touching) engine.release(performance.now());
+    if (pointer.current.touching) engine.release(clock.now());
     pointer.current = null;
   }
 
@@ -302,13 +320,13 @@ export function LiveGame({ background, character = findCharacter('mochi'), mode,
           }
           pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, touching: false };
           event.currentTarget.setPointerCapture(event.pointerId);
-          track(performance.now());
+          track(clock.now());
         }}
         onPointerMove={(event) => {
           if (pointer.current?.id !== event.pointerId) return;
           pointer.current.x = event.clientX;
           pointer.current.y = event.clientY;
-          track(performance.now());
+          track(clock.now());
         }}
         onPointerUp={(event) => end(event.pointerId)}
         onPointerCancel={(event) => end(event.pointerId)}

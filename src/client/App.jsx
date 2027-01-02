@@ -4,6 +4,7 @@ import { LiveGame } from './Playfield.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { MochiChase } from './MochiChase.jsx';
+import { exitGameFullscreen, GameDisplay, requestGameFullscreen, useGameDisplay } from './GameDisplay.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Party, PartyArena } from './Party.jsx';
@@ -186,7 +187,10 @@ export function App() {
     const { modeId: id, action } = guide;
     setGuide(null);
     if (id === 'skytrail') startPark(action);
-    else if (findSoloMode(id).direct) openScreen(id);
+    else if (findSoloMode(id).direct) {
+      void requestGameFullscreen();
+      openScreen(id);
+    }
     else startGame(nickname, id);
   }
 
@@ -199,6 +203,7 @@ export function App() {
     }
     startingRef.current = true;
     setStarting(true);
+    const fullscreen = requestGameFullscreen();
     try {
       const account = await request('/park/access', { method: 'POST', body: { action, nickname: name, pin: parkPin } });
       setParkAccount(account);
@@ -207,6 +212,7 @@ export function App() {
       setScreen('skytrail');
       window.scrollTo({ top: 0 });
     } catch (error) {
+      void fullscreen.then(exitGameFullscreen);
       setStartError(error.message);
     } finally {
       startingRef.current = false;
@@ -222,6 +228,7 @@ export function App() {
     const settings = { mode, character: findCharacter(mode.cat) };
     startingRef.current = true;
     setStarting(true);
+    const fullscreen = requestGameFullscreen();
     try {
       const game = await request('/nickname/games', { method: 'POST', body: { nickname: name, mode: settings.mode.id } });
       setNicknameProfile({ nickname: name, modeId: settings.mode.id, bestScore: game.bestScore });
@@ -230,6 +237,7 @@ export function App() {
       setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore, ...settings });
       setScreen('play');
     } catch (error) {
+      if (!run) void fullscreen.then(exitGameFullscreen);
       setStartError(error.message);
     } finally {
       startingRef.current = false;
@@ -274,6 +282,7 @@ export function App() {
   const playing = screen === 'play';
   const party = screen === 'party';
   const unityMode = screen === 'chase' || screen === 'skytrail';
+  const display = useGameDisplay(Boolean(run) || unityMode);
   function changeBackground(id) {
     setBackgroundId(id);
     saveBackground(id);
@@ -315,10 +324,13 @@ export function App() {
           <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit}
             onHelp={() => setGuide({ section: 'party' })} />
         ) : unityMode ? (
-          <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena} onLobby={() => returnToLobby()}
-            parkBreed={characters.findIndex(({ id }) => id === parkCat)}
-            onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
-            onHelp={() => setGuide({ modeId: screen })} />
+          <GameDisplay display={display} controls={screen !== 'skytrail'}>
+            <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena}
+              parkBreed={characters.findIndex(({ id }) => id === parkCat)}
+              paused={display.paused} onPause={display.pause} onLobby={(id) => id ? openIntro(id) : returnToLobby()}
+              onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
+              onHelp={() => setGuide({ modeId: screen })} />
+          </GameDisplay>
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
             mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={() => returnToLobby()}
@@ -340,13 +352,16 @@ export function App() {
                 onOpen={() => openRankings()} />
               <PersonalBest nickname={activeNickname} best={personalBest} mode={visibleMode} />
             </aside>
-            <div className="arcade-board arcade-board--game" ref={board}>
-              <Game key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode} onFinish={finishGame}>
-                {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id)} busy={starting}
-                  onRank={() => openRankings(record.mode.id)} onLobby={() => openIntro(record.mode.id)}
-                  onSave={() => saveRanking(record)} startError={startError} />}
-              </Game>
-            </div>
+            <GameDisplay display={display}>
+              <div className="arcade-board arcade-board--game" ref={board}>
+                <Game key={run.key} background={findBackground(backgroundId)} character={run.character} mode={run.mode}
+                  paused={display.paused} onFinish={finishGame}>
+                  {record && <ResultCard record={record} onRetry={() => startGame(record.nickname, record.mode.id)} busy={starting}
+                    onRank={() => openRankings(record.mode.id)} onLobby={() => openIntro(record.mode.id)}
+                    onSave={() => saveRanking(record)} startError={startError} />}
+                </Game>
+              </div>
+            </GameDisplay>
           </div>
         ) : (
           <section className="ranking-page">

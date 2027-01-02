@@ -64,6 +64,10 @@ export function ModeGuide({ modeId, onClose, onStart }) {
       <span className="mode-guide-cover"><CatalogArtwork modeId={mode.id} /></span>
       {basics.length > 0 && <Rules className="mode-guide-basics" rules={basics} />}
       <Rules className="mode-guide-rules" rules={MODE_GUIDE[mode.id] ?? [mode.detail]} />
+      <p className="dialog-description">{rulesForDevice([{
+        keyboard: '전체화면에서 Esc를 누르면 화면이 작아지면서 게임이 멈춰요. 계속하기를 누르면 이어서 플레이해요.',
+        touch: '상단의 화면 축소 아이콘을 누르면 게임이 멈춰요. 계속하기를 누르면 이어서 플레이해요.',
+      }])[0]}</p>
       <button ref={confirm} type="button" className="intro-start mode-guide-confirm" onClick={onStart ?? onClose}>
         {onStart ? '시작' : '확인'}
       </button>

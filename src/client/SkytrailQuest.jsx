@@ -21,7 +21,7 @@ export function validSkytrailQuest(quest) {
     && Number.isInteger(quest.reward) && quest.reward >= 0;
 }
 
-export function SkytrailQuest({ quest, score, onFinish, onReturn }) {
+export function SkytrailQuest({ quest, score, onFinish, onReturn, paused }) {
   const { game: Game, mode } = variants[quest.mode];
   const passed = score !== null && score >= quest.goal;
   return (
@@ -39,7 +39,7 @@ export function SkytrailQuest({ quest, score, onFinish, onReturn }) {
       {score === null ? (
         <div className="arcade-board arcade-board--game">
           <Game mode={{ ...mode, seconds: undefined, targetScore: quest.goal }} character={findCharacter(mode.cat)}
-            background={findBackground(quest.background)} onFinish={({ score: points }) => onFinish(points)} />
+            background={findBackground(quest.background)} paused={paused} onFinish={({ score: points }) => onFinish(points)} />
         </div>
       ) : (
         <div className="skytrail-quest-result" role="status">

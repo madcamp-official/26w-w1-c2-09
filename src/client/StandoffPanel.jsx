@@ -71,6 +71,7 @@ export function StandoffControls({ room, role, playing, command }) {
   press.current = () => { if (main.enabled) command(main.action); };
 
   useEffect(() => {
+    if (!playing) return;
     function onKey(event) {
       if (event.key !== ' ' || event.target.closest?.('input, select, a')) return;
       event.preventDefault();
@@ -84,7 +85,7 @@ export function StandoffControls({ room, role, playing, command }) {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', swallow);
     };
-  }, []);
+  }, [playing]);
 
   if (role === 'sitter') {
     return (

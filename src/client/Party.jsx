@@ -7,6 +7,7 @@ import { usesTouch } from './device.js';
 import { findCharacter } from './characters.js';
 import { RestingSprites, WalkingSprites } from './CatSprites.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
+import { exitGameFullscreen, GameDisplay, requestGameFullscreen, RoomPauseNotice, useGameDisplay, useRoomPauseCommands } from './GameDisplay.jsx';
 import { ModeGuide } from './GameGuide.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { StandoffControls, StandoffEffects, StandoffGauge, standoffHint } from './StandoffPanel.jsx';
@@ -286,10 +287,12 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
   const { rescue, standoff } = room;
   // 둘이 하는 구출대에서 들킨 집사는 발자국을 눌러 스스로 돌아올 수 있다.
   const escaping = Boolean(rescue?.solo && rescue.mark) && !isCat;
-  const playing = connected && (self?.survived || escaping) && room.phase !== 'countdown' && room.phase !== 'finished';
+  const playing = connected && !room.paused && (self?.survived || escaping) && room.phase !== 'countdown' && room.phase !== 'finished';
   const canAim = playing && !press;
   const canMove = playing && (isCat || !findPartyMode(room.mode).hasCatPlayer);
-  useEffect(() => { arena.current?.focus({ preventScroll: true }); }, [room.roundId]);
+  useEffect(() => {
+    if (!room.paused) arena.current?.focus({ preventScroll: true });
+  }, [room.roundId, room.paused]);
   const character = findCharacter(room.character);
   const background = findBackground(room.background);
   const warning = room.phase === 'warning';
@@ -604,12 +607,16 @@ export function Party({
 
   const started = Boolean(room) && room.phase !== 'waiting';
   useEffect(() => { if (started) setGuideOpen(false); }, [started]);
+  const setRoomPaused = useRoomPauseCommands(room, session?.playerId, command);
+  const display = useGameDisplay(started, () => setRoomPaused(true), () => setRoomPaused(false));
 
   async function command(action, extra = {}) {
     setError('');
+    const fullscreen = action === 'start' ? requestGameFullscreen() : null;
     try {
       await partyRequest('/command', { action, roundId: room?.roundId, ...extra }, session, action === 'leave');
     } catch (error) {
+      if (fullscreen) void fullscreen.then(exitGameFullscreen);
       setError(error.message);
     }
   }
@@ -623,8 +630,8 @@ export function Party({
   }
 
   function sendInput(point, down) {
-    if (!connected || !room) return;
-    partyRequest('/input', { ...point, down, seq: ++sequence.current, roundId: room.roundId }, session).catch(() => {});
+    if (!connected || !room || room.paused || display.paused) return;
+    partyRequest('/input', { ...point, down, seq: ++sequence.current, roundId: room.roundId, pauseVersion: room.pauseVersion }, session).catch(() => {});
   }
 
   if (!session) {
@@ -636,7 +643,7 @@ export function Party({
     );
   }
 
-  return (
+  const board = (
     <div className="arcade-board party-board">
       <div className="party-shell">
         <button className="text-button party-back" onClick={leave}><ArrowLeft size={17} /> 방 나가기</button>
@@ -644,6 +651,7 @@ export function Party({
           <h1><Hand aria-hidden="true" />{room ? findPartyMode(room.mode).name : '방에 연결 중'}</h1>
           {!connected && <p role="status" className="party-setup">연결을 기다리고 있어요…</p>}
           {error && <p role="alert" className="form-error">{error}</p>}
+          {room && <RoomPauseNotice room={room} me={session.playerId} connected={connected} onResume={() => setRoomPaused(false)} />}
           {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={() => setGuideOpen(true)} />}
           {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
             room.mode === CHASE_VERSUS
@@ -658,4 +666,5 @@ export function Party({
       {guideOpen && room?.phase === 'waiting' && <ModeGuide modeId={room.mode} onClose={() => setGuideOpen(false)} />}
     </div>
   );
+  return started ? <GameDisplay display={display}>{board}</GameDisplay> : board;
 }

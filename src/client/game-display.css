@@ -1,0 +1,64 @@
+.game-display { width: 100%; }
+
+.game-display--expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #fffaf2;
+}
+
+body:has(.game-display--expanded) { overflow: hidden; }
+
+.game-display-content { min-width: 0; }
+.game-display--expanded > .game-display-content { flex: 1 0 auto; display: flex; flex-direction: column; }
+.game-display--paused .game-display-content * { animation-play-state: paused !important; }
+
+.game-display-tools, .game-display-pause {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .65rem;
+  padding: .25rem .5rem;
+}
+
+.game-display-pause { justify-content: center; margin-bottom: .5rem; }
+
+.game-display-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: transparent;
+  color: inherit;
+}
+
+.game-display-icon:hover, .game-display-icon:focus-visible { background: #8da68b40; }
+.game-display-icon:disabled { opacity: .45; }
+
+.game-display--expanded .arcade-board--game,
+.game-display--expanded .party-board.arcade-board {
+  width: 100%;
+  align-items: start;
+}
+
+.game-display--expanded .scene {
+  min-height: max(230px, calc(100dvh - 116px));
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.game-display--expanded .scene.party-scene { min-height: max(230px, calc(100dvh - 245px)); aspect-ratio: auto; }
+.game-display--expanded .party-shell { padding-inline: .65rem; }
+.game-display--expanded .party-back { margin-bottom: .35rem; }
+.game-display--expanded .party-content { gap: .45rem; }
+
+@media (any-pointer: coarse) {
+  .game-display-icon { width: 42px; height: 42px; }
+}

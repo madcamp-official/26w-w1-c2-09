@@ -28,6 +28,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private Vector2 stick;
     private Vector3? clickDestination;
     private float yaw, pitch, cameraDistance;
+    private bool browserPaused;
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
@@ -255,6 +256,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (!profileLoaded) return;
         UpdateParkPresence();
+        if (browserPaused) return;
         ReadAdventureInput();
         if (runningToken == 0 && !parkPaused) AdvanceRecovery(Time.unscaledDeltaTime);
         if (Input.GetKeyDown(KeyCode.Escape) && Panel != AdventurePanel.None) CloseAdventurePanel();
@@ -598,7 +600,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         NearPuzzle = false;
         yaw = steeringYaw = cameraYawVelocity = manualViewUntil = 0;
         steeringInput = Vector2.zero;
-        pitch = 23;
+        pitch = 29;
         cameraDistance = 4.15f;
         UpdateCamera(0);
     }
@@ -681,6 +683,19 @@ public sealed partial class SkytrailGame : MonoBehaviour
     }
 
     [Preserve] public void EnableTouchControls() => TouchControls = true;
+
+    [Preserve]
+    public void SetBrowserPaused(string value)
+    {
+        browserPaused = value == "1";
+        PauseFromBrowser();
+    }
+
+    [Preserve]
+    public void ToggleMapFromBrowser()
+    {
+        if (profileLoaded) TogglePanel(AdventurePanel.Map);
+    }
 
     [Preserve]
     public void PauseFromBrowser()
