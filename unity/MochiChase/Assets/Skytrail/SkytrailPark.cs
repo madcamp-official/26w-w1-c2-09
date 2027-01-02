@@ -60,6 +60,9 @@ public sealed partial class SkytrailGame
     private const int WeaponDamage = 20;
     private const float AttackCooldown = .65f;
     private const float PositionInterval = .1f;
+    private const float GuestHeight = .7f;
+    private const float GuestSlideSpeed = 2;
+    private bool leavingGuests;
     private string ownTalk;
     private float ownTalkUntil;
     private bool parkPaused;
@@ -76,6 +79,69 @@ public sealed partial class SkytrailGame
 #endif
 
     private bool ParkQuestActive => runningToken != 0 || rangeActive || summitActive;
+
+    // 고양이 둘의 엉덩이부터 얼굴까지를 둥근 막대로 보고, 겹친 만큼 내가 물러날 방향과 거리를 구한다.
+    private static Vector3 GuestOverlap(Vector3 feet, Quaternion facing, Transform guest)
+    {
+        if (Mathf.Abs(guest.position.y - feet.y) > GuestHeight) return Vector3.zero;
+        Vector3 rump = feet + facing * RumpCentre, head = feet + facing * HeadCentre;
+        Vector3 otherRump = guest.position + guest.rotation * RumpCentre, otherHead = guest.position + guest.rotation * HeadCentre;
+        rump.y = head.y = otherRump.y = otherHead.y = 0;
+
+        // 서로 엇갈려 지나가지 않으면 가장 가까운 곳은 네 끝점 중 하나에 있다.
+        var gap = rump - NearestOnLine(rump, otherRump, otherHead);
+        Closer(head - NearestOnLine(head, otherRump, otherHead));
+        Closer(NearestOnLine(otherRump, rump, head) - otherRump);
+        Closer(NearestOnLine(otherHead, rump, head) - otherHead);
+        float side = Side(rump, head, otherRump) * Side(rump, head, otherHead);
+        float otherSide = Side(otherRump, otherHead, rump) * Side(otherRump, otherHead, head);
+        float depth = BodyRadius * 2 - gap.magnitude;
+        if (side < 0 && otherSide < 0 || gap.sqrMagnitude < .0001f)
+        {
+            // 몸이 엇갈려 겹쳤으면 가운데끼리 멀어지는 쪽으로 물러난다.
+            depth = BodyRadius * 2;
+            gap = feet - guest.position;
+            gap.y = 0;
+            if (gap.sqrMagnitude < .0001f) gap = facing * Vector3.back;
+        }
+        return depth > .002f ? gap.normalized * depth : Vector3.zero;
+
+        void Closer(Vector3 other)
+        {
+            if (other.sqrMagnitude < gap.sqrMagnitude) gap = other;
+        }
+    }
+
+    private static Vector3 NearestOnLine(Vector3 point, Vector3 from, Vector3 to)
+    {
+        var line = to - from;
+        return from + line * Mathf.Clamp01(Vector3.Dot(point - from, line) / line.sqrMagnitude);
+    }
+
+    private static float Side(Vector3 from, Vector3 to, Vector3 point) =>
+        (to.x - from.x) * (point.z - from.z) - (to.z - from.z) * (point.x - from.x);
+
+    // 다른 고양이는 통과할 수 없다. 내가 움직여 겹친 만큼만 물러나므로, 가만히 있으면 남에게 밀려나지 않는다.
+    // 같은 자리에 나타났거나 위로 뛰어내려 이미 겹쳤으면 천천히 미끄러져 나온다.
+    private void KeepOffGuests(Vector3 before, Quaternion facing, bool walking, float dt)
+    {
+        if (RidingCatWheel || spinningOnTower) return;
+        if (walking || !motor.isGrounded) leavingGuests = true;
+        if (!leavingGuests) return;
+        bool touching = false;
+        foreach (var guest in guests.Values)
+        {
+            var overlap = GuestOverlap(CatPosition, motor.transform.rotation, guest.cat);
+            if (overlap == Vector3.zero) continue;
+            touching = true;
+            float depth = overlap.magnitude;
+            before.y = CatPosition.y;
+            float entered = Mathf.Max(0, depth - GuestOverlap(before, facing, guest.cat).magnitude);
+            var push = overlap / depth * Mathf.Min(depth, entered + GuestSlideSpeed * dt);
+            motor.Move(motor.isGrounded ? push + Vector3.down * .03f : push);
+        }
+        if (!touching && !walking && motor.isGrounded) leavingGuests = false;
+    }
 
     private Guest NearbyGuest()
     {

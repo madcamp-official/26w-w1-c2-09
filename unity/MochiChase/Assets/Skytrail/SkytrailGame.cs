@@ -26,8 +26,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal const float WheelRewardMeters = 400;
     private SkytrailRoute route;
     private static readonly Vector3 HeadCentre = new(0, .5f, .46f);
-    private const float HeadRadius = .2f;
-    private readonly Collider[] headContacts = new Collider[8];
+    private static readonly Vector3 RumpCentre = new(0, .44f, -.28f);
+    private const float BodyRadius = .2f;
+    private readonly Collider[] bodyContacts = new Collider[16];
     private CharacterController motor;
     private MochiModel mochi;
     private SkytrailFlowers flowers;
@@ -470,13 +471,15 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (dt > 0 && nextFeet.y < SkytrailTerrain.SeaMaxDepth && SkytrailTerrain.TouchesWater(nextFeet, out bool swimmingAtSea) && swimmingAtSea)
             velocity.y += (SkytrailTerrain.SeaMaxDepth - nextFeet.y) / dt;
         var start = motor.transform.position;
+        var facing = motor.transform.rotation;
         var contact = motor.Move(velocity * dt + platformMotion);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
         if (!backpedaling && heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
-        KeepHeadOutside();
+        KeepOffGuests(start + platformMotion, facing, heading.sqrMagnitude > .015f, dt);
+        KeepBodyOutside();
         // 누른 곳으로 가다 나무나 건물에 막히면 제자리걸음하지 않고 멈춘다.
         var moved = motor.transform.position - start - platformMotion;
         bool stuck = clickDestination != null && new Vector2(moved.x, moved.z).magnitude < .7f * dt;
@@ -497,27 +500,41 @@ public sealed partial class SkytrailGame : MonoBehaviour
         CheckRoute(dt);
     }
 
-    // 몸통은 둥글게만 막으므로 앞으로 나온 얼굴이 나무나 벽에 파묻히면 그만큼 뒤로 물러난다.
-    private void KeepHeadOutside()
+    // 몸통은 가운데만 둥글게 막으므로 얼굴이나 엉덩이가 나무, 건물, 절벽에 파묻히면 그만큼 물러난다.
+    private void KeepBodyOutside()
     {
         if (RidingCatWheel) return;
-        var head = motor.transform.TransformPoint(HeadCentre);
-        int count = Physics.OverlapSphereNonAlloc(head, HeadRadius, headContacts, 1);
+        // 구석에서는 벽 두 개에서 차례로 빠져나와야 한다.
+        for (int i = 0; i < 3; i++)
+        {
+            var push = PushOut(HeadCentre);
+            if (push == Vector3.zero) push = PushOut(RumpCentre);
+            if (push == Vector3.zero) return;
+            // 땅에 서 있던 고양이는 살짝 누르며 밀어야 계속 땅에 선 것으로 남는다.
+            motor.Move(motor.isGrounded ? push + Vector3.down * .03f : push);
+        }
+    }
+
+    private Vector3 PushOut(Vector3 part)
+    {
+        var centre = motor.transform.TransformPoint(part);
+        int count = Physics.OverlapSphereNonAlloc(centre, BodyRadius, bodyContacts, 1 | ChaseRoom.ObstacleMask);
         var push = Vector3.zero;
         for (int i = 0; i < count; i++)
         {
-            if (headContacts[i] == motor) continue;
-            var away = CatPosition - headContacts[i].ClosestPoint(CatPosition + Vector3.up * HeadCentre.y);
-            var gap = head - headContacts[i].ClosestPoint(head);
-            away.y = gap.y = 0;
+            if (bodyContacts[i] == motor) continue;
+            var gap = centre - bodyContacts[i].ClosestPoint(centre);
             // 얼굴 한가운데까지 들어갔으면 몸통 쪽으로 빼낸다.
             bool buried = gap.sqrMagnitude < .0001f;
-            var direction = (buried ? away : gap).normalized;
-            float depth = buried ? HeadRadius : HeadRadius - gap.magnitude;
-            if (direction.sqrMagnitude > 0 && depth * depth > push.sqrMagnitude) push = direction * depth;
+            // 걸어 오를 수 있는 경사로나 발밑의 턱은 벽이 아니다.
+            if (!buried && gap.y > gap.magnitude * .5f) continue;
+            float depth = buried ? BodyRadius : BodyRadius - gap.magnitude;
+            var body = CatPosition + Vector3.up * part.y;
+            var direction = buried ? body - bodyContacts[i].ClosestPoint(body) : gap;
+            direction.y = 0;
+            if (depth > .002f && depth * depth > push.sqrMagnitude) push = direction.normalized * depth;
         }
-        // 땅에 서 있던 고양이는 살짝 누르며 밀어야 계속 땅에 선 것으로 남는다.
-        if (push != Vector3.zero) motor.Move(motor.isGrounded ? push + Vector3.down * .03f : push);
+        return push;
     }
 
     private void CheckRoute(float dt)

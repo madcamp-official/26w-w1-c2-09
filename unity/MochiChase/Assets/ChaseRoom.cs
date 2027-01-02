@@ -209,7 +209,10 @@ internal static class ChaseRoom
     // 둥근 받침은 기본 캡슐 모양 대신 보이는 모양 그대로 막는다.
     internal static Transform BlockRound(Transform part)
     {
-        part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;
+        var bounds = part.gameObject.AddComponent<MeshCollider>();
+        // 볼록해야 고양이 몸에서 가장 가까운 곳을 잴 수 있다.
+        bounds.convex = true;
+        bounds.sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;
         return part;
     }
 
