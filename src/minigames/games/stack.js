@@ -17,10 +17,21 @@ export default {
   id: 'stack', name: '나무 탑 쌓기', icon: '🪵', color: '#d1a05a', cat: 'mochi', seconds: 30, maxScore: 2400,
   questGoals: [120, 170, 220, 270],
   detail: '좌우로 움직이는 나무 토막을 떨어뜨려 탑을 쌓아요. 정확히 겹치면 보너스!',
-  rules: [
-    { keyboard: '*Space*나 *클릭*으로 나무 토막을 떨어뜨려요.', touch: '화면을 *눌러* 나무 토막을 떨어뜨려요.' },
-    '쌓을 때마다 *10점*, 거의 딱 맞으면 *10점*을 더 받아요. 빗나가면 탑이 무너지고 처음부터 쌓아요.',
-  ],
+  guide: {
+    line: '고양이를 태우고 높이높이! 나무 탑 쌓기',
+    score: [
+      { art: '🪵', big: '+10', text: '쌓을 때마다' },
+      { art: '✨', big: '+20', text: '딱 맞게 쌓으면' },
+    ],
+    keys: [
+      { act: '떨어뜨리기', keyboard: ['Space', '클릭'], touch: ['화면 누르기'] },
+    ],
+    how: [
+      ['딱 맞추기', '움직이는 토막을 아래 토막 위에 떨어뜨려요. 삐져나온 만큼 잘려서 점점 좁아져요.'],
+      ['빗나가면 와르르', '탑이 무너져서 처음부터 다시 쌓아요. 점수는 그대로!'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, cooldown: 0, best: 1, pop: null, falls: 0 };
     resetTower(state);

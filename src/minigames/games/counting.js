@@ -21,10 +21,20 @@ export default {
   id: 'counting', name: '쥐 세기', icon: '🔢', color: '#8d9bd6', cat: 'siamese', seconds: 30, maxScore: 600,
   questGoals: [75, 105, 135, 165],
   detail: '잠깐 나타난 쥐가 몇 마리였는지 세 가지 중에서 골라요.',
-  rules: [
-    { keyboard: '쥐가 사라지면 답을 *클릭*하거나 숫자 *1~3*을 눌러요.', touch: '쥐가 사라지면 답을 *눌러요*.' },
-    '맞히면 *15점*이에요. 맞힐수록 쥐가 많아져요.',
-  ],
+  guide: {
+    line: '우르르 쥐 떼가 지나갔다! 몇 마리였을까?',
+    score: [
+      { art: '🐭', big: '+15', text: '맞히면' },
+    ],
+    keys: [
+      { act: '고르기', keyboard: ['클릭', '1~3'], touch: ['답 누르기'] },
+    ],
+    how: [
+      ['얼른 세기', '쥐는 잠깐만 보여요. 사라지면 세 가지 답 중에서 골라요.'],
+      ['점점 많아져요', '맞힐수록 쥐가 더 많이 나와요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, right: 0 };
     newRound(state, rng);

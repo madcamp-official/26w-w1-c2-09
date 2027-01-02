@@ -79,7 +79,7 @@ describe('미니게임 목록', () => {
       assert.ok(game.seconds > 0 && Number.isSafeInteger(game.maxScore));
       assert.equal(game.questGoals.length, 4, `${game.id} 퀘스트 목표는 레벨 2~5 네 개`);
       assert.deepEqual([...game.questGoals].sort((a, b) => a - b), game.questGoals, `${game.id} 목표는 점점 커진다`);
-      assert.ok(game.rules.length > 0);
+      assert.ok(game.guide.how.length > 0);
       assert.ok(BOTS[game.id], `${game.id} 테스트 봇`);
     }
   });
@@ -88,7 +88,7 @@ describe('미니게임 목록', () => {
     for (const mode of ARCADE_SOLO_MODES) {
       assert.ok(SOLO_MODES.includes(mode));
       assert.ok(RANKED_SOLO_MODES.includes(mode));
-      assert.ok(MODE_GUIDE[mode.id]?.length, `${mode.id} 게임 방법`);
+      assert.ok(MODE_GUIDE[mode.id]?.how.length, `${mode.id} 게임 방법`);
       assert.equal(findArcadeGame(mode.id).id, mode.arcade);
     }
   });

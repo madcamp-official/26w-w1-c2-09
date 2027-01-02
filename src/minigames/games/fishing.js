@@ -11,10 +11,22 @@ export default {
   id: 'fishing', name: '생선 낚시', icon: '🎣', color: '#5fa7c9', cat: 'siamese', seconds: 30, maxScore: 4000,
   questGoals: [160, 220, 280, 340],
   detail: '흔들리는 바늘이 초록 칸에 왔을 때 낚아채요. 연속으로 낚으면 점수가 커져요.',
-  rules: [
-    { keyboard: '바늘이 초록 칸 안에 있을 때 *Space*나 *클릭*으로 낚아채요.', touch: '바늘이 초록 칸 안에 있을 때 화면을 *눌러요*.' },
-    '한 마리에 *20점*, 연속으로 낚을 때마다 5점씩 더해 최대 45점이에요. 놓치면 잠깐 쉬어요.',
-  ],
+  guide: {
+    line: '흔들흔들 바늘이 초록 칸에 오면… 지금이야!',
+    score: [
+      { art: '🐟', big: '+20', text: '한 마리 낚으면' },
+      { art: '🔥', big: '+45', text: '연속으로 낚으면 최대' },
+    ],
+    keys: [
+      { act: '낚아채기', keyboard: ['Space', '클릭'], touch: ['화면 누르기'] },
+    ],
+    how: [
+      ['딱 맞추기', '바늘이 초록 칸 안에 있을 때 낚아채요.'],
+      ['연속 낚시', '안 놓치고 이어서 낚을 때마다 5점씩 더 받아요.'],
+      ['놓치면', '잠깐 쉬었다가 다시 던져요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, needle: 0, dir: 1, streak: 0, caught: 0, lock: 0, flash: null, zone: 0.5, width: 0.24 };
     newZone(state, rng);

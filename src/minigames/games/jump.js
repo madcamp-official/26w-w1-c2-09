@@ -11,10 +11,21 @@ export default {
   id: 'jump', name: '점프냥', icon: '🥒', color: '#79b86a', cat: 'mochi', seconds: 30, maxScore: 1200, release: true,
   questGoals: [120, 160, 200, 240],
   detail: '달려오는 오이를 점프로 넘어요. 떠 있는 생선을 먹으면 보너스!',
-  rules: [
-    { keyboard: '*Space*, *↑*나 *클릭*으로 점프해요. 짧게 누르면 낮게, 길게 누르면 높이 뛰어요.', touch: '화면을 *눌러* 점프해요. 짧게 누르면 낮게, 길게 누르면 높이 뛰어요.' },
-    '오이를 넘을 때마다 *10점*, 생선은 *15점*이에요. 부딪히면 잠깐 멈춰요.',
-  ],
+  guide: {
+    line: '오이다! 깜짝 놀란 고양이, 폴짝폴짝 넘기',
+    score: [
+      { art: '🥒', big: '+10', text: '오이를 넘으면' },
+      { art: '🐟', big: '+15', text: '생선을 먹으면' },
+    ],
+    keys: [
+      { act: '점프', keyboard: ['Space', '↑', '클릭'], touch: ['화면 누르기'] },
+    ],
+    how: [
+      ['낮게, 높이', '짧게 누르면 낮게, 길게 누르면 높이 뛰어요.'],
+      ['오이에 부딪히면', '깜짝 놀라 잠깐 멈춰요. 점수는 그대로!'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     return { score: 0, pace, y: GROUND, vy: 0, items: [], spawn: 1, stun: 0, speed: 0.42, cleared: 0, pop: null };
   },

@@ -22,11 +22,21 @@ export default {
   id: 'laser', name: '레이저 잡기', icon: '🔴', color: '#e8826f', cat: 'mochi', seconds: 30, maxScore: 1200, drag: true,
   questGoals: [60, 80, 100, 120],
   detail: '누른 곳으로 고양이가 달려가요. 레이저 점에 고양이가 닿으면 잡아요!',
-  rules: [
-    { keyboard: '바닥을 *클릭*하면 고양이가 그곳으로 달려가고, 누른 채 끌면 따라와요. *방향키*로도 움직여요.',
-      touch: '바닥을 *누르면* 고양이가 그곳으로 달려가고, 누른 채 끌면 손가락을 따라와요.' },
-    '고양이가 레이저 점에 닿으면 *10점*이에요. 잡을수록 점이 빨라져요.',
-  ],
+  guide: {
+    line: '빨간 점이 도망간다! 30초 동안 쫓아가서 콱!',
+    score: [
+      { art: '🔴', big: '+10', text: '레이저를 잡으면' },
+    ],
+    keys: [
+      { act: '달려가기', keyboard: ['클릭', '←', '↑', '↓', '→'], touch: ['콕 누르기'] },
+      { act: '따라가기', keyboard: ['누른 채 끌기'], touch: ['누른 채 끌기'] },
+    ],
+    how: [
+      ['콱 잡기', '고양이가 레이저 점에 닿기만 하면 잡아요.'],
+      ['점점 빨라져요', '잡을수록 레이저 점이 더 빨리 도망가요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, caught: 0, pace, munch: 0, dot: {}, cat: { x: 0.5, y: 0.7 }, dest: null, pop: null, facing: 1 };
     place(state, rng);

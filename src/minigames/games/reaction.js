@@ -11,10 +11,21 @@ export default {
   id: 'reaction', name: '눈치 빠른 냥', icon: '👀', color: '#d9b35b', cat: 'gray', seconds: 30, maxScore: 2300,
   questGoals: [300, 400, 500, 600],
   detail: '꾸벅꾸벅 조는 고양이가 눈을 번쩍 뜨면 바로 눌러요. 빠를수록 점수가 커요.',
-  rules: [
-    { keyboard: '고양이가 눈을 뜨면 *Space*나 *클릭*을 눌러요.', touch: '고양이가 눈을 뜨면 화면을 *눌러요*.' },
-    '반응이 빠를수록 최대 *100점*, 최소 10점이에요. 눈뜨기 전에 누르면 1초 동안 쉬어요.',
-  ],
+  guide: {
+    line: '자는 고양이가 눈을 번쩍! 그 순간 눌러요',
+    score: [
+      { art: '😼', big: '+100', text: '빠르면 최대' },
+      { art: '😴', big: '1초', text: '먼저 누르면 쉬기', bad: true },
+    ],
+    keys: [
+      { act: '누르기', keyboard: ['Space', '클릭'], touch: ['화면 누르기'] },
+    ],
+    how: [
+      ['번쩍 뜨면 바로', '빠를수록 점수가 커요. 조금 늦어도 10점은 받아요.'],
+      ['성급하면 안 돼요', '눈뜨기 전에 누르면 1초 동안 쉬어야 해요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, phase: 'wait', timer: 0, since: 0, last: null, best: null };
     sleep(state, rng);

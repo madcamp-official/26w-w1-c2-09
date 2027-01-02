@@ -25,6 +25,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float CameraFollowSeconds = .5f;
     internal const float WheelRewardMeters = 400;
     private SkytrailRoute route;
+    private static readonly Vector3 HeadCentre = new(0, .5f, .46f);
+    private const float HeadRadius = .2f;
+    private readonly Collider[] headContacts = new Collider[8];
     private CharacterController motor;
     private MochiModel mochi;
     private SkytrailFlowers flowers;
@@ -466,17 +469,19 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var nextFeet = motor.transform.position + velocity * dt;
         if (dt > 0 && nextFeet.y < SkytrailTerrain.SeaMaxDepth && SkytrailTerrain.TouchesWater(nextFeet, out bool swimmingAtSea) && swimmingAtSea)
             velocity.y += (SkytrailTerrain.SeaMaxDepth - nextFeet.y) / dt;
+        var start = motor.transform.position;
         var contact = motor.Move(velocity * dt + platformMotion);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
-        // 누른 곳으로 가다 나무나 건물에 막히면 제자리걸음하지 않고 멈춘다.
-        bool stuck = clickDestination != null && (contact & CollisionFlags.Sides) != 0
-            && new Vector2(motor.velocity.x, motor.velocity.z).sqrMagnitude < .5f;
-        clickStuck = stuck ? clickStuck + dt : 0;
-        if (clickStuck > .3f) clickDestination = null;
         if (!backpedaling && heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
+        KeepHeadOutside();
+        // 누른 곳으로 가다 나무나 건물에 막히면 제자리걸음하지 않고 멈춘다.
+        var moved = motor.transform.position - start - platformMotion;
+        bool stuck = clickDestination != null && new Vector2(moved.x, moved.z).magnitude < .7f * dt;
+        clickStuck = stuck ? clickStuck + dt : 0;
+        if (clickStuck > .3f) clickDestination = null;
 
         stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
@@ -490,6 +495,29 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (spinningOnTower) mochi.PoseLoaf(Mathf.InverseLerp(.15f, .5f, world.CatTower.Pace));
         AnimateRelics(dt);
         CheckRoute(dt);
+    }
+
+    // 몸통은 둥글게만 막으므로 앞으로 나온 얼굴이 나무나 벽에 파묻히면 그만큼 뒤로 물러난다.
+    private void KeepHeadOutside()
+    {
+        if (RidingCatWheel) return;
+        var head = motor.transform.TransformPoint(HeadCentre);
+        int count = Physics.OverlapSphereNonAlloc(head, HeadRadius, headContacts, 1);
+        var push = Vector3.zero;
+        for (int i = 0; i < count; i++)
+        {
+            if (headContacts[i] == motor) continue;
+            var away = CatPosition - headContacts[i].ClosestPoint(CatPosition + Vector3.up * HeadCentre.y);
+            var gap = head - headContacts[i].ClosestPoint(head);
+            away.y = gap.y = 0;
+            // 얼굴 한가운데까지 들어갔으면 몸통 쪽으로 빼낸다.
+            bool buried = gap.sqrMagnitude < .0001f;
+            var direction = (buried ? away : gap).normalized;
+            float depth = buried ? HeadRadius : HeadRadius - gap.magnitude;
+            if (direction.sqrMagnitude > 0 && depth * depth > push.sqrMagnitude) push = direction * depth;
+        }
+        // 땅에 서 있던 고양이는 살짝 누르며 밀어야 계속 땅에 선 것으로 남는다.
+        if (push != Vector3.zero) motor.Move(motor.isGrounded ? push + Vector3.down * .03f : push);
     }
 
     private void CheckRoute(float dt)

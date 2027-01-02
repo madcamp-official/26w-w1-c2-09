@@ -637,15 +637,6 @@ h1 em { color: var(--accent); font-style: normal; }
 .dialog-guide { width: min(560px, 100% - 30px); }
 .dialog-mode { width: min(420px, 100% - 30px); }
 .mode-guide-cover { position: relative; display: block; overflow: hidden; border-radius: 12px; aspect-ratio: 2.5; }
-.mode-guide-basics, .mode-guide-rules { display: grid; gap: 11px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 15.5px; line-height: 1.5; word-break: keep-all; }
-.mode-guide-basics { font-size: 17px; font-weight: 600; }
-.mode-guide-basics strong, .mode-guide-rules strong, .guide-modes li strong { color: var(--ink); font-weight: 850; background: linear-gradient(transparent 62%, #f6d98f 62%); }
-/* 붉은색은 게임이 끝나는 위험에만 쓴다. */
-.mode-guide-basics .rule-danger, .mode-guide-rules .rule-danger, .guide-modes li .rule-danger { color: var(--accent); background: none; }
-.mode-guide-rules small, .guide-modes li small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.mode-guide-basics + .mode-guide-rules { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-/* 규칙이 길어 스크롤이 생겨도 버튼은 늘 보인다. */
-.mode-guide-confirm { position: sticky; bottom: 14px; margin-top: 18px; }
 .guide-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; background: #f4ecdd; }
 .guide-tabs button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
 .guide-tabs button[aria-pressed="true"] { background: #fffdf7; color: var(--ink); box-shadow: 0 1px 4px #4837232b; }
@@ -660,8 +651,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .guide-modes details[open] summary svg { rotate: 180deg; }
 .guide-cover { position: relative; flex: none; width: 60px; overflow: hidden; border-radius: 8px; aspect-ratio: 3 / 2; }
 .guide-capacity { color: var(--muted); font-size: 12px; font-weight: 700; }
-.guide-modes ul { margin: 0; padding: 2px 16px 14px; list-style: none; color: #5b4b40; font-size: 13.5px; line-height: 1.55; word-break: keep-all; }
-.guide-modes li + li { margin-top: 8px; }
+.guide-detail { padding: 6px 14px 16px; }
 .catalog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .help-note { color: var(--muted); margin-top: 16px; padding: 9px 12px; background: #f6eadb; border-radius: 10px; font-size: 13px; line-height: 1.5; }
 .form-error { font-size: 13px; color: var(--accent-dark); line-height: 1.45; }

@@ -2,7 +2,7 @@
 // React 화면(ArcadeGame.jsx)과 Node 테스트가 같은 런타임으로 게임을 돌린다.
 //
 // 게임 정의가 지킬 약속
-//   id, name, icon, color, cat, detail, rules    목록과 게임 방법에 쓰는 정보
+//   id, name, icon, color, cat, detail, guide    목록과 게임 방법에 쓰는 정보
 //   seconds                                       기본 제한시간(초)
 //   maxScore                                      제한시간 안에 낼 수 있는 최고 점수. 서버 랭킹 검증에 쓴다.
 //   drag                                          true면 누른 채 끄는 동안에도 tap 입력을 계속 받는다.

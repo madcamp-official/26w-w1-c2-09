@@ -22,10 +22,20 @@ export default {
   id: 'simon', name: '냥냥 따라하기', icon: '🐾', color: '#ef9a6b', cat: 'mochi', seconds: 30, maxScore: 1000,
   questGoals: [80, 110, 140, 170],
   detail: '반짝이는 발바닥 순서를 기억했다가 똑같이 눌러요.',
-  rules: [
-    { keyboard: '반짝인 순서대로 발바닥을 *클릭*하거나 *방향키*로 눌러요.', touch: '반짝인 순서대로 발바닥을 *눌러요*.' },
-    '순서를 다 맞히면 *길이×10점*을 받고 순서가 하나 길어져요. 틀리면 하나 짧아져요.',
-  ],
+  guide: {
+    line: '반짝반짝 발바닥! 순서를 외워서 그대로 따라 하기',
+    score: [
+      { art: '🐾', big: '×10', text: '발바닥 개수만큼' },
+    ],
+    keys: [
+      { act: '따라 누르기', keyboard: ['클릭', '←', '↑', '↓', '→'], touch: ['발바닥 누르기'] },
+    ],
+    how: [
+      ['잘 보고 따라 하기', '반짝임이 끝나면 같은 순서로 눌러요. 4개를 다 맞히면 40점!'],
+      ['맞히면 길어져요', '순서가 하나씩 늘어나요. 틀리면 하나 짧아져요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, length: START_LENGTH, rounds: 0, flash: null, feedback: null };
     newRound(state, rng);

@@ -74,13 +74,13 @@ internal sealed class SkytrailRoute
 
         var summit = Steps[^1] + Vector3.forward * 1.75f;
         Gate = Group(root, "결승점", summit);
-        Cylinder(Gate, "바닥", Vector3.up * .13f, new Vector3(1.85f, .13f, 1.85f), DarkStone);
-        Cylinder(Gate, "받침", Vector3.up * .28f, new Vector3(1.2f, .1f, 1.2f), LightStone);
+        BlockRound(Cylinder(Gate, "바닥", Vector3.up * .07f, new Vector3(1.85f, .07f, 1.85f), DarkStone));
+        BlockRound(Cylinder(Gate, "받침", Vector3.up * .19f, new Vector3(1.2f, .07f, 1.2f), LightStone));
         for (int i = 0; i < 4; i++)
         {
             float angle = i * Mathf.PI / 2 + Mathf.PI / 4;
             var position = new Vector3(Mathf.Cos(angle) * .88f, .74f, Mathf.Sin(angle) * .88f);
-            var fin = Box(Gate, "봉화 날개", position, new Vector3(.19f, .94f, .33f), LightStone);
+            var fin = Block(Box(Gate, "봉화 날개", position, new Vector3(.19f, .94f, .33f), LightStone));
             fin.localRotation = Quaternion.Euler(0, i * 90 + 45, -15);
         }
         Beacon = Relic("완주 깃발", summit + Vector3.up * 1.23f, Gold, .7f);
@@ -93,7 +93,7 @@ internal sealed class SkytrailRoute
         foreach (var position in positions)
         {
             Box(root, "달조각 샛길", position - Vector3.up * .21f, new Vector3(1.5f, .42f, 1.63f), 0x649286u, true);
-            Box(root, "샛길 석재", position - Vector3.up * .59f, new Vector3(1.27f, .40f, 1.38f), DarkStone);
+            Block(Box(root, "샛길 석재", position - Vector3.up * .59f, new Vector3(1.27f, .40f, 1.38f), DarkStone));
             Part(root, "길꽃", PrimitiveType.Sphere, position + new Vector3(-.47f, .14f, 0), Vector3.one * .18f, 0xC8BCF8u);
         }
         MoonShard = Relic("숨은 츄르", positions[1] + Vector3.up * .59f, 0xC4ADEEu, .63f);
@@ -157,14 +157,14 @@ internal sealed class SkytrailRoute
         int zone = index < 5 ? 0 : index < 10 ? 1 : 2;
         uint turf = zone == 0 ? 0x76A263u : zone == 1 ? 0x80A084u : 0xB8AD73u;
         Box(platform, "충돌 바닥", Vector3.down * .23f, new Vector3(span.x, .46f, span.y), turf, true);
-        Box(platform, "석재 테두리", Vector3.down * .52f, new Vector3(span.x, .32f, span.y), 0x98694Eu);
+        Block(Box(platform, "석재 테두리", Vector3.down * .52f, new Vector3(span.x, .32f, span.y), 0x98694Eu));
         for (int i = 0; i < 4; i++)
         {
             float depth = 1.1f + (i % 3) * .54f;
-            Box(platform, "절벽 돌 블록",
+            Block(Box(platform, "절벽 돌 블록",
                 new Vector3((i - 1.5f) * span.x * .245f, -.68f - depth / 2, 0),
                 new Vector3(span.x * .245f, depth, span.y * (.60f + .07f * (i % 3))),
-                i % 2 == 0 ? Stone : DarkStone);
+                i % 2 == 0 ? Stone : DarkStone));
         }
 
         int tiles = Mathf.FloorToInt(span.x / .63f);
@@ -207,8 +207,9 @@ internal sealed class SkytrailRoute
     private void MakeShrine(Vector3 location, int index)
     {
         var shrine = Group(root, $"간식 쉼터 {index + 1}", location);
-        Cylinder(shrine, "표식 받침", new Vector3(-1.7f, .10f, .2f), new Vector3(1.36f, .10f, 1.36f), LightStone);
-        Cylinder(shrine, "안쪽 원", new Vector3(-1.7f, .21f, .2f), new Vector3(.94f, .03f, .94f), 0x568D82u);
+        // 점프하지 않고도 걸어 올라설 수 있는 높이로 둔다.
+        BlockRound(Cylinder(shrine, "표식 받침", new Vector3(-1.7f, .07f, .2f), new Vector3(1.36f, .07f, 1.36f), LightStone));
+        Cylinder(shrine, "안쪽 원", new Vector3(-1.7f, .13f, .2f), new Vector3(.94f, .02f, .94f), 0x568D82u);
         for (int side = -1; side <= 1; side += 2)
         {
             var column = Group(shrine, "유적 기둥", new Vector3(side * 2.5f, 0, 1.45f));

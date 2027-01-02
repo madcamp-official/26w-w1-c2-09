@@ -22,11 +22,22 @@ export default {
   id: 'colors', name: '색깔 냥', icon: '🎨', color: '#e58fb5', cat: 'mochi', seconds: 30, maxScore: 3000,
   questGoals: [150, 210, 270, 330],
   detail: "'글자!'면 글자 뜻의 색, '색깔!'이면 글자가 칠해진 색을 골라요.",
-  rules: [
-    '위에 *글자!*가 뜨면 글자 *뜻*과 같은 색, *색깔!*이 뜨면 글자가 *칠해진 색*을 골라요.',
-    { keyboard: '색 공을 *클릭*하거나 숫자 *1~3*을 눌러 골라요.', touch: '색 공을 *눌러* 골라요.' },
-    '맞히면 *10점*에 연속 보너스가 붙어요(최대 +10). 틀리면 *5점*이 줄어요.',
-  ],
+  guide: {
+    line: '빨강이라고 써 있는데 파란색? 헷갈리면 지는 거예요',
+    score: [
+      { art: '🎨', big: '+10', text: '맞히면' },
+      { art: '🔥', big: '+20', text: '연속으로 맞히면 최대' },
+      { art: '🙀', big: '-5', text: '틀리면', bad: true },
+    ],
+    keys: [
+      { act: '고르기', keyboard: ['클릭', '1~3'], touch: ['색 공 누르기'] },
+    ],
+    how: [
+      ['글자!가 뜨면', '글자가 뜻하는 색을 골라요.'],
+      ['색깔!이 뜨면', '글자가 칠해진 색을 골라요. 글자는 읽지 마세요!'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, streak: 0, cooldown: 0, flash: null };
     newWord(state, rng);

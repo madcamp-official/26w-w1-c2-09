@@ -10,10 +10,22 @@ export default {
   id: 'lanes', name: '오이 피하기', icon: '🙀', color: '#8fc27a', cat: 'siamese', seconds: 30, maxScore: 1800,
   questGoals: [150, 200, 250, 300],
   detail: '세 줄로 떨어지는 오이를 좌우로 피하고, 생선은 받아 먹어요. 갈수록 빨라져요!',
-  rules: [
-    { keyboard: '*←/→* 또는 *A/D*로 줄을 바꾸거나, 가고 싶은 줄을 *클릭*해요.', touch: '가고 싶은 줄을 *눌러요*.' },
-    '피한 오이마다 *5점*, 받은 생선은 *15점*이에요. 오이에 맞으면 *10점*이 줄어요. *시간이 지날수록 빨리 떨어져요*.',
-  ],
+  guide: {
+    line: '오이 비가 내린다! 요리조리 피하고 생선은 냠냠',
+    score: [
+      { art: '🥒', big: '+5', text: '오이를 피하면' },
+      { art: '🐟', big: '+15', text: '생선을 받으면' },
+      { art: '🙀', big: '-10', text: '오이에 맞으면', bad: true },
+    ],
+    keys: [
+      { act: '줄 바꾸기', keyboard: ['←', '→', '클릭'], touch: ['줄 누르기'] },
+    ],
+    how: [
+      ['세 줄 사이로', '오이가 없는 줄로 쏙! 생선이 오는 줄로는 달려가세요.'],
+      ['점점 빨라져요', '시간이 지날수록 더 빨리 떨어져요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     return { score: 0, pace, lane: 1, items: [], spawn: 0.6, blink: 0, dodged: 0, pop: null, time: 0 };
   },

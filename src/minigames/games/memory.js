@@ -19,10 +19,22 @@ export default {
   id: 'memory', name: '고양이 짝 맞추기', icon: '🃏', color: '#b48fd8', cat: 'siamese', seconds: 30, maxScore: 2400,
   questGoals: [90, 120, 150, 180],
   detail: '뒤집힌 카드 두 장을 골라 같은 고양이를 찾아요. 판을 다 맞추면 보너스!',
-  rules: [
-    { keyboard: '카드를 *클릭*하거나 방향키로 고르고 *Space*로 뒤집어요.', touch: '카드를 *눌러* 뒤집어요.' },
-    '짝을 맞추면 *15점*, 한 판을 다 맞추면 *30점*을 더 받고 새 판이 나와요.',
-  ],
+  guide: {
+    line: '아까 그 고양이 어디 있었지? 똑같은 얼굴 찾기',
+    score: [
+      { art: '😺', big: '+15', text: '짝을 맞추면' },
+      { art: '🃏', big: '+30', text: '한 판을 다 맞추면' },
+    ],
+    keys: [
+      { act: '뒤집기', keyboard: ['클릭', 'Space'], touch: ['카드 누르기'] },
+      { act: '카드 고르기', keyboard: ['←', '↑', '↓', '→'] },
+    ],
+    how: [
+      ['짝 찾기', '카드 두 장을 뒤집어 같은 고양이를 찾아요. 다르면 다시 뒤집히니 자리를 기억하세요.'],
+      ['다 맞추면', '보너스를 받고 바로 새 판이 깔려요.'],
+    ],
+    end: [['30초 끝!', '점수가 높을수록 랭킹도 쑥쑥 올라가요.']],
+  },
   init(rng, { pace }) {
     const state = { score: 0, pace, cursor: 0, cooldown: 0, hide: 0, boards: 0, pairs: 0 };
     deal(state, rng);
