@@ -17,7 +17,7 @@ public sealed partial class SkytrailGame
     internal int RangeScore => rangeScore;
     internal int RangeGoal => world.Targets.Length;
     internal int DartsLeft => trainingDarts + Wallet.arrows;
-    internal bool CanThrowDart => rangeActive && !AdventureBlocksInput && !dartFlying && DartsLeft > 0 && rangeScore < RangeGoal;
+    internal bool CanThrowDart => rangeActive && !AdventureBlocksInput && !ShopOpen && !dartFlying && DartsLeft > 0 && rangeScore < RangeGoal;
     private Quaternion DartView => Quaternion.Euler(dartPitch, dartYaw, 0);
 
     private Transform MakeDart()

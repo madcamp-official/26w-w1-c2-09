@@ -33,8 +33,9 @@ public sealed partial class SkytrailGame
         public Loot loot;
     }
 
-    private const float PickupRadius = 1.1f;
-    private const float PickupRetry = 2;
+    private const float PickupRadius = 1.3f;
+    // 서버가 아직 가까이 온 위치를 받지 못해 거절하면 금방 다시 시도한다.
+    private const float PickupRetry = .4f;
     private readonly Dictionary<string, DroppedBundle> bundleData = new();
     private readonly Dictionary<string, Transform> bundles = new();
     private readonly Dictionary<string, float> pendingPickups = new();
@@ -42,6 +43,7 @@ public sealed partial class SkytrailGame
     private readonly List<string> departedBundles = new();
 
     internal string DroppedSummary { get; private set; }
+    private Vector3 lastDryPosition;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkDrop(string payload);
@@ -79,7 +81,9 @@ public sealed partial class SkytrailGame
         Wallet.bow = Wallet.blessing = Wallet.blessingActive = false;
         RefreshEquipment();
         DroppedSummary = Describe(loot);
+        // 물에 빠지거나 떨어져 쓰러지면 주울 수 있도록 마지막으로 밟은 마른 땅에 떨어뜨린다.
         var p = CatPosition;
+        if (SkytrailTerrain.TouchesWater(p, out _) || p.y < -.5f) p = lastDryPosition;
         var bundle = new DroppedBundle { id = Guid.NewGuid().ToString(), x = p.x, y = p.y, z = p.z, loot = loot };
 #if UNITY_WEBGL && !UNITY_EDITOR
         MochiParkDrop(JsonUtility.ToJson(bundle));

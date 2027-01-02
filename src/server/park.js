@@ -11,7 +11,8 @@ const NEAR_DISTANCE = 3.65;
 const NEAR_HEIGHT = 1.35;
 // 쓰러진 고양이가 떨어뜨린 꾸러미는 누군가 주울 때까지 마을에 남는다.
 const MAX_DROPS = 64;
-const PICKUP_DISTANCE = 1.6;
+// 위치 동기화가 한 번 늦어도 지나가며 주울 수 있게 여유를 둔다.
+const PICKUP_DISTANCE = 3;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const count = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
 

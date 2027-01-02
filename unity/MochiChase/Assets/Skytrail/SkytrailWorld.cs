@@ -163,9 +163,8 @@ internal sealed class SkytrailWorld
     {
         for (int i = 1; i < Regions.Length; i++)
         {
-            bool cleared = wallet.Cleared(i);
-            if (ClearFlags[i]) ClearFlags[i].gameObject.SetActive(cleared);
-            if (Markers[i]) Markers[i].gameObject.SetActive(!cleared);
+            if (ClearFlags[i]) ClearFlags[i].gameObject.SetActive(wallet.Cleared(i));
+            if (Markers[i]) Markers[i].gameObject.SetActive(wallet.RetryWait(i) == 0);
         }
     }
 
