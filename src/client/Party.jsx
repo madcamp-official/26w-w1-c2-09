@@ -13,6 +13,7 @@ import { GameIntro } from './GameIntro.jsx';
 import { StandoffControls, StandoffEffects, StandoffGauge, standoffHint } from './StandoffPanel.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { PartyChaseArena } from './MochiChase.jsx';
+import { ControlHint } from './GuideSheet.jsx';
 import { PartyRaceArena } from './PartyRace.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
 import handAsset from '../assets/hand-back.webp';
@@ -454,7 +455,7 @@ function PettingArena({ room, me, sendInput, command, connected }) {
           </span>;
         })}
         {standoff && <StandoffEffects room={room} role={self?.role} petting={self?.touching} />}
-        {room.phase === 'countdown' && <div className="party-countdown" aria-live="polite">{Math.max(1, Math.ceil(room.startedInMs / 1_000))}</div>}
+        {room.phase === 'countdown' && <div className="party-countdown"><span aria-live="polite">{Math.max(1, Math.ceil(room.startedInMs / 1_000))}</span>{room.mode === 'duel' && <ControlHint modeId="duel" />}</div>}
         <span className="party-hint">
           {standoff && self ? standoffHint(room, self.role)
             : escaping ? '발자국을 길게 눌러 탈출하세요!'

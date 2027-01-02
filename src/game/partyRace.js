@@ -1,9 +1,10 @@
 // 두 사람이 같은 순서로 나오는 미니게임을 각자 하고 점수를 겨룬다. 게임은 각자 화면에서 돌고 서버는 점수만 받는다.
 import { CHURU_NEXT_MS, CHURU_START_MS, fewestTreats } from './churu.js';
 import { findSoloMode } from './modes.js';
-import { COUNTDOWN_MS } from './party.js';
 import { WATER_START_MS, waterScore } from './water.js';
 
+// 조작 안내를 읽을 수 있게 다른 대결보다 조금 길게 센다.
+const COUNTDOWN_MS = 5_000;
 // 그림을 늦게 받았거나 느린 기기에서 끝까지 하기를 기다려 주는 시간
 const GRACE_MS = 6_000;
 // 점수를 보낸 시각과 서버 시각이 조금 어긋나도 받아 준다.

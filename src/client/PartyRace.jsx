@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { findPartyMode, findSoloMode } from '../game/modes.js';
 import { seededRandom } from '../game/partyRace.js';
 import { ChuruCatch } from './ChuruCatch.jsx';
+import { ControlHint } from './GuideSheet.jsx';
 import { ArcadeGame } from './ArcadeGame.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { findBackground } from './backgrounds.js';
@@ -52,7 +53,7 @@ export function PartyRaceArena({ room, me, sendInput, connected }) {
         paused={countdown || room.paused || finished}
         onScore={(next) => { score.current = next; setShown(next); }}
         onFinish={(result) => { score.current = result.score; setShown(result.score); setFinished(true); }}>
-        {countdown && <div className="party-countdown" aria-live="polite">{Math.max(1, Math.ceil(room.startedInMs / 1_000))}</div>}
+        {countdown && <div className="party-countdown"><span aria-live="polite">{Math.max(1, Math.ceil(room.startedInMs / 1_000))}</span><ControlHint modeId={mode.id} /></div>}
         {finished && <div className="party-countdown race-waiting" role="status">{myScore}점! 상대를 기다리고 있어요</div>}
       </Game>
     </div>

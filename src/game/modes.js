@@ -13,7 +13,7 @@ export const SOLO_MODES = [
   { id: 'hearts', name: '세 목숨', group: 'petting', tab: '세 목숨', cat: 'siamese', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },
   // 미니게임 런타임으로 도는 게임들. src/minigames/index.js에서 늘린다.
   ...ARCADE_SOLO_MODES,
-  { id: 'skytrail', name: '쓰담쓰담 마을', cat: 'mochi', detail: '블록 마을을 돌아다니며 모찌의 구름길과 함께하기 퀘스트를 골라요.', direct: true },
+  { id: 'skytrail', name: '모찌나가요', cat: 'mochi', detail: '블록 마을을 돌아다니며 모찌의 구름길과 함께하기 퀘스트를 골라요.', direct: true },
   { id: 'chase', name: '모찌 술래잡기', cat: 'mochi', detail: '3인칭 거실에서 모찌를 따라가며 60초 동안 점수를 모아요.', direct: true },
 ];
 
@@ -41,7 +41,7 @@ export const PARTY_MODES = [
     min: 2, max: 2, seconds: 30, race: 'water-timed', ranked: false },
 ];
 
-// 쓰담쓰담 마을 대결방에서만 하는 모드. 함께하기 목록과 랭킹에는 나오지 않는다.
+// 모찌나가요 마을 대결방에서만 하는 모드. 함께하기 목록과 랭킹에는 나오지 않는다.
 const PARK_MODES = [
   { id: 'shared', name: '한 손 두 집사', cat: 'gray', detail: '한 사람은 손을 움직이고 다른 사람은 눌러요. 함께 120점을 모으세요.',
     min: 2, max: 2, seconds: 40, teamGoal: 120, parkOnly: true },

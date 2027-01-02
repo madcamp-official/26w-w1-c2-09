@@ -158,7 +158,7 @@ internal sealed partial class SkytrailHud
     private void DrawAtlas(Rect area)
     {
         float x = area.x + 21;
-        Label(new Rect(x, area.y + 13, area.width - 112, 34), "쓰담쓰담 마을 지도", 23, Paper, true);
+        Label(new Rect(x, area.y + 13, area.width - 112, 34), "모찌나가요 지도", 23, Paper, true);
         Label(new Rect(x, area.y + 47, area.width - 40, 21),
             $"현재  {SkytrailWorld.Regions[game.CurrentRegion].Name}  ·  방문한 지역으로 바로 이동", 14, Mist);
         if (Button(new Rect(area.xMax - 244, area.y + 15, 146, 28), game.ShowMapCats ? "다른 고양이 켜짐" : "다른 고양이 꺼짐", game.ShowMapCats))

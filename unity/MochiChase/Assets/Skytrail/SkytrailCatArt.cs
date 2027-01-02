@@ -22,7 +22,7 @@ internal static class SkytrailCatArt
     }
 
     private static readonly Look[] Looks = {
-        // 치즈태비
+        // 코리안 숏헤어: 치즈 무늬
         new() { Coat = 0xEDA45A, Chin = 0xFBE4BE, Ears = 0xD58744, Points = 0xE19A55, Marking = 0xB35F26, Iris = 0xD2AA58,
             Paws = 0xFBE4BE, Tail = 0xEDA45A, Tabby = true },
         // 샴: 마른 몸과 긴 다리, 큰 귀
@@ -46,7 +46,7 @@ internal static class SkytrailCatArt
         new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Iris = 0xA3BE62,
             Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
             Body = new(.58f, .49f, .80f), Head = new(.56f, .50f, .49f), LegWidth = 1.06f },
-        // 흰 고양이
+        // 터키시 앙고라
         new() { Coat = 0xFDFCF9, Chin = 0xFFFFFF, Ears = 0xFAF7F3, Points = 0xFDFCF9, Marking = 0xFDFCF9, Iris = 0xE5B23C,
             Paws = 0xFFFFFF, Tail = 0xFDFCF9, InnerEar = 0xF3B5B0, Nose = 0xE79A9A,
             Body = new(.53f, .46f, .79f), Ear = new(.172f, .250f) },

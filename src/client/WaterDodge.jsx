@@ -56,6 +56,8 @@ export function WaterDodge({ character, background, mode, onFinish, onScore, chi
   const keys = useRef(new Set());
   const pad = useRef({ x: 0, y: 0 });
   const destination = useRef(null);
+  // 누른 채 끌고 있는 포인터. 고양이가 계속 따라온다.
+  const dragging = useRef(null);
   // 조이스틱을 잡은 손가락과 가운데 위치
   const stick = useRef(null);
   const padElement = useRef(null);
@@ -71,6 +73,7 @@ export function WaterDodge({ character, background, mode, onFinish, onScore, chi
     }
     keys.current.clear();
     destination.current = null;
+    dragging.current = null;
     if (stick.current) releaseStick({ pointerId: stick.current.id, currentTarget: padElement.current });
   }, [paused]);
 
@@ -203,6 +206,10 @@ export function WaterDodge({ character, background, mode, onFinish, onScore, chi
     delete event.currentTarget.dataset.held;
   }
 
+  function endDrag(event) {
+    if (dragging.current === event.pointerId) dragging.current = null;
+  }
+
   const { score, stage, seconds, frame, angle, hit, soaked, over } = status;
   return (
     <section className="game-cabinet water-cabinet" aria-labelledby="water-title">
@@ -215,12 +222,18 @@ export function WaterDodge({ character, background, mode, onFinish, onScore, chi
         </dl>
       </header>
       <div className="scene churu-scene water-scene" ref={scene} tabIndex={0}
-        aria-label="물 피하기 경기장. 바닥 클릭 또는 방향키로 고양이를 움직이세요."
+        aria-label="물 피하기 경기장. 바닥을 누르거나 누른 채 끌어서, 또는 방향키로 고양이를 움직이세요."
         onPointerDown={(event) => {
           if (event.button !== 0 || over || event.target.closest('button, [data-water-stick], [role="dialog"]')) return;
           scene.current.focus({ preventScroll: true });
           destination.current = catPoint(scene.current, event);
-        }}>
+          dragging.current = event.pointerId;
+          scene.current.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (dragging.current === event.pointerId && !over) destination.current = catPoint(scene.current, event);
+        }}
+        onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
         <img src={background.image} className="scene-background" alt="" draggable="false" />
         <div className="scene-vignette" />
         <span ref={sprite} className={`churu-cat water-cat ${frame !== null && !hit ? 'cat-target--walking' : ''} ${hit ? 'water-cat--hit' : soaked ? 'water-cat--soaked' : ''}`}
@@ -243,7 +256,7 @@ export function WaterDodge({ character, background, mode, onFinish, onScore, chi
           <span className="game-hint" role="status"><Droplets size={16} aria-hidden="true" />젖어서 점수가 멈췄어요</span>
         </div>}
         {!over && !soaked && <div className="scene-action churu-action" style={{ '--hint-delay': `${WATER_START_MS + 2_500}ms` }}>
-          <span className="game-hint water-hint"><PawPrint size={16} aria-hidden="true" />클릭이나 방향키로 이동해 물방울을 피하세요!</span>
+          <span className="game-hint water-hint"><PawPrint size={16} aria-hidden="true" />누르거나 끌어서 물방울을 피하세요!</span>
         </div>}
         {children}
       </div>

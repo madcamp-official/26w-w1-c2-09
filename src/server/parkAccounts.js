@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { withoutSuffix } from '../game/villageName.js';
 
 const derive = promisify(scrypt);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -57,7 +58,7 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
   }
 
   api.post('/api/park/access', async (req, res) => {
-    const nickname = normalizeNickname(req.body?.nickname);
+    let nickname = normalizeNickname(req.body?.nickname);
     const { pin, action } = req.body ?? {};
     if (!nickname || typeof pin !== 'string' || !/^[0-9]{4}$/.test(pin) || !['register', 'login'].includes(action)) {
       return res.status(400).json({ message: '닉네임과 숫자 네 자리 확인번호를 입력해 주세요.' });
@@ -74,6 +75,10 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
     }
     if (ip.count >= 24) return limited(res);
     ip.count += 1;
+
+    // 미니모찌라고 입력해도 미니 집사로 이어 준다. 미니모찌로 등록한 집사가 이미 있으면 그대로 둔다.
+    const short = withoutSuffix(nickname);
+    if (short !== nickname && !(await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', nickname.toLowerCase())).length) nickname = short;
 
     // 확인번호가 다르면 같은 닉네임도 따로 등록할 수 있다. 줄바꿈은 닉네임에 쓸 수 없어 다른 닉네임의 열쇠와 겹치지 않는다.
     const base = nickname.toLowerCase();
@@ -123,8 +128,8 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
       return action === 'register'
         ? res.status(409).json({ message: '이 닉네임은 더 등록할 수 없어요. 다른 닉네임을 골라 주세요.' })
         : res.status(401).json({ message: accounts.length
-          ? '확인번호가 달라요. 새 집사 등록을 누르면 이 번호로 새로 시작해요.'
-          : '처음 쓰는 닉네임이에요. 새 집사 등록을 먼저 눌러 주세요.' });
+          ? '확인번호가 달라요. 새 모찌 등록을 누르면 이 번호로 새로 시작해요.'
+          : '처음 쓰는 닉네임이에요. 새 모찌 등록을 먼저 눌러 주세요.' });
     }
     if (account.id !== accounts[0].id) await db.run('UPDATE park_accounts SET login_tries = 0, login_until = 0 WHERE id = ?', accounts[0].id);
     await db.run('UPDATE park_accounts SET session_id = ?, login_tries = 0, login_until = 0 WHERE id = ?', token, account.id);

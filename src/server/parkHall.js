@@ -1,3 +1,4 @@
+import { villageName } from '../game/villageName.js';
 import { REGION_MASK } from './parkAccounts.js';
 
 const PAGE_SIZE = 20;
@@ -35,7 +36,7 @@ export function createParkHall(db) {
       );
       return {
         entries: rows.slice(0, PAGE_SIZE).map((row) => ({
-          name: row.nickname, costume: row.costume, mine: row.playerId === playerId,
+          name: villageName(row.nickname), costume: row.costume, mine: row.playerId === playerId,
         })),
         hasNext: rows.length > PAGE_SIZE,
       };

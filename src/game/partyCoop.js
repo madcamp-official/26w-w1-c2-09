@@ -1,4 +1,4 @@
-// 쓰담쓰담 마을의 한 손 두 집사. 한 사람은 손을 옮기고 다른 사람은 누른다.
+// 모찌나가요 마을의 한 손 두 집사. 한 사람은 손을 옮기고 다른 사람은 누른다.
 export function makeShared() {
   return { aim: { x: 0.5, y: 0.62 }, pressAt: null, waitForRelease: false, touching: false, lives: 3, score: 0, heldMs: 0, lastTouch: null };
 }

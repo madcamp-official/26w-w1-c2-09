@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PARK_TALK } from '../game/parkTalk.js';
+import { villageName } from '../game/villageName.js';
 
 const MAX_VISITORS = 48;
 const VISITOR_TIMEOUT = 12_000;
@@ -63,7 +64,7 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     if (prior) visitors.delete(prior.token);
     const visitor = {
       token: randomUUID(), id: randomUUID(), seen: performance.now(), checkedAt: performance.now(),
-      name: account.nickname, playerId: account.id, accountToken,
+      name: villageName(account.nickname), playerId: account.id, accountToken,
       greetings: [], nextGreeting: 0, talk: null, nextTalk: 0, nextAttack: 0, availableAt: null, inQuest: true, health: 0,
       position: { x: 0, y: .08, z: -.8, yaw: 0, coat: 0 },
     };
