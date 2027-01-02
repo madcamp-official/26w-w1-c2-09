@@ -2,6 +2,7 @@ import { villageName } from '../game/villageName.js';
 import { SOLO_MODES, modesInGroup } from '../game/modes.js';
 import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
+import { CatTurntable } from './CatTurntable.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { findParkCat, parkCats } from './parkCats.js';
@@ -56,7 +57,7 @@ export function StartScreen({
   const park = mode.id === 'skytrail';
   return (
     <GameIntro mode={mode} face={park ? '>o<' : undefined} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
-      catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
+      catView={village && <CatTurntable key={village.id} image={village.image} turn={village.turn} name={village.breed} />} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
       panel={park ? '고양이 집사들의 블록 마을' : undefined}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();

@@ -19,7 +19,7 @@ internal static class SkytrailCatArt
         internal Vector2 Ear = new(.174f, .236f);
         internal float EarSpread = .176f, EarTilt = 19, EyeSize = 1, LegLength = .06f, LegWidth = 1;
         internal float FaceDepth;
-        internal bool Tabby, Calico, LongHair, FoldedEars, BobTail;
+        internal bool Tabby, Calico, LongHair, FoldedEars;
         internal FurPattern Mask = FurPattern.Solid;
     }
 
@@ -39,9 +39,9 @@ internal static class SkytrailCatArt
         new() { Coat = 0xF3E9DB, Chin = 0xFFFBF4, Ears = 0x7D6358, Points = 0x8B7165, Marking = 0x8B7165, Iris = 0x5AA2E0,
             Paws = 0xFFFBF4, Tail = 0x84695D, InnerEar = 0xC99A8E, Nose = 0xD08D8C, Mask = FurPattern.RagdollMask, LongHair = true,
             Body = new(.60f, .50f, .86f), Head = new(.56f, .50f, .49f), Ear = new(.172f, .215f), EyeSize = 1.06f },
-        // 삼색냥이(재패니즈 밥테일): 흰 바탕에 주황·검정 얼룩, 양쪽 다른 귀 색, 짧고 동그란 꼬리
+        // 삼색냥이: 흰 바탕에 주황·검정 얼룩, 양쪽 다른 귀 색
         new() { Coat = 0xFFFAF1, Chin = 0xFFFFFF, Ears = 0xE58F3C, OtherEar = 0x3A3331, Points = 0xFFFAF1, Marking = 0xE58F3C, Iris = 0xB7BE55,
-            Paws = 0xFFFFFF, Tail = 0xFFFAF1, Nose = 0xDD8F8C, Calico = true, BobTail = true },
+            Paws = 0xFFFFFF, Tail = 0xFFFAF1, Nose = 0xDD8F8C, Calico = true },
         // 고등어냥이(아메리칸 숏헤어): 은색 바탕에 검은 줄무늬, 넓은 가슴
         new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Iris = 0xA3BE62,
             Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
@@ -105,13 +105,6 @@ internal static class SkytrailCatArt
         }
 
         var tail = Group(upper, "꼬리 관절", new Vector3(0, .342f, -.341f));
-        if (look.BobTail)
-        {
-            // 토끼 꼬리처럼 짧고 동그란 방울 꼬리
-            Piece(tail, "방울 꼬리", detail, new Vector3(0, .050f, -.075f), new Vector3(.175f, .185f, .185f), look.Tail,
-                look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking);
-            return tail;
-        }
         Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
             look.Tabby ? FurPattern.TabbyTail : look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking);
         return tail;

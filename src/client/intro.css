@@ -136,6 +136,15 @@
 .park-hint { margin: -2px 0 0; color: #f4e8d6a6; font-size: 13px; line-height: 1.45; text-align: center; word-break: keep-all; }
 
 .game-intro--panel .intro-cat { align-self: center; width: min(86%, 560px); animation: intro-cat-idle 3.6s ease-in-out infinite; }
+/* 끌어서 돌려 보는 고양이. 칸 안에 들어가는 가장 큰 정사각형에 그림을 맞추고, 돌린 그림은 옆으로 삐져나온 꼬리까지 담아 더 넓다. */
+.cat-turntable { position: relative; aspect-ratio: 1; container-type: size; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cat-turntable:active { cursor: grabbing; }
+.cat-turntable:focus-visible { border-radius: 24px; outline: 3px solid #ffd68a; outline-offset: -3px; }
+.cat-turntable-box { position: absolute; bottom: 0; left: 50%; width: min(100cqw, 100cqh); aspect-ratio: 1; translate: -50% 0; pointer-events: none; }
+.cat-turntable-box img { display: block; width: 100%; height: 100%; }
+.cat-turntable-box canvas { position: absolute; top: -.65%; left: -47.26%; width: 196.92%; max-width: none; height: 115.58%; }
+.cat-turntable-box [hidden] { display: none; }
+.cat-turntable-hint { position: absolute; bottom: 0; left: 50%; display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px; border-radius: 999px; background: #1d120cb3; color: #fff4dc; font-size: 13px; font-weight: 700; white-space: nowrap; translate: -50% 0; pointer-events: none; }
 @keyframes intro-cat-idle { 50% { translate: 0 -8px; scale: 1.012; } }
 @media (prefers-reduced-motion: reduce) { .game-intro--panel .intro-cat { animation: none; } }
 

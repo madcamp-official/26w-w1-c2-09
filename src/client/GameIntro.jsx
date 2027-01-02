@@ -9,7 +9,7 @@ import './intro.css';
 
 // 게임을 고르면 열리는 시작 화면. 고른 배경 위에 그 모드의 고양이와 짧은 규칙을 보여주고 setup에서 시작한다.
 // panel을 주면 제목과 setup을 카드 하나로 묶고 그 위에 작은 머리말을 단다(쓰담쓰담 마을 첫 화면).
-export function GameIntro({ mode, title = mode.name, face, catImage, background, onBack, backLabel = '← 게임 목록', busy = false, setup, panel, children }) {
+export function GameIntro({ mode, title = mode.name, face, catImage, catView, background, onBack, backLabel = '← 게임 목록', busy = false, setup, panel, children }) {
   const heading = useRef(null);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export function GameIntro({ mode, title = mode.name, face, catImage, background,
   return (
     <section className={panel ? 'game-intro game-intro--panel' : 'game-intro'} aria-labelledby="intro-title">
       <img className="intro-backdrop" src={findBackground(background).image} alt="" draggable="false" />
-      <img className="intro-cat" src={catImage ?? findCharacter(mode?.cat).turn} alt="" draggable="false" />
+      {catView ?? <img className="intro-cat" src={catImage ?? findCharacter(mode?.cat).turn} alt="" draggable="false" />}
       {panel ? <div className="intro-panel">{titleBlock}{setup}</div> : <>{titleBlock}{setup}</>}
       {children && <div className="intro-records">{children}</div>}
     </section>
