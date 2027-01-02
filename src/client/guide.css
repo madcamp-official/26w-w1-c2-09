@@ -35,6 +35,8 @@
 .control-hint .guide-controls { justify-content: center; }
 .control-hint .guide-controls li { font-size: 15px; }
 .control-hint .control-hint-tools { margin: 0; font: 400 21px/1.3 Jua, 'Apple SD Gothic Neo', sans-serif; }
+.control-hint .control-hint-sub { margin: 0; color: #7a6657; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.guide-controls .guide-sub { opacity: .62; zoom: .82; }
 .quest-ready p.guide-line { font-size: 20px; }
 .quest-ready .control-hint { padding: 16px 20px; border: 2px solid #35271f; border-radius: 14px; background: #fff3c4; }
 .party-countdown:has(.control-hint) { align-content: center; gap: 14px; line-height: 1; }

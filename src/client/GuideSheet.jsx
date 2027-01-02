@@ -78,13 +78,16 @@ export function ControlHint({ modeId }) {
   if (!guide) return null;
   const device = usesTouch() ? 'touch' : 'keyboard';
   const keys = guide.keys.filter((key) => key[device]);
-  const tools = [...new Set(keys.flatMap((key) => key.keyboard ?? []).map(inputName))];
+  const main = keys.filter(({ sub }) => !sub);
+  const extra = keys.filter(({ sub }) => sub);
+  const tools = (list) => [...new Set(list.flatMap((key) => key.keyboard ?? []).map(inputName))].join(' · ');
   return (
     <div className="control-hint">
-      {device === 'keyboard' && <p className="control-hint-tools">{tools.join(' · ')}</p>}
+      {device === 'keyboard' && <p className="control-hint-tools">{tools(main)}</p>}
       <ul className="guide-controls" role="list">
-        {keys.map((key) => <li key={key.act}><Keys keys={key[device]} touch={device === 'touch'} /><span>{key.act}</span></li>)}
+        {main.map((key) => <li key={key.act}><Keys keys={key[device]} touch={device === 'touch'} /><span>{key.act}</span></li>)}
       </ul>
+      {device === 'keyboard' && extra.length > 0 && <p className="control-hint-sub">{tools(extra)}로도 돼요</p>}
     </div>
   );
 }
@@ -123,7 +126,7 @@ export function GuideSheet({ modeId, cover, narrow = false }) {
         <section>
           <h3><span aria-hidden="true">▶</span>{device === 'touch' ? '손가락 조작' : '키보드 · 마우스 조작'}</h3>
           <ul className="guide-controls" role="list">
-            {keys.map((key) => <li key={key.act}><Keys keys={key[device]} touch={device === 'touch'} /><span>{key.act}</span></li>)}
+            {keys.map((key) => <li key={key.act} className={key.sub ? 'guide-sub' : undefined}><Keys keys={key[device]} touch={device === 'touch'} /><span>{key.act}</span></li>)}
           </ul>
         </section>
       </div>

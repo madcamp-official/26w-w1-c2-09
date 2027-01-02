@@ -12,6 +12,7 @@ const { duel, hunt, rescue, standoff, shared } = Object.fromEntries(
 
 // 게임 방법 창에 모드별로 보여줄 내용. 모드를 추가하면 여기에도 같은 id로 적는다. 미니게임은 각 게임 파일의 guide에 적는다.
 // line: 게임을 한마디로, score: 그림과 함께 크게 보여줄 점수, keys: 조작, how: [소제목, 설명], end: 승패나 끝나는 조건.
+// keys의 sub는 없어도 되는 보조 조작이라 작게 보여준다.
 // 기기마다 다른 내용은 { keyboard, touch }로 적는다. 컴퓨터와 휴대폰 중 지금 기기의 내용만 나온다.
 // scoreTitle을 주면 점수 가이드 대신 그 제목을 쓴다. score의 bad는 잃거나 끝나는 것이고, art는 GuideSheet.jsx의 그림 이름이나 이모지다.
 const PET_KEY = { act: '쓰다듬기', keyboard: ['마우스 꾹'], touch: ['손가락 꾹'] };
@@ -27,7 +28,7 @@ const PET_RULES = [
 const TREAT_KEYS = [
   { act: '부르기', keyboard: ['클릭'], touch: ['콕 누르기'] },
   { act: '끌고 가기', keyboard: ['누른 채 끌기'], touch: ['누른 채 끌기'] },
-  { act: '직접 걷기', keyboard: ['←', '↑', '↓', '→'] },
+  { act: '직접 걷기', sub: true, keyboard: ['←', '↑', '↓', '→'] },
 ];
 const TREAT_SCORE = [
   { art: 'churu', big: `+${TREATS.churu.points}`, text: '츄르' },
@@ -35,7 +36,12 @@ const TREAT_SCORE = [
 ];
 const JUNK_ART = { art: '🍫', text: '초콜릿·양파 같은 것', bad: true };
 const SICK = `${SICK_MS / 1_000}초`;
-const WATER_KEYS = [{ act: '도망가기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] }];
+const WATER_KEYS = [
+  { act: '그곳으로 가기', keyboard: ['클릭'] },
+  { act: '따라오게 하기', keyboard: ['누른 채 끌기'] },
+  { act: '도망가기', touch: ['조이스틱'] },
+  { act: '직접 걷기', sub: true, keyboard: ['←', '↑', '↓', '→'] },
+];
 const CHASE_KEYS = [
   { act: '걷기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] },
   { act: '달리기', keyboard: ['Shift'], touch: ['질주 버튼'] },
@@ -225,7 +231,7 @@ export const MODE_GUIDE = {
       { art: 'clock', big: '+10', text: '안 젖은 1초마다' },
       { art: 'water', big: `${WATER_SOAK_MS / 1_000}초`, text: '맞으면 점수 멈춤', bad: true },
     ],
-    keys: [{ act: '도망가기', keyboard: ['←', '↑', '↓', '→', '클릭'], touch: ['조이스틱'] }],
+    keys: WATER_KEYS,
     how: [['각자 화면에서', '사방에서 오는 물방울을 피해요. 맞아도 끝나지 않으니 끝까지 도망가세요!']],
     end: [['30초 뒤 점수가 높으면 승리!', '']],
   },
@@ -312,7 +318,7 @@ export const MODE_SUMMARY = {
   ],
   water: [
     {
-      keyboard: '방향키로 움직여요',
+      keyboard: '누르거나 끌어서 움직여요',
       touch: '조이스틱으로 움직여요',
     },
     '물은 사방에서 와요',
