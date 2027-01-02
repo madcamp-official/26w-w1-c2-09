@@ -43,7 +43,21 @@ internal sealed partial class SkytrailHud
             if (Button(new Rect(social.x + 138, social.y + 3, 83, 27), game.TouchControls ? "인사" : "인사 [F]", false)) game.GreetGuest("wave");
             if (Button(new Rect(social.x + 225, social.y + 3, 83, 27), game.TouchControls ? "하트" : "하트 [G]", false)) game.GreetGuest("heart");
         }
-        if (game.OnCatTower)
+        if (game.RidingCatWheel)
+        {
+            var prompt = new Rect((width - 346) / 2, height - 116, 346, 34);
+            Fill(prompt, Ink);
+            Label(new Rect(prompt.x, prompt.y, 214, prompt.height),
+                game.TouchControls ? "조이스틱을 앞으로 밀어 달리기" : "↑ 또는 W를 눌러 달리기", 15, Paper, true, true);
+            if (Button(new Rect(prompt.x + 217, prompt.y, 129, prompt.height),
+                    game.TouchControls ? "내리기" : "내리기 [Enter]", false)) game.Interact();
+        }
+        else if (game.NearCatWheel)
+        {
+            if (Button(new Rect((width - 264) / 2, height - 116, 264, 34),
+                    game.TouchControls ? "캣휠 타기" : "캣휠 타기 [Enter]", true)) game.Interact();
+        }
+        else if (game.OnCatTower)
         {
             var prompt = new Rect((width - 300) / 2, height - 116, 300, 34);
             Fill(prompt, Ink);

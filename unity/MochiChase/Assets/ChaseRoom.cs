@@ -179,7 +179,6 @@ internal static class ChaseRoom
 
     internal static Transform Part(Transform parent, string name, PrimitiveType shape, Vector3 position, Vector3 size, uint rgb, bool solid = false)
     {
-        if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));
         var part = GameObject.CreatePrimitive(shape);
         part.name = name;
         part.transform.SetParent(parent, false);
@@ -194,13 +193,18 @@ internal static class ChaseRoom
         };
         collider.enabled = solid;
         if (solid) part.layer = ObstacleLayer;
-        var colors = new MaterialPropertyBlock();
-        colors.SetColor("_Color", new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
         if (!part.GetComponent<MeshFilter>().sharedMesh)
             throw new System.InvalidOperationException($"Missing primitive mesh: {shape}");
-        var renderer = part.GetComponent<MeshRenderer>();
+        Paint(part.GetComponent<MeshRenderer>(), rgb);
+        return part.transform;
+    }
+
+    internal static void Paint(MeshRenderer renderer, uint rgb)
+    {
+        if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));
+        var colors = new MaterialPropertyBlock();
+        colors.SetColor("_Color", new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
         renderer.sharedMaterial = prototypeMaterial;
         renderer.SetPropertyBlock(colors);
-        return part.transform;
     }
 }
