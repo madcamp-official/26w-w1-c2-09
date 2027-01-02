@@ -68,6 +68,27 @@ function Keys({ keys, touch }) {
   );
 }
 
+// 조작을 무엇으로 하는지 한마디로 말한다. 노트북에서는 트랙패드로도 클릭한다는 것을 알려 준다.
+const inputName = (key) => arrows.includes(key) ? '방향키' : wasd.includes(key) ? 'WASD'
+  : key === 'Space' ? '스페이스바' : /^\d~\d$/.test(key) ? '숫자키' : /^[\x20-\x7e]+$/.test(key) ? `${key} 키` : '트랙패드(마우스)';
+
+// 게임을 시작하기 직전에 보여주는 짧은 조작 안내. 자세한 방법은 GuideSheet가 맡는다.
+export function ControlHint({ modeId }) {
+  const guide = MODE_GUIDE[modeId];
+  if (!guide) return null;
+  const device = usesTouch() ? 'touch' : 'keyboard';
+  const keys = guide.keys.filter((key) => key[device]);
+  const tools = [...new Set(keys.flatMap((key) => key.keyboard ?? []).map(inputName))];
+  return (
+    <div className="control-hint">
+      {device === 'keyboard' && <p className="control-hint-tools">{tools.join(' · ')}</p>}
+      <ul className="guide-controls" role="list">
+        {keys.map((key) => <li key={key.act}><Keys keys={key[device]} touch={device === 'touch'} /><span>{key.act}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
 function Notes({ notes, device }) {
   return (
     <dl className="guide-notes">

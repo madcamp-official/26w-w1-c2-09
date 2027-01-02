@@ -6,6 +6,8 @@ import { WaterDodge } from './WaterDodge.jsx';
 import { ArcadeGame } from './ArcadeGame.jsx';
 import { ChaseQuestGame } from './ChaseQuest.jsx';
 import { ARCADE_GAMES, ARCADE_SOLO_MODES, arcadeFirstGoal, arcadeModeId } from '../minigames/index.js';
+import { ControlHint } from './GuideSheet.jsx';
+import { MODE_GUIDE } from '../game/guide.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { findSoloMode } from '../game/modes.js';
@@ -78,7 +80,7 @@ function ArcadePicker({ quest, onPick, onReturn, onPause }) {
 function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
   const { game: Game, mode, single } = variants[quest.mode];
   const [level, setLevel] = useState(1);
-  const [stage, setStage] = useState('playing');
+  const [stage, setStage] = useState('ready');
   const [coins, setCoins] = useState(0);
   const [score, setScore] = useState(0);
   const { goal, mode: rules } = questLevel(quest, level);
@@ -110,12 +112,22 @@ function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
             {` · 성공하면 간식 코인 ${levelCoins(quest, level)}개`}{level > 1 && ` · 모은 코인 ${coins}개`}</p>
         </div>
         <div className="skytrail-quest-tools">
-          {stage === 'playing' && <button type="button" className="button"
+          {['ready', 'playing'].includes(stage) && <button type="button" className="button"
             onClick={level === 1 ? onReturn : () => setStage('failed')}>{level === 1 ? '퀘스트 중단' : '도전 포기'}</button>}
           <PauseButton onPause={onPause} />
         </div>
       </header>
-      {stage === 'playing' ? (
+      {stage === 'ready' ? (
+        // 첫 판을 시작하기 전에 무엇으로 조작하는지 짧게 알려 준다.
+        <div className="quest-choice quest-ready">
+          <strong>이렇게 해요!</strong>
+          <p className="guide-line">{mode.arcade ? mode.detail : single ? MODE_GUIDE[mode.id].line : MODE_GUIDE[mode.id].how[0][1]}</p>
+          <ControlHint modeId={mode.id} />
+          <div className="quest-choice-buttons">
+            <button type="button" className="intro-start" autoFocus onClick={() => setStage('playing')}>시작</button>
+          </div>
+        </div>
+      ) : stage === 'playing' ? (
         <div className="arcade-board arcade-board--game">
           <Game key={level} mode={{ ...mode, ...options, fallScale: (mode.fallScale ?? 1) * speedUp }}
             character={findCharacter(mode.cat)} background={findBackground(quest.background)} paused={paused} onFinish={finishLevel} />

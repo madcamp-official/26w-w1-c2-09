@@ -38,7 +38,7 @@ const SICK = `${SICK_MS / 1_000}초`;
 const WATER_KEYS = [{ act: '도망가기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] }];
 const CHASE_KEYS = [
   { act: '걷기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] },
-  { act: '달리기', keyboard: ['Shift'], touch: ['끝까지 밀기'] },
+  { act: '달리기', keyboard: ['Shift'], touch: ['질주 버튼'] },
   { act: '점프', keyboard: ['Space'], touch: ['점프 버튼'] },
 ];
 const CAT_KEYS = [
