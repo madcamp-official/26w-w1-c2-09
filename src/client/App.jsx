@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, PawPrint, Trophy } from 'lucide-react';
+import { ArrowLeft, Music, PawPrint, Trophy, VolumeX } from 'lucide-react';
+import { playMusic, wakeVillageSound } from './villageSound.js';
 import { LiveGame } from './Playfield.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
@@ -45,6 +46,8 @@ async function request(path, options = {}) {
   return data;
 }
 
+const MUSIC_KEY = 'sseudam.music';
+
 export function App() {
   const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
   // 열려 있는 게임 방법 창. modeId가 있으면 그 게임만, 없으면 전체를 보여준다. starting이면 확인한 뒤 게임을 시작한다.
@@ -60,6 +63,24 @@ export function App() {
   const [rankingDivision, setRankingDivision] = useState('sitter');
   const [partyMode, setPartyMode] = useState(null);
   const [partyVisit, setPartyVisit] = useState(0);
+  const [musicOn, setMusicOn] = useState(() => {
+    try { return localStorage.getItem(MUSIC_KEY) !== 'off'; } catch { return true; }
+  });
+  // 처음 누르거나 키를 칠 때 소리를 깨워서, 메인 화면부터 사이트를 나갈 때까지 배경 음악이 이어진다.
+  useEffect(() => {
+    const wake = () => wakeVillageSound();
+    const events = ['pointerdown', 'keydown', 'touchend'];
+    events.forEach((type) => window.addEventListener(type, wake, true));
+    return () => events.forEach((type) => window.removeEventListener(type, wake, true));
+  }, []);
+  useEffect(() => {
+    playMusic(musicOn);
+  }, [musicOn]);
+  function toggleMusic() {
+    const next = !musicOn;
+    setMusicOn(next);
+    try { localStorage.setItem(MUSIC_KEY, next ? 'on' : 'off'); } catch { /* 이번 접속에서는 그대로 적용된다. */ }
+  }
   const [run, setRun] = useState(null);
   const [record, setRecord] = useState(null);
   const [starting, setStarting] = useState(false);
@@ -322,6 +343,10 @@ export function App() {
               랭킹
             </button>
           </nav>
+          <button type="button" className="music-toggle" onClick={toggleMusic} aria-pressed={musicOn}
+            aria-label={musicOn ? '배경 음악 끄기' : '배경 음악 켜기'} title={musicOn ? '배경 음악 끄기' : '배경 음악 켜기'}>
+            {musicOn ? <Music size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
         </div>
       </header>
 
