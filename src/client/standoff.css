@@ -1,0 +1,28 @@
+.standoff-gauge > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.standoff-gauge strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.standoff-lives { display: inline-flex; gap: 2px; margin-left: auto; color: #d9412f; }
+.standoff-treat { position: absolute; z-index: 3; width: clamp(14px, 3.4%, 24px); translate: -50% -50%; rotate: -38deg; pointer-events: none; animation: standoff-treat .4s ease-in-out infinite alternate; }
+@keyframes standoff-treat { to { transform: translateY(-5px); } }
+.standoff-double, .standoff-pop {
+  position: absolute; z-index: 5; translate: -50% -50%; pointer-events: none; white-space: nowrap;
+  font-family: Jua, 'Apple SD Gothic Neo', sans-serif; -webkit-text-stroke: 6px #fffdf6; paint-order: stroke fill;
+}
+.standoff-double { color: #e2572b; font-size: clamp(24px, 5vw, 36px); animation: standoff-treat .2s linear infinite alternate; }
+.standoff-pop { left: 50%; top: 18%; color: #2f7a3c; font-size: clamp(28px, 6.5vw, 46px); animation: standoff-pop 1.3s ease-out both; }
+.standoff-pop--caught { color: #d32f22; }
+.standoff-pop--dash { color: #1f7fe8; }
+.standoff-pop--treat { color: #d9662b; }
+@keyframes standoff-pop { 0% { opacity: 0; transform: scale(.5); } 14% { opacity: 1; transform: scale(1.12); } 26%, 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+
+.standoff-controls { justify-self: stretch; }
+.standoff-controls .button { position: relative; overflow: hidden; flex: 1 1 130px; min-height: 52px; font-size: 16px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.standoff-controls .button-primary { flex-grow: 2; }
+.standoff-controls img { height: 30px; rotate: 24deg; }
+.standoff-controls kbd { padding: 1px 6px; border-radius: 5px; background: #ffffff38; font: 700 11px/1.5 system-ui; }
+/* 돌아볼 수 있는 시간이 줄어드는 막대 */
+.standoff-controls i { position: absolute; left: 0; bottom: 0; height: 5px; background: #ffe08a; }
+.party-shell .standoff-turn:not(:disabled) { background: #c8281c; }
+@media (prefers-reduced-motion: reduce) {
+  .standoff-treat, .standoff-double { animation: none; }
+  .standoff-pop { animation-timing-function: step-start; }
+}

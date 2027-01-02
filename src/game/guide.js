@@ -1,11 +1,12 @@
 import { TREATS } from './churu.js';
 import { WATER_SOAK_MS, WATER_STAGE_MS, WATER_TIMED_STAGE_MS, WATER_ZIGZAG_STAGE } from './water.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
+import { STANDOFF } from './partyStandoff.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 
 const { timed, hearts } = Object.fromEntries(['timed', 'hearts'].map((id) => [id, findSoloMode(id)]));
-const { duel, relay, shared, hunt, rescue, standoff } = Object.fromEntries(
-  ['duel', 'relay', 'shared', 'hunt', 'rescue', 'standoff'].map((id) => [id, findPartyMode(id)]),
+const { duel, hunt, rescue, standoff } = Object.fromEntries(
+  ['duel', 'hunt', 'rescue', 'standoff'].map((id) => [id, findPartyMode(id)]),
 );
 
 // 게임 방법 창에 모드별로 보여줄 규칙. 모드를 추가하면 여기에도 같은 id로 적는다.
@@ -116,19 +117,6 @@ export const MODE_GUIDE = {
     `같은 고양이를 *${duel.seconds}초 동안* 쓰다듬어요.`,
     '들키면 그 판은 더 쓰다듬을 수 없지만, *점수가 더 높으면 이길 수 있어요*.',
   ],
-  relay: [
-    '내 차례에 1초 이상 쓰다듬고 손을 뗀 뒤 *차례 넘기기*를 눌러요.',
-    '다음 사람이 2.5초 안에 이어서 쓰다듬으면 점수 배율이 *최대 3배*까지 올라가요.',
-    `${relay.seconds}초 안에 *${relay.teamGoal}점*을 모으세요. 들키거나 8초를 넘기면 배율이 처음으로 돌아가고 다음 사람 차례가 돼요.`,
-  ],
-  shared: [
-    {
-      keyboard: '방장은 손을 움직이고, 다른 사람은 버튼이나 스페이스바로 *누르고 떼요*.',
-      touch: '방장은 손을 움직이고, 다른 사람은 버튼을 *누르고 떼요*.',
-    },
-    `${shared.seconds}초 안에 함께 *${shared.teamGoal}점*을 모으세요.`,
-    '*!세 번 들키면 끝나요*. 들킬 때마다 기회가 하나씩 줄어요.',
-  ],
   hunt: [
     '*방장이 고양이예요*. 대기실에서 다른 사람에게 넘길 수 있어요.',
     {
@@ -136,22 +124,26 @@ export const MODE_GUIDE = {
       touch: '고양이는 바닥을 눌러 움직이고, *💢 신호를 보낸 뒤 돌아봐서* 집사를 잡아요.',
     },
     `집사가 한 명이라도 *${hunt.seconds}초를 버티면 집사 승리*, 모두 들키면 고양이 승리예요.`,
+    `둘이 하면 집사는 시간 안에 *${hunt.duoPetMs / 1_000}초를 쓰다듬어야* 이겨요. 버티기만 하면 고양이가 이겨요.`,
   ],
   rescue: [
     `고양이 vs 집사와 같은 규칙으로 *${rescue.seconds}초 동안* 겨뤄요.`,
     '들킨 친구가 생기면 나타나는 *발자국을 길게 눌러 구해요*. 구한 사람은 15점을 받아요.',
     '구출은 한 판에 팀 전체가 *두 번까지* 할 수 있어요.',
-  ],
-  audience: [
-    '코드로 참가할 때 *관객으로 참가*를 고를 수 있어요. 집사 2명과 관객 1명부터 시작해요.',
-    '*12초씩 3라운드*를 해요. 들켜도 다음 라운드에 다시 들어와요.',
-    '관객은 우다다, 불 끄기, 더블 점수 중 하나에 투표하고, *1위 효과가 다음 라운드에 적용돼요*.',
+    `둘이 하면 들킨 집사가 *발자국을 눌러 스스로 탈출해요*. 고양이가 다가오면 발자국이 반대편으로 옮겨 가요.`,
+    `둘이 할 때 집사는 시간 안에 *${rescue.duoPetMs / 1_000}초를 쓰다듬어야* 이겨요.`,
   ],
   standoff: [
-    '고양이와 집사를 *한 번씩 번갈아* 맡아요.',
-    `집사는 ${standoff.seconds}초 안에 모두 합쳐 *${standoff.targetPetMs / 1_000}초를 쓰다듬으면 이겨요*.`,
-    `고양이는 *돌아보기 ${standoff.turnLimit}번과 가짜 신호 ${standoff.fakeLimit}번*으로 막아요.`,
-    '1승 1패라면 집사로 *더 오래 쓰다듬은 사람이 이겨요*.',
+    `*역할을 바꿔 두 판*을 해요. 집사는 ${standoff.seconds}초 안에 ${standoff.targetPetMs / 1_000}초를 쓰다듬으면 이겨요.`,
+    `고양이는 *💢를 띄우고 돌아볼 순간을 직접 골라요*. 끝까지 안 돌아보면 속임수가 돼요.`,
+    `집사가 💢에도 안 떼고 버티면 *시간이 ${STANDOFF.riskRate}배로 차요*.`,
+    `*!들키면 ${STANDOFF.penaltyMs / 1_000}초를 잃고 목숨도 하나 줄어요*. 목숨 ${STANDOFF.lives}개가 다 떨어지면 고양이가 이겨요.`,
+    {
+      keyboard: `집사는 *Space로 츄르*를 한 번 줄 수 있어요. ${STANDOFF.treatMs / 1_000}초 동안 고양이가 꼼짝 못 해요.`,
+      touch: `집사는 *츄르 버튼*을 한 번 쓸 수 있어요. ${STANDOFF.treatMs / 1_000}초 동안 고양이가 꼼짝 못 해요.`,
+    },
+    `고양이는 *우다다*로 ${STANDOFF.dashes}번 빠르게 도망갈 수 있어요.`,
+    '1승 1패라면 *더 오래 쓰다듬은 집사*가 이겨요. 둘 다 다 채웠으면 더 빨리 채운 쪽이 이겨요.',
   ],
 };
 
@@ -226,16 +218,6 @@ export const MODE_SUMMARY = {
     `${duel.seconds}초 동안 쓰다듬어요`,
     '점수가 높으면 이겨요',
   ],
-  relay: [
-    '1초 이상 쓰다듬어요',
-    '손 떼고 차례 넘기기',
-    `함께 ${relay.teamGoal}점 모으기`,
-  ],
-  shared: [
-    '방장은 손을 움직이고',
-    '친구는 누르고 떼요',
-    `함께 ${shared.teamGoal}점 모으기`,
-  ],
   hunt: [
     '한 명이 고양이가 돼요',
     `집사는 ${hunt.seconds}초 버티기`,
@@ -245,18 +227,14 @@ export const MODE_SUMMARY = {
     '길게 눌러 구해요',
     '구출은 팀에 두 번뿐',
   ],
-  audience: [
-    '집사는 3라운드 쓰다듬기',
-    '관객은 방해 효과 투표',
-  ],
   standoff: [
-    '고양이와 집사 번갈아',
     `집사는 ${standoff.targetPetMs / 1_000}초 쓰다듬기`,
-    '고양이는 돌아봐서 막기',
+    '고양이는 💢로 속이기',
+    '역할 바꿔 두 판!',
   ],
 };
 
 export const BONUS_NOTE = {
   solo: `아슬아슬 보너스: 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 ${MAX_NEAR_MISS_BONUS}점을 더 받아요.`,
-  party: '1초 이상 쓰다듬고 돌아보기 직전 0.3초 안에 손을 떼면 25점을 더 받아요. 릴레이 쓰담과 1:1 역할 교대전은 제외돼요.',
+  party: '1초 이상 쓰다듬고 돌아보기 직전 0.3초 안에 손을 떼면 25점을 더 받아요. 1:1 역할 교대전은 제외돼요.',
 };

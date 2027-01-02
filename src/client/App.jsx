@@ -341,7 +341,7 @@ export function App() {
             <div className="ranking-page-head">
               <div>
                 <h1><Trophy size={38} /> 미니게임 랭킹</h1>
-                <p>{modeInfo.id === 'standoff' ? '두 라운드를 완료한 집사의 쓰다듬기 시간 상위 20개를 보여줘요.'
+                <p>{modeInfo.id === 'standoff' ? '두 라운드를 완료한 집사가 쓰다듬은 시간 상위 20개를 보여줘요.'
                   : '선택한 미니게임의 상위 기록 20개를 보여줘요.'}</p>
               </div>
               <button className="button button-primary" onClick={challengeRanking} disabled={starting || checking}>

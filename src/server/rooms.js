@@ -4,8 +4,9 @@ import { applyRoundInput, clearRoundInput, createRound, moveCat, roundPhase, ste
 import {
   applyChaseInput, chaseMatchWinner, chasePhase, chaseRoundResult, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound,
 } from '../game/partyChase.js';
-import { passRelay, relayMultiplier, teamScore } from '../game/partyCoop.js';
-import { audienceState, rescueState, voteAudience } from '../game/partyExtras.js';
+import { teamScore } from '../game/partyCoop.js';
+import { canEscape, rescueState } from '../game/partyRescue.js';
+import { standoffState, standoffWarning, playStandoffSkill } from '../game/partyStandoff.js';
 import { installPark } from './park.js';
 import { createParkOffers } from './parkOffers.js';
 
@@ -41,8 +42,11 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     let winners = null;
     if (first && last) {
       if (first.winners[0] === last.winners[0]) winners = first.winners;
-      else winners = first.petMs === last.petMs ? [first.sitter, last.sitter]
-        : [first.petMs > last.petMs ? first.sitter : last.sitter];
+      // 1승 1패면 더 오래 쓰다듬은 집사가, 둘 다 다 채웠으면 더 빨리 채운 집사가 이긴다.
+      else {
+        const lead = first.petMs - last.petMs || last.tookMs - first.tookMs;
+        winners = lead === 0 ? [first.sitter, last.sitter] : [lead > 0 ? first.sitter : last.sitter];
+      }
     }
     return { heat: first ? 2 : 1, first, winners };
   }
@@ -63,18 +67,8 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   function coopState(round, now) {
     if (!round?.coop) return null;
-    const coop = round.coop;
-    const score = teamScore(round);
-    if (round.rules.id === 'shared') {
-      return { aim: coop.aim, pressed: coop.pressAt !== null && now - coop.pressAt < 950,
-        touching: coop.touching, lives: coop.lives, score };
-    }
-    return {
-      active: coop.active, receiveMs: Math.max(0, coop.receiveUntil - now),
-      turnMs: Math.max(0, coop.turnUntil - Math.max(now, round.startedAt)),
-      passReady: coop.petMs >= 1_000, passes: coop.passes,
-      multiplier: relayMultiplier(coop), bestStreak: coop.bestStreak, score,
-    };
+    const { aim, pressAt, touching, lives } = round.coop;
+    return { aim, pressed: pressAt !== null && now - pressAt < 950, touching, lives, score: teamScore(round) };
   }
 
   function roomState(room, now, viewer) {
@@ -96,25 +90,25 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
         chase: { ...chaseSnapshot(round), ready: round.ready.has(viewer.id) },
         chaseMatch: chaseMatchState(room, viewer),
       } : {}),
-      turnsLeft: catViewer ? round.turnsLeft : null, fakesLeft: catViewer ? round.fakesLeft : null, match: standoffMatch(room),
+      match: standoffMatch(room), petGoal: round?.petGoal ?? null,
+      standoff: standoffState(round, now), rescue: rescueState(round?.rescue, now),
       ...(room.wager ? { wager: { id: room.wager.id, amount: room.wager.amount } } : {}),
       ...(room.park && round ? {
         elapsedMs: Math.max(0, (round.result?.endedAt ?? now) - round.startedAt),
         teamGoal: round.rules.teamGoal ?? null, parkOutcome: round.parkOutcomes?.get(viewer.id) ?? null,
       } : {}),
-      coop: coopState(round, now), rescue: rescueState(round?.rescue, now),
-      audience: audienceState(round, viewer.id, now),
+      coop: coopState(round, now),
       players: Array.from(room.players.values(), (member) => {
         const player = round?.players.find(({ id }) => id === member.id);
         const hand = player?.hand;
         return {
           id: member.id, name: member.name, color: member.color, connected: Boolean(member.stream),
-          role: player?.role ?? (member.spectator ? 'spectator' : rules.hasCatPlayer && member.id === room.hostId ? 'cat'
+          role: player?.role ?? (rules.hasCatPlayer && member.id === room.hostId ? 'cat'
             : room.mode === 'shared' ? (member.id === room.hostId ? 'guide' : 'press') : 'sitter'),
           score: Math.floor((player?.score ?? 0) + 0.00001),
           survived: player?.survived ?? true, stopped: player?.stopped ?? '',
           touching: !hideHands && (player?.touching ?? false),
-          petMs: player ? Math.floor(player.totalHeldMs) : 0,
+          petMs: !player ? 0 : Math.floor(hideHands && standoffWarning(round, now) ? round.standoff.shownPetMs : player.totalHeldMs),
           hand: !hideHands && hand?.down && now - hand.at < 950 && phase !== 'finished'
             ? { x: hand.x, y: hand.y } : null,
         };
@@ -132,8 +126,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   function electHost(room) {
     if (room.players.has(room.hostId)) return;
-    room.hostId = Array.from(room.players.values()).find(({ spectator }) => !spectator)?.id
-      ?? room.players.keys().next().value;
+    room.hostId = room.players.keys().next().value;
   }
 
   function dropWaitingPlayer(room, player) {
@@ -151,7 +144,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   function beginRound(room, members, catId, now) {
     room.roundId += 1;
-    const players = members.filter(({ spectator }) => !spectator).map(({ id }, index) => ({
+    const players = members.map(({ id }, index) => ({
       id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
     }));
     room.round = room.mode === CHASE_VERSUS ? createChaseRound(findPartyMode(room.mode), players, now)
@@ -170,9 +163,6 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const participant = (id) => room.players.get(id)?.name;
     if (result.reason === 'left' || result.reason === 'cat-left' || players.some(({ stopped }) => stopped === 'left')) {
       return [];
-    }
-    if (rules.teamGoal) {
-      return [{ key: 'team', division: 'all', name: players.map(({ id }) => participant(id)).join(' · '), score: result.score }];
     }
     if (rules.targetPetMs) {
       if (!room.firstHeat || ['left', 'cat-left'].includes(room.firstHeat.reason)) return [];
@@ -322,10 +312,10 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
   }, TICK_MS);
   timer.unref();
 
-  function addPlayer(room, name, spectator = false) {
+  function addPlayer(room, name) {
     const used = new Set(Array.from(room.players.values(), ({ color }) => color));
     const color = HAND_COLORS.findIndex((_, index) => !used.has(index));
-    const player = { id: randomUUID(), token: randomUUID(), name, color, stream: null, lastSeen: performance.now(), seq: -1, left: false, spectator };
+    const player = { id: randomUUID(), token: randomUUID(), name, color, stream: null, lastSeen: performance.now(), seq: -1, left: false };
     room.players.set(player.id, player);
     return player;
   }
@@ -384,7 +374,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const { mode, background } = req.body ?? {};
     const name = normalizeNickname(req.body?.nickname);
     if (!name) return fail(res, 400, '닉네임은 2~20자로 입력해 주세요.');
-    if (!findPartyMode(mode) || !BACKGROUND_IDS.includes(background)) {
+    if (!findPartyMode(mode) || findPartyMode(mode).parkOnly || !BACKGROUND_IDS.includes(background)) {
       return fail(res, 400, '모드와 배경을 골라 주세요.');
     }
     if (rooms.size >= MAX_ROOMS) return fail(res, 503, '지금은 방이 가득 찼어요. 잠시 후 다시 시도해 주세요.');
@@ -399,25 +389,16 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const room = rooms.get(req.params.code.toUpperCase());
     if (!room || room.park) return fail(res, 404, '방을 찾지 못했어요. 초대 코드를 확인해 주세요.');
     const rules = findPartyMode(room.mode);
-    const spectator = req.body?.spectator === true;
-    if (spectator && !rules.spectatorMin) return fail(res, 409, '관객 난입 방에서 관객으로 참가할 수 있어요.');
-    if (room.round && (!spectator || room.round.result)) {
+    if (room.round) {
       return fail(res, 409, '이미 시작한 방이에요. 방이 대기 상태가 되면 참가할 수 있어요.');
     }
     const name = normalizeNickname(req.body?.nickname);
     if (!name) return fail(res, 400, '닉네임은 2~20자로 입력해 주세요.');
     if (room.players.size >= rules.max) return fail(res, 409, '방이 가득 찼어요.');
-    const sitters = Array.from(room.players.values()).filter((member) => !member.spectator).length;
-    if (!spectator && sitters >= rules.max - (rules.spectatorMin ?? 0)) {
-      return fail(res, 409, '플레이 자리가 가득 찼어요. 관객으로 참가해 주세요.');
-    }
-    if (spectator && room.players.size - sitters >= rules.max - rules.min) {
-      return fail(res, 409, '관객 자리가 가득 찼어요.');
-    }
     if (Array.from(room.players.values()).some((member) => member.name.toLowerCase() === name.toLowerCase())) {
       return fail(res, 409, '이 방에서 이미 쓰는 닉네임이에요.');
     }
-    const player = addPlayer(room, name, spectator);
+    const player = addPlayer(room, name);
     room.lastActive = performance.now();
     res.status(201).json(identity(room, player));
     broadcast(room);
@@ -461,9 +442,9 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       if (!room.round && room.park) {
         parkGames.forget(room.offer);
         cancelParkRoom(room);
-      } else if (!room.round || player.spectator) dropWaitingPlayer(room, player);
+      } else if (!room.round) dropWaitingPlayer(room, player);
       else tickRoom(room, now);
-    } else if (action === 'color' && !room.round && !player.spectator && room.mode !== CHASE_VERSUS) {
+    } else if (action === 'color' && !room.round && room.mode !== CHASE_VERSUS) {
       if (!HAND_COLORS[color] || !Number.isInteger(color)
           || Array.from(room.players.values()).some((member) => member !== player && member.color === color)) {
         return fail(res, 409, '다른 손 색을 골라 주세요.');
@@ -485,11 +466,9 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     } else if (action === 'start' && !room.park && host && !room.round) {
       const rules = findPartyMode(room.mode);
       const connected = Array.from(room.players.values()).filter((member) => member.stream);
-      const spectatorCount = connected.filter(({ spectator }) => spectator).length;
-      if (connected.length - spectatorCount < rules.min || spectatorCount < (rules.spectatorMin ?? 0)
-          || connected.length !== room.players.size) {
+      if (connected.length < rules.min || connected.length !== room.players.size) {
         return fail(res, 409, room.mode === CHASE_VERSUS ? '고양이와 집사가 모두 접속해야 시작할 수 있어요.'
-          : '시작하려면 필요한 집사와 관객이 모두 접속해야 해요.');
+          : '시작하려면 필요한 사람이 모두 접속해야 해요.');
       }
       beginRound(room, connected, rules.hasCatPlayer ? room.hostId : null, now);
     } else if (action === 'chase-ready' && room.mode === CHASE_VERSUS && roundId === room.roundId && player.stream
@@ -525,21 +504,16 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       for (const member of room.players.values()) {
         if (member.left || !member.stream) dropWaitingPlayer(room, member);
       }
-    } else if (action === 'vote' && player.spectator && player.stream && roundId === room.roundId && room.round) {
-      tickRoom(room, now);
-      if (!voteAudience(room.round, player.id, req.body.effect, req.body.heat, now)) {
-        return fail(res, 409, '지금은 투표할 수 없어요.');
-      }
-    } else if (action === 'pass' && room.round?.rules.id === 'relay' && roundId === room.roundId && player.stream) {
+    } else if (['warn', 'turn', 'dash', 'treat'].includes(action) && room.round?.standoff && roundId === room.roundId && player.stream) {
       tickRoom(room, now);
       const state = room.round.players.find(({ id }) => id === player.id);
-      if (!passRelay(room.round, state, now)) {
-        return fail(res, 409, '내 차례에 1초 이상 쓰다듬고 손을 뗀 뒤 넘겨 주세요.');
-      }
-    } else if ((action === 'warn' || action === 'fake') && room.mode !== CHASE_VERSUS && roundId === room.roundId
+      if (!state || !playStandoffSkill(room.round, state, action, now)) return fail(res, 409, '지금은 쓸 수 없어요.');
+      // 돌아보기는 누른 순간의 손 위치로 바로 판정한다.
+      if (action === 'turn') tickRoom(room, now);
+    } else if (action === 'warn' && room.mode !== CHASE_VERSUS && roundId === room.roundId
         && room.round?.players.some(({ id, role }) => role === 'cat' && id === player.id)) {
       tickRoom(room, now);
-      if (!warnCat(room.round, now, action === 'fake')) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
+      if (!warnCat(room.round, now)) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
     } else {
       return fail(res, 409, '지금은 할 수 없는 동작이에요.');
     }
@@ -565,7 +539,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       if (round.result) broadcast(room, now);
       player.seq = seq;
       const state = round.players.find(({ id }) => id === player.id);
-      if (state?.survived && !round.result) {
+      if ((state?.survived || canEscape(round, state)) && !round.result) {
         if (chase) applyChaseInput(state, { x, z, down, sprint }, now);
         else applyRoundInput(round, state, { x, y }, down, now);
       }
