@@ -145,15 +145,19 @@ internal static class SkytrailCatArt
         float depth = look.FaceDepth;
         Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f + depth),
             new Vector3(.147f, .119f, .152f), look.Mask == FurPattern.SiameseMask ? look.Points : look.Chin);
-        var eye = Group(parent, "눈 관절", new Vector3(side * (.112f + (look.EyeSize - 1) * .07f), .551f, .556f + depth * .45f));
+        // 눈은 머리 곡면 위 그 자리에 박아, 곡면이 바라보는 쪽으로 살짝 돌린다.
+        // 정면만 보게 얼굴 앞에 얹으면 비스듬히 볼 때 고글처럼 튀어나와 보인다.
+        var (surface, normal) = HeadSurface(look, side * (.112f + (look.EyeSize - 1) * .07f), .551f);
+        var eye = Group(parent, "눈 관절", surface - normal * .02f);
+        eye.localRotation = Quaternion.LookRotation(normal, Vector3.up);
         float size = look.EyeSize;
         Piece(eye, "눈 외곽", detail, Vector3.zero,
-            new Vector3(.104f * size, .112f * size, .079f), 0x302721u, gloss: .45f);
-        Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .035f),
-            new Vector3(.077f * size, .086f * size, .027f), look.Iris, gloss: .75f);
-        Piece(eye, "동공", detail, new Vector3(-side * .007f, .001f, .049f),
-            new Vector3(.031f * size, .063f * size, .016f), 0x171821u, gloss: .9f);
-        Piece(eye, "눈빛", detail, new Vector3(-side * .006f - .015f, .019f, .057f),
+            new Vector3(.104f * size, .112f * size, .05f), 0x302721u, gloss: .45f);
+        Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .021f),
+            new Vector3(.077f * size, .086f * size, .02f), look.Iris, gloss: .75f);
+        Piece(eye, "동공", detail, new Vector3(-side * .007f, .001f, .029f),
+            new Vector3(.031f * size, .063f * size, .012f), 0x171821u, gloss: .9f);
+        Piece(eye, "눈빛", detail, new Vector3(-side * .006f - .015f, .019f, .034f),
             new Vector3(.019f, .022f, .011f), 0xFFFAEEu, gloss: 1);
 
         for (int strand = 0; strand < 3; strand++)
@@ -190,6 +194,18 @@ internal static class SkytrailCatArt
     }
 
     private static Color32 Colour(uint color) => new((byte)(color >> 16), (byte)(color >> 8), (byte)color, 255);
+
+    // 얼굴 기준 (x, y) 자리에서 머리 타원체 앞면의 점과 바깥을 향하는 방향. 머리는 "머리" 조각과 같은 크기다.
+    private static (Vector3 point, Vector3 normal) HeadSurface(Look look, float x, float y)
+    {
+        var centre = new Vector3(0, .516f, .345f);
+        var half = look.Head * .5f;
+        float dx = x / half.x, dy = (y - centre.y) / half.y;
+        float dz = Mathf.Sqrt(Mathf.Max(.05f, 1 - dx * dx - dy * dy));
+        var point = new Vector3(x, y, centre.z + dz * half.z);
+        var normal = new Vector3(dx / half.x, dy / half.y, dz / half.z).normalized;
+        return (point, normal);
+    }
 
     private static Vector3 SpherePoint(float angle, float height)
     {
