@@ -37,19 +37,23 @@ internal sealed partial class SkytrailHud
         var guest = game.NearbyGuestName;
         if (guest != null)
         {
-            var social = new Rect((width - 316) / 2, height - 157, 316, 33);
+            var social = new Rect((width - 336) / 2, height - 157, 336, 33);
             Fill(social, Ink);
             Label(new Rect(social.x + 9, social.y, 100, social.height), guest, 14, Paper, true);
-            if (Button(new Rect(social.x + 110, social.y + 3, 66, 27), game.TouchControls ? "인사" : "인사 F", false)) game.GreetGuest("wave");
+            if (Button(new Rect(social.x + 110, social.y + 3, 66, 27), "인사", false)) game.GreetGuest("wave");
             if (Button(new Rect(social.x + 180, social.y + 3, 66, 27), game.TouchControls ? "하트" : "하트 G", false)) game.GreetGuest("heart");
-            if (Button(new Rect(social.x + 250, social.y + 3, 60, 27), $"공격 {game.PunchDamage}", true)) game.AttackNearbyGuest();
+            if (Button(new Rect(social.x + 250, social.y + 3, 80, 27), game.TouchControls ? $"공격 {game.PunchDamage}" : $"공격 F  {game.PunchDamage}", true)) game.AttackNearbyGuest();
         }
         if (game.RidingCatWheel)
         {
+            var distance = new Rect((width - 346) / 2, height - 152, 346, 30);
+            Fill(distance, Ink);
+            float meters = Mathf.Clamp(game.Wallet.wheelMeters, 0, SkytrailGame.WheelRewardMeters);
+            Label(distance, $"다음 간식 코인까지  {Mathf.CeilToInt(SkytrailGame.WheelRewardMeters - meters)}m", 14, Amber, true, true);
             var prompt = new Rect((width - 346) / 2, height - 116, 346, 34);
             Fill(prompt, Ink);
             Label(new Rect(prompt.x, prompt.y, 214, prompt.height),
-                game.TouchControls ? "조이스틱을 앞으로 밀어 달리기" : "↑ 또는 W를 눌러 달리기", 15, Paper, true, true);
+                game.TouchControls ? "조이스틱을 앞으로 밀어 달리기" : "↑/W 달리기  ·  Shift 2배", 15, Paper, true, true);
             if (Button(new Rect(prompt.x + 217, prompt.y, 129, prompt.height),
                     game.TouchControls ? "내리기" : "내리기 [Enter]", false)) game.Interact();
         }

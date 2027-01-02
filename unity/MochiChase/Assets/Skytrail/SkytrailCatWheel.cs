@@ -51,11 +51,14 @@ internal sealed class SkytrailCatWheel
         return Mathf.Abs(offset.y) < .65f && offset.x * offset.x + offset.z * offset.z < 1.44f;
     }
 
-    internal void Advance(float effort, float dt)
+    // 질주하면 최고 속도가 두 배가 되고, 돌아간 만큼 달린 거리(m)를 돌려준다.
+    internal float Advance(float effort, bool sprint, float dt)
     {
-        float target = effort * MaxSpeed;
-        speed = Mathf.MoveTowards(speed, target, (target > speed ? 255f : 105f) * dt);
-        if (speed > 0) wheel.Rotate(0, 0, speed * dt, Space.Self);
+        float target = effort * MaxSpeed * (sprint ? 2 : 1);
+        speed = Mathf.MoveTowards(speed, target, (target > speed ? 255f : 105f) * (sprint ? 2 : 1) * dt);
+        if (speed <= 0) return 0;
+        wheel.Rotate(0, 0, speed * dt, Space.Self);
+        return speed * Mathf.Deg2Rad * RunningRadius * dt;
     }
 
     private void Band(string name, float inner, float outer, float width, uint color)
