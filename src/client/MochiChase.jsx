@@ -3,7 +3,7 @@ import { CircleHelp, LayoutGrid, Map, MessageCircle, Minimize, Swords, Trophy, V
 import { SOLO_MODES } from '../game/modes.js';
 import { Dialog } from './ui.jsx';
 import { PauseButton, SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
-import { SkytrailGameMenu, SkytrailParkRoom, useSkytrailPark } from './SkytrailPark.jsx';
+import { SkytrailChallenge, SkytrailGameMenu, SkytrailInvites, SkytrailParkRoom, useSkytrailPark } from './SkytrailPark.jsx';
 import { PARK_TALK } from '../game/parkTalk.js';
 import { SkytrailTalk } from './SkytrailTalk.jsx';
 import { SkytrailHall } from './SkytrailHall.jsx';
@@ -55,6 +55,8 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     else setSaveError(message);
   }));
   const [hallOpen, setHallOpen] = useState(false);
+  // 게임을 신청하려고 고른 고양이 { id, name }
+  const [rival, setRival] = useState(null);
   const wagerAck = useRef(null);
   const park = useSkytrailPark(parkReady ? parkAccount : null, position, ({ players, wagers, greetings, games, drops }) => {
     sendQuestMessage('park-players', { players });
@@ -127,6 +129,11 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 인사해 주세요.' });
       });
     }
+    if (event.data?.type === 'park-challenge' && villageReady && !gamesOpen && !hallOpen && !catalogOpen && !paused
+      && typeof event.data.target === 'string') {
+      closeTalk();
+      challenge({ id: event.data.target, name: event.data.name });
+    }
     if (event.data?.type === 'park-talk-open' && villageReady && !gamesOpen && !hallOpen && !catalogOpen && !paused) setTalkOpen(true);
     if (event.data?.type === 'park-talk-key' && villageReady && !talkOpen && !gamesOpen && !hallOpen && !catalogOpen && !paused
       && Number.isInteger(event.data.number) && event.data.number >= 1 && event.data.number <= 10) {
@@ -150,12 +157,12 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         .catch((error) => sendQuestMessage('park-pickup-result', { pickup: { id: event.data.id, failed: true,
           message: error.status === 404 ? error.message : '' } }));
     }
-    if (event.data?.type === 'skytrail-quest' && !parkRoom && !gamesOpen && !hallOpen && !catalogOpen && !paused && questRun.current === null
+    if (event.data?.type === 'skytrail-quest' && !parkRoom && !rival && !gamesOpen && !hallOpen && !catalogOpen && !paused && questRun.current === null
       && validSkytrailQuest(event.data.quest)) {
       questRun.current = { token: event.data.quest.token, score: null };
       if (position.current) position.current = { ...position.current, inQuest: true };
       setQuest(event.data.quest);
-    } else if (event.data?.type === 'skytrail-quest' && (parkRoom || gamesOpen || hallOpen || catalogOpen || paused)) {
+    } else if (event.data?.type === 'skytrail-quest' && (parkRoom || rival || gamesOpen || hallOpen || catalogOpen || paused)) {
       sendQuestMessage('skytrail-resume', { token: event.data.quest.token });
     }
   });
@@ -176,7 +183,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
   }, [progress]);
 
   const releaseMatchPause = useEffectEvent(() => {
-    if (!enteredMatch.current && !gamesOpen && !hallOpen && !catalogOpen) sendQuestMessage('park-pause', { paused: false });
+    if (!enteredMatch.current && !rival && !gamesOpen && !hallOpen && !catalogOpen) sendQuestMessage('park-pause', { paused: false });
   });
 
   function toggleGames(open) {
@@ -184,10 +191,16 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     if (open || (!preparingMatch.current && !enteredMatch.current)) sendQuestMessage('park-pause', { paused: open });
   }
 
+  function challenge(next) {
+    setRival(next);
+    if (next || (!preparingMatch.current && !enteredMatch.current)) sendQuestMessage('park-pause', { paused: Boolean(next) });
+  }
+
   function enterParkRoom(match) {
     enteredMatch.current = match.id;
     parkOutcome.current = null;
     setGamesOpen(false);
+    setRival(null);
     setHallOpen(false);
     setCatalogOpen(false);
     setParkRoom(match.session);
@@ -340,6 +353,8 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           dismissedMatch.current = null;
           toggleGames(false);
         }} />}
+      {rival && <SkytrailChallenge target={rival} park={park} coins={coins} health={health} onReserve={reserveWager}
+        onClose={() => challenge(null)} />}
       {catalogOpen && (
         <Dialog title="게임 목록" onClose={() => toggleCatalog(false)}>
           <ul className="skytrail-catalog">
@@ -381,9 +396,13 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       {status === 'ready' ? (
         <>
           <p id="chase-controls" className={skytrail ? 'sr-only' : undefined} hidden={Boolean(quest || parkRoom)}>
-            <span className="chase-keyboard-hint">{skytrail ? '바닥 클릭 / 방향키 / WASD 이동 · Space 점프 · M 지도 · E 상점 · Enter 퀘스트 · I 가방 · F 인사 · G 하트 · T 말하기' : '방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점'}</span>
+            <span className="chase-keyboard-hint">{skytrail ? '바닥 클릭 / 방향키 / WASD 이동 · Space 점프 · M 지도 · E 상점 · Enter 퀘스트 · I 가방 · F 공격 · G 하트 · R 게임 신청 · T 말하기' : '방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점'}</span>
             <span className="chase-touch-hint">{skytrail ? '조이스틱으로 이동 · 화면을 밀어 시점 조절 · 지도와 현장 버튼으로 탐험' : '조이스틱으로 이동 · 점프 버튼으로 점프 · 모찌에게 닿으면 10점'}</span>
           </p>
+          {villageReady && !rival && !gamesOpen && !hallOpen && !catalogOpen && !paused && (
+            <SkytrailInvites park={park} coins={coins} health={health} onReserve={reserveWager}
+              onMessage={(message) => sendQuestMessage('park-greeting-message', { message })} />
+          )}
           {villageReady && park.games.mine?.status === 'matched' && (
             <section className="skytrail-park-bar" aria-label="마을 함께하기">
               <span role="status">참가자가 퀘스트를 마치면 자동으로 대결에 입장해요.</span>

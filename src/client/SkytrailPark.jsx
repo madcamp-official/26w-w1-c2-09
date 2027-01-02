@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { PARK_GAMES } from '../game/modes.js';
+import { DUEL_GAMES } from '../minigames/index.js';
 import { partyRequest, watchRoom } from './partyClient.js';
 import { Dialog } from './ui.jsx';
 import { RoomPauseNotice, useRoomPauseCommands } from './GameDisplay.jsx';
@@ -101,27 +103,145 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
   };
 }
 
-const roomNames = {
-  duel: '1:1 쓰담 대결', 'treat-versus': '츄르 먹기 대결', 'water-versus': '물 피하기 대결', 'chase-versus': '모찌 술래잡기',
-  standoff: '1:1 역할 교대전', shared: '한 손 두 집사',
-};
+const roomNames = Object.fromEntries(PARK_GAMES.map(({ id, name }) => [id, name]));
 const roomRules = {
   duel: '상대가 들킨 뒤 상대 점수를 넘거나, 두 집사가 모두 들키면 점수로 승부해요.',
   'treat-versus': '30초 동안 간식을 더 많이 받아 점수가 높은 집사가 이겨요.',
   'water-versus': '30초 동안 물에 덜 젖어 점수가 높은 집사가 이겨요.',
   'chase-versus': '고양이와 집사를 번갈아 맡아 모찌를 더 빨리 잡은 집사가 이겨요.',
   standoff: '고양이와 집사를 번갈아 맡아 더 오래 쓰다듬은 집사가 이겨요.',
-  shared: '팀 목표 180점',
+  shared: '둘이 한 팀! 팀 목표 180점',
+  ...Object.fromEntries(DUEL_GAMES.map((game) => [`${game.id}-versus`, `${game.detail} ${game.seconds}초 뒤 점수가 높으면 이겨요.`])),
+};
+const roomIcons = {
+  duel: '🐾', 'treat-versus': '🐟', 'water-versus': '💧', 'chase-versus': '🏃', standoff: '💢', shared: '🤝',
+  ...Object.fromEntries(DUEL_GAMES.map((game) => [`${game.id}-versus`, game.icon])),
 };
 
-export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
-  const [mode, setMode] = useState('duel');
+// 코인을 맡긴 뒤 제안을 알리거나 수락한다. 코인을 맡기지 못하면 제안을 거둔다.
+async function reserveAndConfirm(park, onReserve, draft, action) {
+  try {
+    if (draft.amount > 0 && !await onReserve({ id: draft.hold, amount: draft.amount })) {
+      throw new Error('걸 코인을 보관하지 못했어요.');
+    }
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      try { return await park.game(action, { id: draft.id }); }
+      catch (reason) {
+        if (!reason.pending || attempt === 23) throw reason;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+  } catch (reason) {
+    await park.game('cancel', { id: draft.id }).catch(() => {});
+    throw reason;
+  }
+}
+
+// 게임과 걸 코인을 고른다. target이 있으면 그 고양이에게 바로 신청한다.
+function GameForm({ park, coins, health, onReserve, target, onSent }) {
+  const [mode, setMode] = useState(PARK_GAMES[0].id);
   const [amount, setAmount] = useState('0');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { mine, offers } = park.games;
   const value = Number(amount);
   const valid = amount.trim() !== '' && Number.isSafeInteger(value) && value >= 0 && value <= coins;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || !valid) return;
+    setBusy(true);
+    setError('');
+    try {
+      await reserveAndConfirm(park, onReserve, await park.game('draft', { mode, amount: value, target: target?.id }), 'publish');
+      onSent();
+    } catch (reason) {
+      setError(reason.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="skytrail-wager" onSubmit={submit}>
+      <fieldset className="park-games" disabled={busy}>
+        <legend>게임 고르기</legend>
+        {PARK_GAMES.map(({ id, name }) => (
+          <label key={id}>
+            <input type="radio" name="park-game" value={id} checked={mode === id} onChange={() => setMode(id)} />
+            <span aria-hidden="true">{roomIcons[id]}</span>{name.replace(/ 대결$/, '')}
+          </label>
+        ))}
+      </fieldset>
+      <p className="park-game-rule">{roomRules[mode]}</p>
+      <label>1인당 걸 코인 <input type="number" min="0" max={coins} step="1" value={amount}
+        onChange={(event) => setAmount(event.target.value)} required disabled={busy} /> <small>보유 {coins}개</small></label>
+      <button className="button button-primary" disabled={busy || !park.connected || health <= 0 || !valid}>
+        {target ? '신청하기' : '게임방 만들기'}</button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
+// 마을에서 만난 고양이에게 게임을 신청하는 창
+export function SkytrailChallenge({ target, onClose, ...props }) {
+  return (
+    <Dialog title={`${target.name} 님에게 게임 신청`} kind="skytrail-hall" onClose={onClose}>
+      {props.park.games.mine ? <p>이미 기다리는 게임이 있어요. 대결방에서 취소한 뒤 다시 신청해 주세요.</p>
+        : <GameForm {...props} target={target} onSent={onClose} />}
+    </Dialog>
+  );
+}
+
+// 받은 신청과 보낸 신청을 마을 화면 위에 띄운다. 마을은 멈추지 않는다.
+export function SkytrailInvites({ park, coins, health, onReserve, onMessage }) {
+  const [busy, setBusy] = useState(false);
+  const { mine, offers } = park.games;
+  const invite = mine ? null : offers.find(({ invited }) => invited);
+  const waiting = mine?.host && mine.target && mine.status === 'open' ? mine : null;
+  const asked = useRef(null);
+  const message = useEffectEvent(onMessage);
+
+  // 기다리던 신청이 수락 없이 사라지면 알려 준다. 내가 취소했을 때는 조용히 닫는다.
+  useEffect(() => {
+    const previous = asked.current;
+    asked.current = mine?.host && mine.target ? { id: mine.id, target: mine.target, open: mine.status === 'open' } : null;
+    if (previous?.open && park.connected && !mine) message(`${previous.target} 님이 이번에는 게임을 받지 않았어요.`);
+  }, [mine?.id, mine?.status, park.connected]);
+
+  async function run(work) {
+    setBusy(true);
+    try { await work(); } catch (reason) { onMessage(reason.message); }
+    finally { setBusy(false); }
+  }
+
+  if (invite) {
+    const poor = coins < invite.amount;
+    return (
+      <section className="park-invite" role="alert" aria-label="받은 게임 신청">
+        <span className="park-invite-icon" aria-hidden="true">{roomIcons[invite.mode]}</span>
+        <p><strong>{invite.name} 님의 게임 신청!</strong>
+          {roomNames[invite.mode]}{invite.amount > 0 && ` · 코인 ${invite.amount}개 걸기`}{poor && ' (코인이 모자라요)'}</p>
+        <button type="button" className="button button-primary" disabled={busy || poor || health <= 0 || !park.connected}
+          onClick={() => run(async () => reserveAndConfirm(park, onReserve, await park.game('claim', { id: invite.id }), 'accept'))}>수락</button>
+        <button type="button" className="button" disabled={busy || !park.connected}
+          onClick={() => run(() => park.game('decline', { id: invite.id }))}>거절</button>
+      </section>
+    );
+  }
+  if (!waiting) return null;
+  return (
+    <section className="park-invite" role="status" aria-label="보낸 게임 신청">
+      <span className="park-invite-icon" aria-hidden="true">{roomIcons[waiting.mode]}</span>
+      <p><strong>{waiting.target} 님의 대답을 기다려요</strong>{roomNames[waiting.mode]}</p>
+      <button type="button" className="button" disabled={busy || !park.connected}
+        onClick={() => { asked.current = null; run(() => park.game('cancel', { id: waiting.id })); }}>신청 취소</button>
+    </section>
+  );
+}
+
+export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { mine, offers } = park.games;
   const available = !busy && park.connected && health > 0;
 
   async function request(work) {
@@ -131,58 +251,26 @@ export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, o
     finally { setBusy(false); }
   }
 
-  async function reserveAndConfirm(draft, action) {
-    try {
-      if (draft.amount > 0 && !await onReserve({ id: draft.hold, amount: draft.amount })) {
-        throw new Error('걸 코인을 보관하지 못했어요.');
-      }
-      for (let attempt = 0; attempt < 24; attempt += 1) {
-        try { return await park.game(action, { id: draft.id }); }
-        catch (reason) {
-          if (!reason.pending || attempt === 23) throw reason;
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-      }
-    } catch (reason) {
-      await park.game('cancel', { id: draft.id }).catch(() => {});
-      throw reason;
-    }
-  }
-
   return (
     <Dialog title="대결방" kind="skytrail-hall" onClose={onClose}>
-      <p>보유 간식 코인 {coins}개</p>
       {mine ? <section className="skytrail-wager" aria-label="내 게임방">
         <strong>{roomNames[mine.mode]} · 1인당 코인 {mine.amount}개</strong>
         <p>{mine.status === 'matched' ? `${mine.host ? mine.guest : mine.name} 님과 매칭됐어요. 두 집사가 퀘스트를 마치면 자동으로 입장해요.`
           : mine.status === 'claimed' ? '상대가 건 코인을 확인하는 중이에요.'
-            : mine.status === 'draft' ? '건 코인을 확인하는 중이에요.' : '다른 집사의 수락을 기다리는 중이에요.'}</p>
+            : mine.status === 'draft' ? '건 코인을 확인하는 중이에요.' : `${mine.target ? `${mine.target} 님` : '다른 집사'}의 수락을 기다리는 중이에요.`}</p>
         <div className="catalog-actions">
           {mine.status === 'matched' && canResume && <button className="button button-primary" type="button" disabled={!available}
             onClick={onResumeMatch}>입장 대기 다시 시작</button>}
           {!mine.started && <button className="button" type="button" disabled={busy || !park.connected}
             onClick={() => request(() => park.game('cancel', { id: mine.id }))}>제안 취소</button>}
         </div>
-      </section> : <form className="skytrail-wager" onSubmit={(event) => {
-        event.preventDefault();
-        if (available && valid) request(async () => {
-          await reserveAndConfirm(await park.game('draft', { mode, amount: value }), 'publish');
-          onClose();
-        });
-      }}>
-        <label>게임 종류 <select value={mode} onChange={(event) => setMode(event.target.value)} disabled={busy}>
-          {Object.entries(roomNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select></label>
-        <label>1인당 걸 코인 <input type="number" min="0" max={coins} step="1" value={amount}
-          onChange={(event) => setAmount(event.target.value)} required disabled={busy} /></label>
-        <button className="button button-primary" disabled={!available || !valid}>게임방 만들기</button>
-      </form>}
+      </section> : <GameForm park={park} coins={coins} health={health} onReserve={onReserve} onSent={onClose} />}
       <h3>열린 제안</h3>
       {offers.length ? <ul className="skytrail-hall-list">{offers.map((offer) => <li key={offer.id}>
         <div><strong>{offer.name}</strong><small>{roomNames[offer.mode]} · 1인당 코인 {offer.amount}개</small></div>
         <button className="button" type="button" disabled={!available || Boolean(mine) || coins < offer.amount}
           aria-label={`${offer.name} 님의 제안 수락`} onClick={() => request(async () => {
-            await reserveAndConfirm(await park.game('claim', { id: offer.id }), 'accept');
+            await reserveAndConfirm(park, onReserve, await park.game('claim', { id: offer.id }), 'accept');
             onAccepted();
           })}>{coins < offer.amount ? '코인 부족' : '수락'}</button>
       </li>)}</ul> : <p>열린 제안이 없어요.</p>}

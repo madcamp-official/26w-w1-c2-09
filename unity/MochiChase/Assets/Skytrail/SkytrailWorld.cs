@@ -35,7 +35,7 @@ internal sealed class SkytrailWorld
         new("물방울 마당", new Vector3(21.6f, 0, 5.1f), 0x82C9B9u,
             "물 피하기 도전", "water", "woods", "물방울을 피해 마른 시간을 쌓으세요.", 110),
         new("고양이 카페", new Vector3(17f, 0, 22f), 0xF2A576u,
-            "미니게임 오락실", "arcade", "cafe", "12가지 미니게임 중 하나를 골라 목표 점수를 채워요.", 100),
+            "미니게임 오락실", "arcade", "cafe", "11가지 미니게임 중 하나를 골라 목표 점수를 채워요.", 100),
         new("낮잠방", new Vector3(-23f, 0, 24f), 0xB9A9E2u,
             "졸린 모찌 쓰다듬기", "pet", "moonroom", "고양이가 돌아보기 전에 손을 떼며 점수를 모으세요.", 32),
         new("간식 마당", new Vector3(-21.6f, 0, 5.1f), 0xB1D081u,
@@ -65,8 +65,8 @@ internal sealed class SkytrailWorld
             "상자 속 고양이", "arcade-shell", "cafe", "섞인 상자 중 고양이가 숨은 상자를 골라요.", 40),
         new("바위 동굴", new Vector3(68, 0, -26), 0x7E8A99u,
             "쥐 세기", "arcade-counting", "moonroom", "잠깐 보인 쥐가 몇 마리인지 맞혀요.", 40),
-        new("바람개비 언덕", new Vector3(84, 0, -4), 0x8FD1C7u,
-            "눈치 빠른 냥", "arcade-reaction", "white-bedroom", "고양이가 눈을 뜨는 순간 눌러요.", 150),
+        // 퀘스트 없이 쉬어 가는 곳. 방문·완료 기록이 지역 순서로 저장되므로 자리를 지우지 않는다.
+        new("바람개비 언덕", new Vector3(84, 0, -4), 0x8FD1C7u),
         new("호수 섬", new Vector3(60, 0, 16), 0x5FB8D9u,
             "생선 낚시", "arcade-fishing", "woods", "바늘이 초록 칸에 왔을 때 낚아채요.", 80),
         new("얼음 호숫가", new Vector3(84, 0, 26), 0xA8D8F0u,
@@ -180,12 +180,31 @@ internal sealed class SkytrailWorld
             Box(stage, "디딤돌", new Vector3(0, .006f, -2.65f + i * .65f),
                 new Vector3(.76f, .02f, .39f), 0xE8D6A6u);
 
+        if (data.Quest == "")
+        {
+            MakePinwheel(stage);
+            return;
+        }
         var post = Group(stage, "퀘스트 안내소", Vector3.forward * .85f);
         Block(Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u));
         Markers[index] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
         Markers[index].localRotation = Quaternion.Euler(28, 38, 33);
         ClearFlags[index] = MakeClearFlag(post, Vector3.up * .28f);
         if (index == RangeId) MakeDartboards(stage);
+    }
+
+    private static void MakePinwheel(Transform stage)
+    {
+        uint[] colours = { 0xF58F7Cu, 0xFFCB5Cu, 0x7CCDB6u, 0x6FB7E8u };
+        var pinwheel = Group(stage, "바람개비", Vector3.forward * .85f);
+        Block(Box(pinwheel, "바람개비 기둥", Vector3.up * 1.2f, new Vector3(.16f, 2.4f, .16f), 0xFFF3DDu));
+        var blades = Group(pinwheel, "바람개비 날개", new Vector3(0, 2.3f, -.14f));
+        for (int i = 0; i < colours.Length; i++)
+        {
+            var turn = Quaternion.Euler(0, 0, i * 90);
+            Box(blades, "날개", turn * new Vector3(.24f, .5f, 0), new Vector3(.44f, .9f, .05f), colours[i]).localRotation = turn;
+        }
+        Box(blades, "가운데 단추", Vector3.back * .05f, new Vector3(.2f, .2f, .08f), 0xFFF3DDu);
     }
 
     private static Transform MakeClearFlag(Transform parent, Vector3 position)

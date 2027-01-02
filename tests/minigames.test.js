@@ -42,7 +42,6 @@ const BOTS = {
   shell: (s) => s.phase === 'pick' && key(`n${s.order.indexOf(s.cat) + 1}`),
   counting: (s) => s.phase === 'answer' && key(`n${s.options.indexOf(s.count) + 1}`),
   colors: (s) => s.cooldown <= 0 && key(`n${s.options.indexOf(s.answer) + 1}`),
-  reaction: (s) => s.phase === 'go' && s.since > 0.2 && key('action'),
   stack: (s) => s.cooldown <= 0 && Math.abs(s.moving.x - s.tower.at(-1).x) < 0.01 && key('action'),
 };
 

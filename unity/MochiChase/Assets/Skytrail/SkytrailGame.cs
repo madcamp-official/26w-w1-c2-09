@@ -319,6 +319,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (Cleared || JournalOpen || Health == 0 || AdventureBlocksInput) return;
         if (Input.GetKeyDown(KeyCode.F)) AttackNearbyGuest();
         if (Input.GetKeyDown(KeyCode.G)) GreetGuest("heart");
+        if (Input.GetKeyDown(KeyCode.R)) ChallengeGuest();
 
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         if (summitActive) elapsed += Time.unscaledDeltaTime;
@@ -814,6 +815,14 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
+    // 만난 고양이 버튼 자리. 휴대폰에서는 질주·점프 버튼에 가리지 않게 그 위에 더 크게 둔다.
+    internal static Rect SocialBar(float width, float height, bool touch)
+    {
+        if (!touch) return new Rect((width - 440) / 2, height - 157, 440, 33);
+        float top = height - (height > 600 ? 226 : 182);
+        return new Rect((width - 440) / 2, top, 440, 48);
+    }
+
     private void ReadClickDestination(Vector2 pointer, bool move = true)
     {
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
@@ -821,8 +830,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (ShopOpen && ShopDock(Screen.width / scale).Contains(new Vector2(pointer.x, Screen.height - pointer.y) / scale)) return;
         if ((Nearby != -1 || NearCatWheel) && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
             Mathf.Abs(pointer.x - Screen.width * .5f) <= (NearCatWheel ? 173 : 132) * scale) return;
-        if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
-            Mathf.Abs(pointer.x - Screen.width * .5f) <= 168 * scale && NearbyGuestName != null) return;
+        if (NearbyGuestName != null && SocialBar(Screen.width / scale, Screen.height / scale, TouchControls)
+                .Contains(new Vector2(pointer.x, Screen.height - pointer.y) / scale)) return;
         if (TryAttackAt(pointer) || !move) return;
         if (!Physics.Raycast(view.ScreenPointToRay(pointer), out var hit, 40, ChaseRoom.ObstacleMask, QueryTriggerInteraction.Ignore)
             || hit.normal.y < .55f) return;

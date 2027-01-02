@@ -293,3 +293,28 @@ form.skytrail-wager {
   aspect-ratio: auto;
   border: 0;
 }
+
+/* 게임 신청: 게임 고르기와 마을 위에 뜨는 신청 알림 */
+.park-games {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: .45rem;
+  width: 100%; min-width: 0; margin: 0; padding: 0; border: 0;
+}
+.park-games legend { margin-bottom: .4rem; font-weight: 700; }
+.park-games label {
+  position: relative; display: flex; align-items: center; gap: .4rem; min-height: 46px; padding: .4rem .6rem;
+  border: 2px solid #e2d0b3; border-radius: .8rem; background: #fffaf0; font-size: .95rem; line-height: 1.2; word-break: keep-all; cursor: pointer;
+}
+.park-games label:has(input:checked) { border-color: #b4532f; background: #fbe5c8; font-weight: 700; }
+.park-games label:has(input:focus-visible) { outline: 3px solid #b4532f66; outline-offset: 2px; }
+.park-games input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.park-games span { font-size: 1.35rem; line-height: 1; }
+.skytrail-wager .park-game-rule { width: 100%; min-height: 2.8em; margin: .1rem 0; color: #6d5042; line-height: 1.4; }
+.park-invite {
+  position: absolute; z-index: 3; top: 62px; left: 50%; translate: -50%; box-sizing: border-box;
+  display: flex; align-items: center; gap: .6rem; width: min(30rem, calc(100% - 1rem)); padding: .6rem .8rem;
+  border: 3px solid #e0a34a; border-radius: 1rem; background: #fff8e8; color: #3f271e; box-shadow: 0 6px 20px #0004;
+}
+.park-invite-icon { font-size: 1.9rem; line-height: 1; }
+.park-invite p { flex: 1; min-width: 0; margin: 0; font-size: .92rem; line-height: 1.35; word-break: keep-all; }
+.park-invite strong { display: block; font-size: 1.02rem; }
+.park-invite .button { flex: none; min-height: 42px; padding-inline: .9rem; }

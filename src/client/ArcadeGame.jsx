@@ -12,7 +12,7 @@ const KEY_NAMES = {
 };
 
 // 미니게임 런타임을 화면에 그린다. 다른 게임과 같은 약속(mode, character, background, paused, onFinish, children)을 따른다.
-export function ArcadeGame({ mode, character, background, paused, onFinish, children }) {
+export function ArcadeGame({ mode, character, background, paused, onFinish, onScore, children }) {
   const game = findArcadeGame(mode.id) ?? findArcadeGame(`arcade-${mode.arcade}`);
   const [run] = useState(() => createRun(game, { seed: mode.seed ?? Date.now(), mode }));
   const [, redraw] = useState(0);
@@ -20,6 +20,7 @@ export function ArcadeGame({ mode, character, background, paused, onFinish, chil
   const scene = useRef(null);
   const finished = useRef(false);
   const pausedRef = useRef(paused);
+  const reported = useRef(0);
   const [unit, setUnit] = useState(0);
   useLayoutEffect(() => { pausedRef.current = paused; }, [paused]);
 
@@ -48,6 +49,10 @@ export function ArcadeGame({ mode, character, background, paused, onFinish, chil
         } else run.advance(dt);
       }
       redraw((n) => n + 1);
+      if (run.score !== reported.current) {
+        reported.current = run.score;
+        onScore?.(run.score);
+      }
       if (run.finished && !finished.current) {
         finished.current = true;
         onFinish({ score: run.score, stage: 1, reason: 'time' });

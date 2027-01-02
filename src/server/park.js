@@ -185,7 +185,20 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     });
   });
 
-  api.post('/api/park/games', authorize, games.act);
+  // 만난 고양이에게 바로 신청하면 그 고양이에게만 보인다.
+  api.post('/api/park/games', authorize, (req, res) => {
+    const { action, target } = req.body ?? {};
+    if (action === 'draft' && target !== undefined) {
+      // 게임을 고르는 동안 상대가 걸어가도 신청할 수 있게 거리는 보지 않는다.
+      const friend = activeVisitors().find(({ id }) => id === target && id !== res.locals.visitor.id);
+      if (!friend) return res.status(409).json({ message: '이 고양이는 마을을 떠났어요.' });
+      if (friend.inQuest || friend.health <= 0) {
+        return res.status(409).json({ message: `${friend.name} 님은 지금 다른 일을 하고 있어요. 잠시 후 다시 신청해 주세요.` });
+      }
+      res.locals.target = { id: friend.playerId, name: friend.name };
+    }
+    return games.act(req, res);
+  });
 
   if (hall) {
     api.get('/api/park/hall', async (req, res) => {

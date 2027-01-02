@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { findPartyMode, findSoloMode } from '../game/modes.js';
 import { seededRandom } from '../game/partyRace.js';
 import { ChuruCatch } from './ChuruCatch.jsx';
+import { ArcadeGame } from './ArcadeGame.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
@@ -15,8 +16,8 @@ export function PartyRaceArena({ room, me, sendInput, connected }) {
   const mine = room.players.find(({ id }) => id === me);
   const rival = room.players.find(({ id }) => id !== me);
   const { seed } = room.race;
-  const mode = useMemo(() => ({ ...findSoloMode(findPartyMode(room.mode).race), random: seededRandom(seed) }), [room.mode, seed]);
-  const Game = games[mode.group];
+  const mode = useMemo(() => ({ ...findSoloMode(findPartyMode(room.mode).race), random: seededRandom(seed), seed, countdown: 0 }), [room.mode, seed]);
+  const Game = mode.arcade ? ArcadeGame : games[mode.group];
   const score = useRef(0);
   const [shown, setShown] = useState(0);
   const [finished, setFinished] = useState(mine.done);
@@ -35,7 +36,7 @@ export function PartyRaceArena({ room, me, sendInput, connected }) {
     return () => clearInterval(timer);
   }, [playing, settled, finished]);
 
-  const myScore = Math.max(shown, mine.score);
+  const myScore = mode.arcade ? (mine.done ? mine.score : shown) : Math.max(shown, mine.score);
   const lead = myScore - rival.score;
   const share = myScore + rival.score === 0 ? 50 : 100 * myScore / (myScore + rival.score);
   return (

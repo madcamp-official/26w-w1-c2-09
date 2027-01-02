@@ -17,7 +17,8 @@ export function validSoloResult(mode, { score, stage }, serverElapsed) {
     if (mode.seconds) {
       return caught <= 1 + mode.seconds * 1_000 / CHURU_NEXT_MS && serverElapsed >= CHURU_START_MS + mode.seconds * 1_000;
     }
-    return serverElapsed >= CHURU_START_MS + caught * CHURU_NEXT_MS + churuFallTime(caught);
+    // 먹으면 안 되는 것을 먹으면 다음 간식이 떨어지기 전에도 끝난다.
+    return serverElapsed >= CHURU_START_MS + (caught ? (caught - 1) * CHURU_NEXT_MS : churuFallTime(0));
   }
   if (mode.id === 'water-timed') {
     const limit = mode.seconds * 1_000;

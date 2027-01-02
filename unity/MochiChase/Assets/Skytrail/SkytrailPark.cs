@@ -74,6 +74,7 @@ public sealed partial class SkytrailGame
         float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed, int act);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
+    [DllImport("__Internal")] private static extern void MochiParkChallenge(string id, string name);
     [DllImport("__Internal")] private static extern void MochiParkAttack(string id, int damage);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
 #endif
@@ -159,6 +160,25 @@ public sealed partial class SkytrailGame
         return nearest;
     }
 
+    // 지도에 다른 고양이를 보여 줄지는 이 브라우저에 기억한다.
+    private const string MapCatsKey = "skytrail.map-cats";
+    private bool? mapCats;
+    internal bool ShowMapCats
+    {
+        get => mapCats ??= PlayerPrefs.GetInt(MapCatsKey, 1) == 1;
+        set
+        {
+            mapCats = value;
+            PlayerPrefs.SetInt(MapCatsKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    internal IEnumerable<(string name, Vector3 spot)> GuestSpots()
+    {
+        foreach (var guest in guests.Values) yield return (guest.data.name, guest.cat.position);
+    }
+
     internal string NearbyGuestName => NearbyGuest()?.data.name;
     // 다트 장갑을 무기로 쓰면 냥펀치 피해가 두 배가 된다.
     internal int PunchDamage => Wallet.bow ? WeaponDamage : AttackDamage;
@@ -216,6 +236,17 @@ public sealed partial class SkytrailGame
         if (guest == null) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
         MochiParkGreet(guest.data.id, kind);
+#endif
+    }
+
+    // 게임과 걸 코인은 웹 화면에서 고른다.
+    internal void ChallengeGuest()
+    {
+        if (AdventureBlocksInput || JournalOpen || ParkQuestActive || rangeActive || RidingCatWheel || Health == 0) return;
+        var guest = NearbyGuest();
+        if (guest == null) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkChallenge(guest.data.id, guest.data.name);
 #endif
     }
 

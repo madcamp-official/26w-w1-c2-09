@@ -1,4 +1,4 @@
-import { ARCADE_SOLO_MODES } from '../minigames/index.js';
+import { ARCADE_SOLO_MODES, DUEL_GAMES, arcadeModeId } from '../minigames/index.js';
 
 // group이 같은 모드는 목록에서 카드 하나로 묶고, 시작 화면에서 tab 이름으로 고른다. 카드 이름은 첫 모드의 이름이다.
 // cat은 모드마다 정해진 고양이다. 목록 카드 그림에 나오는 고양이와 맞춘다.
@@ -45,6 +45,16 @@ export const PARTY_MODES = [
 const PARK_MODES = [
   { id: 'shared', name: '한 손 두 집사', cat: 'gray', detail: '한 사람은 손을 움직이고 다른 사람은 눌러요. 함께 120점을 모으세요.',
     min: 2, max: 2, seconds: 40, teamGoal: 120, parkOnly: true },
+  ...DUEL_GAMES.map((game) => ({ id: `${game.id}-versus`, name: `${game.name} 대결`, cat: game.cat, detail: game.detail,
+    min: 2, max: 2, seconds: game.seconds, race: arcadeModeId(game), ranked: false, parkOnly: true })),
+];
+
+// 마을에서 신청할 수 있는 게임. 고르는 화면에 나오는 순서다.
+export const PARK_GAMES = [
+  ...['duel', 'treat-versus', 'water-versus'].map((id) => PARTY_MODES.find((mode) => mode.id === id)),
+  ...PARK_MODES.filter(({ race }) => race),
+  ...[CHASE_VERSUS, 'standoff'].map((id) => PARTY_MODES.find((mode) => mode.id === id)),
+  ...PARK_MODES.filter(({ race }) => !race),
 ];
 
 export const RANKED_PARTY_MODES = PARTY_MODES.filter(({ ranked }) => ranked !== false);

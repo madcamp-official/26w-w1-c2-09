@@ -11,6 +11,24 @@ export const TREATS = {
   churu: { height: 0.17, minHeight: 54, aspect: 48 / 245, points: 25 },
   fish: { height: 0.11, minHeight: 40, aspect: 1, points: 30 },
 };
+// 고양이가 먹으면 안 되는 것. 첫 간식 다음부터 간식 옆에서 섞여 떨어진다.
+export const JUNK = [
+  { icon: '🍫', name: '초콜릿' },
+  { icon: '🧅', name: '양파' },
+  { icon: '🍇', name: '포도' },
+  { icon: '🌶️', name: '고추' },
+  { icon: '🧦', name: '양말' },
+  { icon: '☕', name: '커피' },
+];
+export const JUNK_SIZE = { height: 0.11, minHeight: 40, aspect: 1 };
+// 놓쳐도 되는 모드에서 잘못 먹으면 이 시간 동안 간식을 못 먹는다.
+export const SICK_MS = 2_000;
+// 한꺼번에 화면에 있을 수 있는 개수
+export const MAX_JUNK = 3;
+const JUNK_CHANCE = 0.65;
+const JUNK_SPOTS = [0.14, 0.23, 0.32, 0.41, 0.5, 0.59, 0.68, 0.77, 0.86];
+// 간식을 받는 길을 막지 않도록 지금 간식에서 떨어뜨리는 거리(경기장 너비의 비율)
+const JUNK_GAP = 0.26;
 const FISH_CHANCE = 0.4;
 const BONUS_MS = 850;
 const LANES = [0.22, 0.77, 0.51, 0.32, 0.72];
@@ -31,6 +49,10 @@ export function fewestTreats(score, firstCaught = true) {
   return null;
 }
 
+const touches = (cat, item, halfHeight, aspect, width, height, catWidth) =>
+  Math.abs(cat.x - item.x) * width <= halfHeight * aspect + catWidth * 0.32
+  && Math.abs(cat.y - item.y) * height <= halfHeight + catWidth * 0.26;
+
 export class ChuruGame {
   constructor({ seconds = Infinity, random = Math.random, fallScale = 1, targetScore } = {}) {
     this.random = random;
@@ -48,6 +70,13 @@ export class ChuruGame {
     this.bonus = null;
     this.bonusUntil = 0;
     this.result = null;
+    this.junk = [];
+    this.sickUntil = 0;
+  }
+
+  // 놓치면 끝나는 모드에서는 먹으면 안 되는 것을 먹어도 끝난다.
+  get strict() {
+    return this.limit === Infinity && !this.targetScore;
   }
 
   start(now) {
@@ -63,6 +92,32 @@ export class ChuruGame {
     this.bonus = { ...bonus, id: this.turn };
     this.bonusUntil = now + BONUS_MS;
     this.dropAt = now + CHURU_NEXT_MS;
+    this.addJunk();
+  }
+
+  // 대결하는 두 화면에서 같은 순서로 떨어지도록, 떨어뜨리지 않을 때도 난수를 똑같이 쓴다.
+  addJunk() {
+    const [chance, spot, item, delay] = Array.from({ length: 4 }, () => this.random());
+    if (chance >= JUNK_CHANCE) return;
+    const lane = LANES[this.turn % LANES.length];
+    const spots = JUNK_SPOTS.filter((x) => Math.abs(x - lane) >= JUNK_GAP);
+    const fall = churuFallTime(this.caught) * this.fallScale;
+    this.junk.push({
+      id: this.turn, ...JUNK[Math.floor(item * JUNK.length)],
+      x: spots[Math.floor(spot * spots.length)], dropAt: this.dropAt + delay * fall * 0.3, fall,
+    });
+    if (this.junk.length > MAX_JUNK) this.junk.shift();
+  }
+
+  // 지금 보이는 것만 돌려준다. 고양이에게 닿은 것은 eaten으로 알려 준다.
+  dropJunk(now, cat, width, height, catWidth) {
+    this.junk = this.junk.filter(({ dropAt, fall }) => now < dropAt + fall);
+    const size = height > 0 ? Math.max(JUNK_SIZE.height, JUNK_SIZE.minHeight / height) : JUNK_SIZE.height;
+    const shown = this.junk.filter(({ dropAt }) => now >= dropAt)
+      .map((item) => ({ ...item, y: CHURU_FLOOR * (now - item.dropAt) / item.fall - size / 2 }));
+    const eaten = now >= this.sickUntil && cat && width > 0 && height > 0
+      ? shown.find((item) => touches(cat, item, size * height / 2, JUNK_SIZE.aspect, width, height, catWidth)) : undefined;
+    return { shown, eaten };
   }
 
   snapshot(now, cat, width, height, catWidth) {
@@ -71,6 +126,21 @@ export class ChuruGame {
     if (!this.result && now >= this.endAt) {
       this.result = { score: this.score, treats: this.caught, reason: 'time' };
     }
+    let junk = [];
+    if (!this.result) {
+      const { shown, eaten } = this.dropJunk(now, cat, width, height, catWidth);
+      junk = shown;
+      if (eaten && this.strict) {
+        this.result = { score: this.score, treats: this.caught, reason: 'junk', junk: eaten.name };
+      } else if (eaten) {
+        this.sickUntil = now + SICK_MS;
+        this.junk = this.junk.filter(({ id }) => id !== eaten.id);
+        junk = shown.filter(({ id }) => id !== eaten.id);
+        this.bonus = { x: eaten.x, y: eaten.y, sick: true, id: `sick-${eaten.id}` };
+        this.bonusUntil = now + BONUS_MS;
+      }
+    }
+    const sick = now < this.sickUntil;
     if (!this.result && progress >= 0) {
       const fall = Math.min(1, progress);
       const drift = Math.sin(Math.PI * fall) * (this.turn % 2 === 0 ? 0.04 : -0.04);
@@ -81,17 +151,13 @@ export class ChuruGame {
         x: LANES[this.turn % LANES.length] + drift,
         y: CHURU_FLOOR * fall - packetHeight / 2,
       };
-      if (progress >= 1 && this.limit === Infinity && !this.targetScore) {
+      if (progress >= 1 && this.strict) {
         this.result = { score: this.score, treats: this.caught, reason: 'churu-missed' };
       } else if (progress >= 1) {
         this.next(now, { x: packet.x, y: packet.y, missed: true });
         packet = null;
-      } else if (cat && width > 0 && height > 0) {
-        const halfHeight = packetHeight * height / 2;
-        const halfWidth = halfHeight * treat.aspect;
-        const touches = Math.abs(cat.x - packet.x) * width <= halfWidth + catWidth * 0.32
-          && Math.abs(cat.y - packet.y) * height <= halfHeight + catWidth * 0.26;
-        if (touches) {
+      } else if (!sick && cat && width > 0 && height > 0) {
+        if (touches(cat, packet, packetHeight * height / 2, treat.aspect, width, height, catWidth)) {
           this.caught += 1;
           this.score += treat.points;
           if (this.targetScore && this.score >= this.targetScore) {
@@ -104,7 +170,7 @@ export class ChuruGame {
       }
     }
     return {
-      packet, bonus: now < this.bonusUntil ? this.bonus : null,
+      packet, junk, sick, bonus: now < this.bonusUntil ? this.bonus : null,
       caught: this.caught, score: this.score, result: this.result,
       seconds: this.limit === Infinity ? null : Math.ceil(Math.min(this.limit, Math.max(0, this.endAt - now)) / 1_000),
     };
