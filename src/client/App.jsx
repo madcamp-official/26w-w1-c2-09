@@ -47,6 +47,19 @@ async function request(path, options = {}) {
 }
 
 const MUSIC_KEY = 'sseudam.music';
+// .env.local에 VITE_VILLAGE_HOME=1을 두면 쓰담쓰담 마을을 메인으로 쓴다.
+// 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
+const VILLAGE_HOME = import.meta.env.VITE_VILLAGE_HOME === '1';
+
+function MusicToggle({ on, onToggle, floating = false }) {
+  const label = on ? '배경 음악 끄기' : '배경 음악 켜기';
+  return (
+    <button type="button" className={`music-toggle${floating ? ' music-toggle--floating' : ''}`} onClick={onToggle}
+      aria-pressed={on} aria-label={label} title={label}>
+      {on ? <Music size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+    </button>
+  );
+}
 
 export function App() {
   const [screen, setScreen] = useState(() => PARTY_MODES.length > 0 && inviteCode() ? 'party' : 'play');
@@ -87,7 +100,7 @@ export function App() {
   const [startError, setStartError] = useState('');
   const [modeId, setModeId] = useState('classic');
   // 타이틀 화면을 열어 둔 게임. 없으면 게임 목록을 보여준다.
-  const [introId, setIntroId] = useState(null);
+  const [introId, setIntroId] = useState(VILLAGE_HOME ? 'skytrail' : null);
   const [backgroundId, setBackgroundId] = useState(loadBackground);
   const board = useRef(null);
   const runCounter = useRef(0);
@@ -151,7 +164,7 @@ export function App() {
 
   function returnToLobby(intro = null) {
     if (startingRef.current) return;
-    setIntroId(intro);
+    setIntroId(intro ?? (VILLAGE_HOME ? 'skytrail' : null));
     setRun(null);
     setRecord(null);
     setStartError('');
@@ -326,7 +339,7 @@ export function App() {
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || unityMode) ? 'page page--game' : 'page';
   return (
     <div className={playing || unityMode || party ? 'app app--arcade' : 'app'}>
-      <header className="site-header">
+      {VILLAGE_HOME ? showingStart && <MusicToggle on={musicOn} onToggle={toggleMusic} floating /> : <header className="site-header">
         <div className="header-inner">
           <button className="wordmark" onClick={() => returnToLobby()} aria-label="쓰담쓰담 시작 화면으로">
             <span className="brand-icon"><PawPrint size={22} strokeWidth={2.4} /></span>
@@ -343,12 +356,9 @@ export function App() {
               랭킹
             </button>
           </nav>
-          <button type="button" className="music-toggle" onClick={toggleMusic} aria-pressed={musicOn}
-            aria-label={musicOn ? '배경 음악 끄기' : '배경 음악 켜기'} title={musicOn ? '배경 음악 끄기' : '배경 음악 켜기'}>
-            {musicOn ? <Music size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
-          </button>
+          <MusicToggle on={musicOn} onToggle={toggleMusic} />
         </div>
-      </header>
+      </header>}
 
       <main className={pageClass}>
         {party ? (
@@ -366,7 +376,8 @@ export function App() {
           </GameDisplay>
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
-            mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={() => returnToLobby()}
+            mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={VILLAGE_HOME && introMode?.id === 'skytrail' ? undefined : () => returnToLobby()}
+            backLabel={VILLAGE_HOME ? '← 쓰담쓰담 마을' : undefined}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             parkPin={parkPin} onParkPinChange={(value) => { setParkPin(value); setStartError(''); }}
             parkCat={parkCat} onParkCatChange={changeParkCat}

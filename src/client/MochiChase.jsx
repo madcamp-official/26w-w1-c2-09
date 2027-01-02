@@ -8,7 +8,7 @@ import { PARK_TALK } from '../game/parkTalk.js';
 import { SkytrailTalk } from './SkytrailTalk.jsx';
 import { SkytrailHall } from './SkytrailHall.jsx';
 import { createSkytrailProgress } from './skytrailProgress.js';
-import { playVillageSound, wakeVillageSound } from './villageSound.js';
+import { muteMusic, playVillageSound, wakeVillageSound } from './villageSound.js';
 import './chase.css';
 
 const SOUND_KEY = 'sseudam.park.sound';
@@ -316,6 +316,13 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       playVillageSound(null);
     };
   }, [skytrail, status]);
+
+  // 마을에서 소리를 끄면 사이트 배경 음악도 함께 조용해진다.
+  useEffect(() => {
+    if (!skytrail) return;
+    muteMusic(!soundOn);
+    return () => muteMusic(false);
+  }, [skytrail, soundOn]);
 
   function toggleSound() {
     const next = !soundOn;

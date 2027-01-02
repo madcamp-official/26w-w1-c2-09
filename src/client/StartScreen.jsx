@@ -41,7 +41,7 @@ function ModePicker({ mode, onChange, disabled }) {
 export function StartScreen({
   nickname, onNicknameChange, backgroundId, onBackgroundChange,
   parkPin, onParkPinChange, parkCat, onParkCatChange,
-  mode, onOpen, onModeChange, onBack, onStart, onHelp, busy, error, children,
+  mode, onOpen, onModeChange, onBack, backLabel, onStart, onHelp, busy, error, children,
 }) {
   if (!mode) {
     return (
@@ -55,7 +55,7 @@ export function StartScreen({
   const park = mode.id === 'skytrail';
   return (
     <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
-      catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
+      catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
         onStart('login');
