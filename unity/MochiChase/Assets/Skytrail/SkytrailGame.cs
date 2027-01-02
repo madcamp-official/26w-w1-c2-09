@@ -38,6 +38,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private Vector3 velocity;
     private Vector3 spawn;
     private Vector2 stick;
+    // 휴대폰 왼쪽 아래 질주 버튼을 누르고 있는지
+    private bool touchSprint;
     private Vector3? clickDestination;
     private float yaw, pitch, cameraDistance;
     private bool browserPaused;
@@ -177,7 +179,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         Wallet.Save();
     }
 
-    private static Vector3 Shelter(int region) => region == 0 ? Vector3.back * .8f
+    // 광장 술래잡기터는 출발점 바로 옆이라 그곳을 발견해도 광장 출발점에서 다시 시작한다.
+    private static Vector3 Shelter(int region) => region == 0 || region == SkytrailWorld.ChaseId ? Vector3.back * .8f
         : SkytrailWorld.Regions[region].Centre + Vector3.back * 1.25f;
 
     private void RestoreShelter()
@@ -323,7 +326,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
-        bool wheelSprint = RidingCatWheel && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        bool wheelSprint = RidingCatWheel && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || touchSprint);
         float wheelMeters = world.CatWheel.Advance(RidingCatWheel ? Mathf.Clamp01(z + stick.y) : 0, wheelSprint, dt);
         if (RidingCatWheel)
         {
@@ -386,7 +389,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
         bool jump = Input.GetKeyDown(KeyCode.Space) || touchJump;
         touchJump = false;
-        bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || touchSprint;
         float turnSpeed = x != 0 || z != 0 ? KeyboardTurnSpeed : 1000f;
         Advance(direction, carriedByTower, jump, sprint, dt, turnSpeed);
         TrackAdventure(dt);
@@ -957,10 +960,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
     public void SetTouchInput(string value)
     {
         if (JournalOpen || Health == 0 || Cleared || AdventureBlocksInput || rangeActive) return;
+        // "x y 점프 [질주]". 질주 값은 휴대폰 질주 버튼이 생기면서 더해졌다.
         var parts = value.Split(' ');
-        if (parts.Length != 3 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)) return;
+        if (parts.Length is < 3 or > 4 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)) return;
         stick = Vector2.ClampMagnitude(new Vector2(x, y), 1);
         touchJump |= parts[2] == "1";
+        touchSprint = parts.Length == 4 && parts[3] == "1";
     }
 
     private static bool Parse(string value, out float number) =>

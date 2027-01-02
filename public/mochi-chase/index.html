@@ -9,40 +9,41 @@
     canvas { display: block; width: 100%; height: 100%; outline: none; }
     #status { position: absolute; top: 45%; width: 100%; text-align: center; font: 17px system-ui; }
     #status[hidden] { display: none; }
-    .touch-layout canvas { height: calc(100% - 100px); touch-action: none; }
+    .touch-layout canvas { height: 100%; touch-action: none; }
     .skytrail-layout canvas { touch-action: none; }
     .touch-layout.target-range canvas { height: 100%; }
     .target-range .touch-controls { display: none; }
-    .touch-controls {
-      box-sizing: border-box; height: 100px; padding: 8px 16px;
-      display: flex; gap: 10px; align-items: center; justify-content: space-between;
-      background: #262429; color: #fff8eb; font: 600 14px system-ui;
-      user-select: none; -webkit-user-select: none;
-    }
+    /* 휴대폰 조작은 게임 화면 위에 띄운다. 왼쪽 절반을 누른 자리에 조이스틱이 생기고, 아래 두 귀퉁이에 질주와 점프가 있다. */
+    .touch-controls { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; font: 700 15px system-ui; }
     .touch-controls[hidden], .touch-action[hidden] { display: none; }
-    .touch-stick, .touch-action { touch-action: none; -webkit-touch-callout: none; flex: none; }
+    .touch-stick, .touch-action { touch-action: none; -webkit-touch-callout: none; }
     .touch-stick {
-      width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
-      background: #49444e; border: 2px solid #887e90; box-sizing: border-box;
+      position: absolute; left: 0; top: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px;
+      border-radius: 50%; display: grid; place-items: center; box-sizing: border-box;
+      background: #26242959; border: 2px solid #fff8eb99; opacity: 0; transition: opacity .12s;
     }
+    .touch-stick[data-active] { opacity: 1; }
     .touch-knob {
-      width: 32px; height: 32px; border-radius: 50%; background: #eee2d2; pointer-events: none;
+      width: 46px; height: 46px; border-radius: 50%; background: #eee2d2; pointer-events: none;
       box-shadow: 0 3px 6px #18151a88;
     }
     .touch-action {
-      min-width: 70px; min-height: 58px; padding: 0 10px; border-radius: 999px;
-      border: 1px solid #fff0c3; color: #38241b; background: #ffd187; font: inherit;
+      position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 78px; height: 78px;
+      border-radius: 50%; pointer-events: auto; border: 2px solid #fff0c3; color: #38241b;
+      background: #ffd187e6; font: inherit; box-shadow: 0 4px 10px #18151a55;
     }
+    .touch-sprint { left: calc(22px + env(safe-area-inset-left)); background: #a8e0c6e6; }
+    .touch-jump { right: calc(22px + env(safe-area-inset-right)); }
     .touch-action[data-held] { background: #f4a74a; }
-    .touch-hint { margin: 0; text-align: center; font-size: 12px; }
+    .touch-sprint[data-held] { background: #6fc59e; }
   </style>
 </head>
 <body>
   <canvas id="chase" width="880" height="550" tabindex="0" aria-label="집사와 모찌가 있는 거실"></canvas>
   <div class="touch-controls" hidden>
-    <div class="touch-stick" role="group" aria-label="이동 조이스틱"><span class="touch-knob" aria-hidden="true"></span></div>
-    <p class="touch-hint">시점 자동 회전<br>끝까지 밀어 달리기</p>
-    <button type="button" class="touch-action">점프</button>
+    <div class="touch-stick" aria-hidden="true"><span class="touch-knob"></span></div>
+    <button type="button" class="touch-action touch-sprint">질주</button>
+    <button type="button" class="touch-action touch-jump">점프</button>
   </div>
   <div id="status" role="status"></div>
   <script>
@@ -58,7 +59,6 @@
       document.title = '쓰담쓰담 마을';
       document.body.classList.add('skytrail-layout');
       canvas.setAttribute('aria-label', '쓰담쓰담 마을 3D 게임');
-      document.querySelector('.touch-hint').innerHTML = '화면을 밀어<br>시점 바꾸기';
     }
     const touchMode = matchMedia('(any-pointer: coarse)').matches;
     let instance;
@@ -192,7 +192,7 @@
       if (skytrail) villageHover = null;
       if (event.button === 2 || skytrail && event.button === 0) {
         if (skytrail) {
-          if (villageDrag) return;
+          if (villageDrag || joystickTouch(event)) return;
           villageDrag = {
             id: event.pointerId, x: event.clientX, y: event.clientY, orbiting: event.button === 2,
           };
@@ -263,77 +263,108 @@
       const yUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? height : 1;
       queueOrbit(event.deltaX * xUnits, event.deltaY * yUnits);
     }, { passive: false });
+    // 휴대폰에서 화면 왼쪽 절반을 누르면 그 자리에 조이스틱을 띄운다. 오른쪽 절반은 시점을 돌린다.
+    function joystickTouch(event) {
+      return touchMode && event.pointerType === 'touch' && event.clientX < canvas.clientWidth * .5
+        && !document.body.classList.contains('target-range');
+    }
     function installTouchControls() {
       const controls = document.querySelector('.touch-controls');
       const stick = controls.querySelector('.touch-stick');
       const knob = controls.querySelector('.touch-knob');
-      const action = controls.querySelector('.touch-action');
-      let stickId = null;
-      let actionId = null;
+      const jump = controls.querySelector('.touch-jump');
+      const sprintButton = controls.querySelector('.touch-sprint');
+      const RADIUS = 44;
+      let stickTouch = null;
+      let jumpId = null;
+      let sprintId = null;
+      let sprint = false;
       let cameraPointer = null;
       let x = 0;
       let y = 0;
       function send(pressed = false) {
-        instance.SendMessage(receiver, 'SetTouchInput', `${x.toFixed(3)} ${y.toFixed(3)} ${pressed ? 1 : 0}`);
+        instance.SendMessage(receiver, 'SetTouchInput', `${x.toFixed(3)} ${y.toFixed(3)} ${pressed ? 1 : 0} ${sprint ? 1 : 0}`);
       }
-      function startControl(event) {
+      function startControl(event, element = event.currentTarget) {
         event.preventDefault();
         canvas.focus({ preventScroll: true });
-        event.currentTarget.setPointerCapture(event.pointerId);
+        element.setPointerCapture(event.pointerId);
         if (!skytrail) instance.SendMessage(receiver, 'ResumeFromTouch');
       }
       function moveStick(event) {
-        if (event.pointerId !== stickId) return;
-        const rect = stick.getBoundingClientRect();
-        const dx = event.clientX - rect.left - rect.width / 2;
-        const dy = event.clientY - rect.top - rect.height / 2;
-        const radius = (rect.width - knob.offsetWidth) / 2;
+        if (event.pointerId !== stickTouch?.id) return;
+        const dx = event.clientX - stickTouch.x;
+        const dy = event.clientY - stickTouch.y;
         const distance = Math.hypot(dx, dy);
-        const limit = Math.max(radius, distance);
-        x = distance < radius * .12 ? 0 : dx / limit;
-        y = distance < radius * .12 ? 0 : -dy / limit;
-        knob.style.transform = `translate(${x * radius}px, ${-y * radius}px)`;
+        stickTouch.moved = Math.max(stickTouch.moved, distance);
+        const limit = Math.max(RADIUS, distance);
+        x = distance < RADIUS * .12 ? 0 : dx / limit;
+        y = distance < RADIUS * .12 ? 0 : -dy / limit;
+        knob.style.transform = `translate(${x * RADIUS}px, ${-y * RADIUS}px)`;
         send();
       }
       function resetStick() {
-        stickId = null;
+        stickTouch = null;
         x = y = 0;
         knob.style.transform = '';
-      }
-      function resetAction() {
-        actionId = null;
-        action.removeAttribute('data-held');
+        stick.removeAttribute('data-active');
       }
       function bindRelease(element, handler) {
         for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) element.addEventListener(event, handler);
       }
-      stick.addEventListener('pointerdown', event => {
-        if (stickId !== null) return;
-        startControl(event);
-        stickId = event.pointerId;
+      canvas.addEventListener('pointerdown', (event) => {
+        if (stickTouch || !joystickTouch(event)) return;
+        startControl(event, canvas);
+        stickTouch = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), moved: 0 };
+        stick.style.left = `${event.clientX}px`;
+        stick.style.top = `${event.clientY}px`;
+        stick.setAttribute('data-active', '');
         moveStick(event);
       });
-      stick.addEventListener('pointermove', moveStick);
-      bindRelease(stick, event => {
-        if (event.pointerId !== stickId) return;
+      canvas.addEventListener('pointermove', moveStick);
+      bindRelease(canvas, (event) => {
+        if (event.pointerId !== stickTouch?.id) return;
+        // 움직이지 않고 톡 누른 것은 지금처럼 화면 누르기(고양이 공격 등)로 보낸다.
+        const tap = event.type === 'pointerup' && stickTouch.moved < 8 && performance.now() - stickTouch.at < 350;
         resetStick();
         send();
+        if (tap && skytrail && controlsReady && !sitePaused) {
+          const bounds = canvas.getBoundingClientRect();
+          instance.SendMessage(receiver, 'MoveToBrowserPoint',
+            `${(event.clientX - bounds.left) / bounds.width} ${(bounds.bottom - event.clientY) / bounds.height}`);
+        }
       });
-      action.addEventListener('pointerdown', event => {
-        if (actionId !== null) return;
+      jump.addEventListener('pointerdown', (event) => {
+        if (jumpId !== null) return;
         startControl(event);
-        actionId = event.pointerId;
-        action.setAttribute('data-held', '');
+        jumpId = event.pointerId;
+        jump.setAttribute('data-held', '');
         send(true);
       });
-      bindRelease(action, event => {
-        if (event.pointerId !== actionId) return;
-        resetAction();
+      bindRelease(jump, (event) => {
+        if (event.pointerId !== jumpId) return;
+        jumpId = null;
+        jump.removeAttribute('data-held');
+        send();
+      });
+      sprintButton.addEventListener('pointerdown', (event) => {
+        if (sprintId !== null) return;
+        startControl(event);
+        sprintId = event.pointerId;
+        sprint = true;
+        sprintButton.setAttribute('data-held', '');
+        send();
+      });
+      bindRelease(sprintButton, (event) => {
+        if (event.pointerId !== sprintId) return;
+        sprintId = null;
+        sprint = false;
+        sprintButton.removeAttribute('data-held');
         send();
       });
       if (!skytrail) {
         canvas.addEventListener('pointerdown', event => {
-          if (event.pointerType !== 'touch' || cameraPointer) return;
+          if (event.pointerType !== 'touch' || cameraPointer || joystickTouch(event)) return;
           canvas.setPointerCapture(event.pointerId);
           cameraPointer = event;
         });
@@ -348,7 +379,10 @@
       }
       releaseTouch = () => {
         resetStick();
-        resetAction();
+        jumpId = sprintId = null;
+        sprint = false;
+        jump.removeAttribute('data-held');
+        sprintButton.removeAttribute('data-held');
         cameraPointer = null;
         send();
       };

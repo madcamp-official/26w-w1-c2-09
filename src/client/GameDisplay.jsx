@@ -28,6 +28,46 @@ export function useGameDisplay(active, onPause, onResume) {
   }
 
   const pauseFromEvent = useEffectEvent(pause);
+  const pausedNow = useRef(paused);
+  pausedNow.current = paused;
+
+  // 게임은 반드시 전체화면으로 한다. 시작할 때 전체화면 요청이 거절되거나 빠져나오지 못한 채 시작하면,
+  // 다음에 누르거나 키를 칠 때(게임 화면 iframe 안 포함) 다시 요청한다. Esc로 축소한 동안에는 두지 않는다.
+  useEffect(() => {
+    if (!active) return;
+    const listening = new WeakSet();
+    function ensure(event) {
+      if (pausedNow.current || document.fullscreenElement || event.key === 'Escape') return;
+      void requestGameFullscreen();
+    }
+    function listen(target) {
+      if (!target || listening.has(target)) return;
+      listening.add(target);
+      target.addEventListener('pointerdown', ensure, true);
+      target.addEventListener('keydown', ensure, true);
+    }
+    function listenFrames() {
+      for (const frame of root.current?.querySelectorAll('iframe') ?? []) {
+        try { listen(frame.contentWindow); } catch { /* 다른 출처의 화면은 들을 수 없다. */ }
+      }
+    }
+    listen(window);
+    listenFrames();
+    if (!document.fullscreenElement && !pausedNow.current) void requestGameFullscreen();
+    const timer = setInterval(listenFrames, 1000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pointerdown', ensure, true);
+      window.removeEventListener('keydown', ensure, true);
+      for (const frame of root.current?.querySelectorAll('iframe') ?? []) {
+        try {
+          frame.contentWindow?.removeEventListener('pointerdown', ensure, true);
+          frame.contentWindow?.removeEventListener('keydown', ensure, true);
+        } catch { /* 이미 닫힌 화면 */ }
+      }
+    };
+  }, [active]);
+
   useEffect(() => {
     if (!active) {
       setPaused(false);

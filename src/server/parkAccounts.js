@@ -7,7 +7,7 @@ const cooldown = 5 * 60_000;
 const SAME_NICKNAMES = 5;
 const integer = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 // 마을 지역 수. 방문·완료 기록은 지역마다 한 비트이고, 기록 배열은 예전 7칸·8칸 저장도 받는다.
-export const PARK_REGIONS = 20;
+export const PARK_REGIONS = 21;
 export const REGION_MASK = 2 ** PARK_REGIONS - 1;
 
 function validHealth(wallet) {
@@ -28,7 +28,7 @@ function validProgress(wallet) {
   return (!run || integer(run.seeds, 63) && integer(run.seals, 7) && integer(run.hearts, 3)
       && integer(run.puzzle, 3) && integer(run.seconds, 1_000_000) && typeof run.hidden === 'boolean'
       && typeof run.active === 'boolean')
-    && Array.isArray(wallet.best) && [7, 8, PARK_REGIONS].includes(wallet.best.length) && wallet.best.every((score) => integer(score, 10_000))
+    && Array.isArray(wallet.best) && [7, 8, 20, PARK_REGIONS].includes(wallet.best.length) && wallet.best.every((score) => integer(score, 10_000))
     && (wallet.clearedAt === undefined || Array.isArray(wallet.clearedAt) && wallet.clearedAt.length === wallet.best.length
       && wallet.clearedAt.every((time) => integer(time, 100_000_000_000)))
     && Array.isArray(wallet.parkSettlements) && wallet.parkSettlements.length <= 24

@@ -31,6 +31,9 @@ mergeInto(LibraryManager.library, {
   MochiParkPickup: function (id) {
     window.parent.postMessage({ type: 'park-pickup', id: UTF8ToString(id) }, location.origin);
   },
+  MochiChaseQuestResult: function (score) {
+    window.parent.postMessage({ type: 'chase-quest-result', score: score }, location.origin);
+  },
   MochiSkytrailQuest: function (payload) {
     if (window.parent === window) return 0;
     window.parent.postMessage({ type: 'skytrail-quest', quest: JSON.parse(UTF8ToString(payload)) }, location.origin);
