@@ -7,7 +7,7 @@ import { modeCapacity } from './GameCatalog.jsx';
 import './intro.css';
 
 // 게임을 고르면 열리는 시작 화면. 고른 배경 위에 그 모드의 고양이와 짧은 규칙을 보여주고 setup에서 시작한다.
-export function GameIntro({ mode, title = mode.name, catImage, background, onBack, busy = false, setup, children }) {
+export function GameIntro({ mode, title = mode.name, catImage, background, onBack, backLabel = '← 게임 목록', busy = false, setup, children }) {
   const heading = useRef(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export function GameIntro({ mode, title = mode.name, catImage, background, onBac
     <section className="game-intro" aria-labelledby="intro-title">
       <img className="intro-backdrop" src={findBackground(background).image} alt="" draggable="false" />
       <div className="intro-title">
-        <button type="button" className="intro-link" onClick={onBack} disabled={busy}>← 게임 목록</button>
+        {onBack && <button type="button" className="intro-link" onClick={onBack} disabled={busy}>{backLabel}</button>}
         <h1 id="intro-title" ref={heading} tabIndex={-1}>{title}</h1>
         {mode?.max && <p className="intro-capacity">{modeCapacity(mode)}</p>}
         {mode && <ul>{rulesForDevice(MODE_SUMMARY[mode.id] ?? [mode.detail]).map((rule) => <li key={rule}>{rule}</li>)}</ul>}

@@ -207,6 +207,8 @@ const MUSIC_VOLUME = .16;
 // 고양이 춤이나 회전 소리가 나는 동안에는 배경 음악을 줄인다.
 const MUSIC_DUCKED = .06;
 let music;
+// 마을에서 소리를 끄면 배경 음악도 잠시 조용히 한다.
+let musicMuted = false;
 const buffers = {};
 let context;
 let playing;
@@ -237,7 +239,7 @@ export function playVillageSound(kind) {
     source.stop(context.currentTime + .3);
     playing = null;
   }
-  music?.gain.gain.setTargetAtTime(kind ? MUSIC_DUCKED : MUSIC_VOLUME, context.currentTime, .15);
+  music?.gain.gain.setTargetAtTime(musicLevel(kind), context.currentTime, .15);
   if (!kind) return;
   const source = context.createBufferSource();
   const gain = context.createGain();
@@ -266,8 +268,15 @@ export function playMusic(on) {
   source.buffer = bufferFor('theme');
   source.loop = true;
   gain.gain.value = 0;
-  gain.gain.setTargetAtTime(playing ? MUSIC_DUCKED : MUSIC_VOLUME, context.currentTime, .4);
+  gain.gain.setTargetAtTime(musicLevel(playing), context.currentTime, .4);
   source.connect(gain).connect(context.destination);
   source.start();
   music = { source, gain };
+}
+
+const musicLevel = (effect) => (musicMuted ? 0 : effect ? MUSIC_DUCKED : MUSIC_VOLUME);
+
+export function muteMusic(muted) {
+  musicMuted = muted;
+  if (context && music) music.gain.gain.setTargetAtTime(musicLevel(playing), context.currentTime, .2);
 }

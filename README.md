@@ -239,6 +239,7 @@ Express가 빌드한 화면과 API를 함께 제공한다. 기본 주소는 [htt
 | `JWT_SECRET` | 게임 저장 티켓과 플레이어 쿠키 서명 키. MySQL 또는 운영 환경에서 필요하다. | 32자 이상 무작위 값 |
 | `COOKIE_SECURE` | HTTPS용 Secure 쿠키 강제 | `true` |
 | `TRUST_PROXY` | Express 앞에 신뢰할 수 있는 프록시가 한 단계 있을 때 사용 | `1` |
+| `VITE_VILLAGE_HOME` | `1`이면 쓰담쓰담 마을을 메인으로 쓴다. 사이트를 열면 마을 시작 화면이 나오고 위쪽 메뉴와 게임 목록이 사라진다. `.env.local`에 두고 `vite`나 `vite build`를 다시 실행하면 적용된다. | 지정하지 않음(꺼짐) |
 
 ---
 

@@ -208,12 +208,25 @@ internal sealed partial class SkytrailHud
         if (!compact) Fill(new Rect(entry.x - 3, entry.y - 3, 6, 6), Paper);
         var shop = Plot(SkytrailWorld.Shop);
         if (!compact) Fill(new Rect(shop.x - 3, shop.y - 3, 6, 6), Amber);
+        // 내 위치는 어두운 테두리의 노란 마름모로 그리고 살짝 깜빡여, 넓은 지도에서도 바로 보이게 한다.
         var player = Plot(game.CatPosition);
-        int radius = compact ? 3 : 5;
+        float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 5);
+        int radius = compact ? 5 : 8;
+        Diamond(player, radius + 2, Ink);
+        Diamond(player, radius, Color.Lerp(Amber, Paper, pulse * .5f));
+        Diamond(player, Mathf.Max(1, radius / 3), Ink);
+        if (compact) return;
+        var tag = new Rect(player.x - 14, player.y - radius - 22, 28, 17);
+        Fill(tag, Ink);
+        Label(tag, "나", 12, Amber, true, true);
+    }
+
+    private void Diamond(Vector2 centre, int radius, Color colour)
+    {
         for (int y = -radius; y <= radius; y++)
         {
             float halfWidth = radius - Mathf.Abs(y);
-            Fill(new Rect(player.x - halfWidth, player.y + y, halfWidth * 2 + 1, 1), Paper);
+            Fill(new Rect(centre.x - halfWidth, centre.y + y, halfWidth * 2 + 1, 1), colour);
         }
     }
 
