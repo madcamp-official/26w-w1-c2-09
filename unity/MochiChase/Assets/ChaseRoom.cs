@@ -5,7 +5,7 @@ using UnityEngine.AI;
 internal static class ChaseRoom
 {
     internal const float Height = 3.25f;
-    private const int ObstacleLayer = 8;
+    internal const int ObstacleLayer = 8;
     internal const int ObstacleMask = 1 << ObstacleLayer;
     private const int MochiAgent = 0;
     private static Material prototypeMaterial;

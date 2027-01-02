@@ -708,8 +708,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (rangeActive)
         {
-            view.transform.position = rangeCameraPosition;
-            view.transform.LookAt(rangeCameraTarget);
+            view.transform.SetPositionAndRotation(rangeCameraPosition, DartView);
             return;
         }
 
@@ -725,7 +724,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void Orbit(float x, float y)
     {
-        if (JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive) return;
+        if (JournalOpen || Cleared || Health == 0 || AdventureBlocksInput) return;
+        if (rangeActive)
+        {
+            AimDart(x, y);
+            return;
+        }
         yaw = steeringYaw = Mathf.Repeat(yaw + x, 360);
         cameraYawVelocity = 0;
         manualViewUntil = Time.unscaledTime + 1.2f;

@@ -38,7 +38,7 @@ internal sealed class SkytrailWorld
         new("간식 마당", new Vector3(-21.6f, 0, 5.1f), 0xB1D081u,
             "모찌 간식 배달", "treat", "woods", "빠르게 떨어지는 츄르와 물고기를 받아요.", 70),
         new("장난감 놀이터", new Vector3(0, 0, -23f), 0xF3CB79u,
-            "과녁 장난감", "range", "", "좌우로 조준하고 멈추면 발사해요. 과녁 세 개를 모두 맞혀요.", 3),
+            "다트 던지기", "range", "", "시점을 돌려 조준하고 다트를 던져 과녁 세 개를 모두 맞혀요.", 3),
         new("구름길 입구", new Vector3(2.1f, 9, 57.55f), 0xFFF1A4u,
             "모찌의 구름길", "summit", "", "발판을 올라 간식 6개와 체크 도장 3개를 모아 결승에 닿아요.", 1),
         new("바람마루 정상", SkytrailTerrain.Peak, 0xFFAE75u,
@@ -60,6 +60,7 @@ internal sealed class SkytrailWorld
     internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
     internal readonly Transform[] Targets = new Transform[3];
+    internal readonly Transform[] DartHitMarkers = new Transform[3];
     private readonly Transform root;
 
     internal SkytrailWorld(Transform parent)
@@ -138,15 +139,34 @@ internal sealed class SkytrailWorld
         Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u);
         Markers[index] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
         Markers[index].localRotation = Quaternion.Euler(28, 38, 33);
-        if (index == RangeId)
-            for (int i = 0; i < Targets.Length; i++)
+        if (index == RangeId) MakeDartboards(stage);
+    }
+
+    private void MakeDartboards(Transform stage)
+    {
+        float[] diameters = { .94f, .78f, .63f, .46f, .27f, .12f };
+        uint[] colors = { 0x436269u, 0xFDE6B9u, 0xC76D70u, 0xFDE6B9u, 0x67978Eu, 0xFFC26Fu };
+        Box(stage, "다트 투척선", new Vector3(0, .022f, .54f), new Vector3(1.54f, .023f, .083f), 0xF4D49Cu);
+        for (int i = 0; i < Targets.Length; i++)
+        {
+            var target = Group(stage, $"다트 과녁 {i + 1}", new Vector3((i - 1) * 1.92f, .98f, -2.95f));
+            Targets[i] = target;
+            Box(target, "과녁 받침", new Vector3(0, -.49f, -.09f), new Vector3(.16f, .98f, .17f), 0x956C4Cu);
+            var disc = Part(target, "과녁 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.04f, .046f, 1.04f), 0x354D53u);
+            disc.localRotation = Quaternion.Euler(90, 0, 0);
+            disc.gameObject.layer = ObstacleLayer;
+            disc.gameObject.AddComponent<MeshCollider>().sharedMesh = disc.GetComponent<MeshFilter>().sharedMesh;
+            for (int ring = 0; ring < diameters.Length; ring++)
             {
-                var target = Group(stage, "장난감 과녁", new Vector3((i - 1) * 2.45f, .88f, -2.95f));
-                Box(target, "등불 기둥", Vector3.down * .40f, new Vector3(.17f, .85f, .17f), 0x6D6758u);
-                Box(target, "과녁 판", Vector3.zero, new Vector3(.88f, .88f, .22f), 0x516D75u);
-                Box(target, "과녁 중심", new Vector3(0, 0, .108f), new Vector3(.44f, .44f, .025f), 0xFFD482u);
-                Targets[i] = target;
+                var surface = Part(target, "과녁 원", PrimitiveType.Cylinder, Vector3.forward * (.051f + ring * .004f),
+                    new Vector3(diameters[ring], .0035f, diameters[ring]), colors[ring]);
+                surface.localRotation = disc.localRotation;
             }
+            var marker = Box(target, "명중 표시", new Vector3(0, .66f, .045f), new Vector3(.17f, .17f, .065f), 0xA8E9ACu);
+            marker.localRotation = Quaternion.Euler(0, 0, 45);
+            marker.gameObject.SetActive(false);
+            DartHitMarkers[i] = marker;
+        }
     }
 
     private void MakeTrail(Vector3 a, Vector3 b)
