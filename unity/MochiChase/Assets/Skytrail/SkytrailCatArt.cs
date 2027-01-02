@@ -145,12 +145,13 @@ internal static class SkytrailCatArt
         float depth = look.FaceDepth;
         Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f + depth),
             new Vector3(.147f, .119f, .152f), look.Mask == FurPattern.SiameseMask ? look.Points : look.Chin);
-        // 눈은 머리 곡면 위 그 자리에 박아, 곡면이 바라보는 쪽으로 살짝 돌린다.
+        // 눈은 코 양옆으로 모아 두고(멀면 얼굴이 어색하다), 머리 곡면 위 그 자리에 박아 곡면이 바라보는 쪽으로 살짝 돌린다.
         // 정면만 보게 얼굴 앞에 얹으면 비스듬히 볼 때 고글처럼 튀어나와 보인다.
-        var (surface, normal) = HeadSurface(look, side * (.112f + (look.EyeSize - 1) * .07f), .551f);
+        var (surface, normal) = HeadSurface(look, side * (.094f + (look.EyeSize - 1) * .05f), .551f);
         var eye = Group(parent, "눈 관절", surface - normal * .02f);
         eye.localRotation = Quaternion.LookRotation(normal, Vector3.up);
-        float size = look.EyeSize;
+        // 동글동글해 보이게 품종 눈 크기보다 조금 크게 그린다.
+        float size = look.EyeSize * 1.15f;
         Piece(eye, "눈 외곽", detail, Vector3.zero,
             new Vector3(.104f * size, .112f * size, .05f), 0x302721u, gloss: .45f);
         Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .021f),

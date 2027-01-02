@@ -57,7 +57,6 @@ export function StartScreen({
   return (
     <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
       catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
-      panel={park ? '고양이 집사들의 블록 마을' : undefined}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
         onStart('login');
@@ -91,12 +90,11 @@ export function StartScreen({
         </>}
         {error && <p id="start-error" ref={showError} className="form-error" role="alert">{error}</p>}
         <div className={`intro-buttons${park ? ' park-buttons' : ''}`}>
-          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
-          {/* Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
-          {park && <button type="button" className="button park-register" disabled={busy}
+          {/* 위에 있어도 Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
+          {park && <button type="button" className="button" disabled={busy}
             onClick={(event) => { if (event.currentTarget.form.reportValidity()) onStart('register'); }}>새 모찌 등록</button>}
+          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
         </div>
-        {park && <p className="park-hint">처음 왔다면 닉네임과 확인번호를 정하고 ‘새 모찌 등록’을 눌러요.</p>}
       </form>}>
       {children}
     </GameIntro>
