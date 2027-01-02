@@ -7,6 +7,7 @@ import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { findParkCat, parkCats } from './parkCats.js';
 
+const PARK_TURNS = parkCats.map(({ turn }) => turn);
 const PETTING_MODES = modesInGroup('petting');
 const PETTING = {
   id: PETTING_MODES[0].id,
@@ -58,7 +59,7 @@ export function StartScreen({
   const village = park ? findParkCat(parkCat) : null;
   return (
     <GameIntro mode={mode} face={park ? '>o<' : undefined} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
-      catView={village && <CatTurntable key={village.id} image={village.image} turn={village.turn} name={village.breed} />} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
+      catView={village && <CatTurntable key={village.id} image={village.image} turn={village.turn} turns={PARK_TURNS} name={village.breed} />} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
         onStart('login');
