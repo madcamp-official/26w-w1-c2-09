@@ -258,7 +258,7 @@ public sealed partial class SkytrailGame
         {
             token = ++nextToken, title = region.Quest, mode = region.Mode, background = region.Background,
             goal = QuestGoal(selectedRegion), blessed = Wallet.blessingActive,
-            reward = SkytrailWallet.QuestReward
+            reward = region.Reward
         };
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (MochiSkytrailQuest(JsonUtility.ToJson(request)) != 0)

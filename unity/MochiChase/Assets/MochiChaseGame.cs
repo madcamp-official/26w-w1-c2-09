@@ -59,6 +59,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     private bool spaceArmed;
     private bool touchControls;
     private Vector2 touchMove;
+    private bool touchSprint;
     private bool touchPressed;
     private double countdown;
     private double elapsed;
@@ -99,6 +100,15 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         }
         ResetRound();
         if (!Application.isFocused) PauseRound();
+    }
+
+    private void ReportQuest()
+    {
+        if (!questMode || questReported) return;
+        questReported = true;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiChaseQuestResult(score);
+#endif
     }
 
     private void ResetRound()
@@ -142,7 +152,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {
-                if (finished) ResetRound();
+                if (finished) { if (!questMode) ResetRound(); }
                 else ResumeRound();
             }
             return;
@@ -176,7 +186,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     }
 
     private bool SprintHeld() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
-        || touchMove.sqrMagnitude >= .91f * .91f;
+        || touchSprint || touchMove.sqrMagnitude >= .91f * .91f;
 
     private void AdvanceRound(double dt, Vector3 direction, bool jump, bool sprint)
     {
@@ -188,6 +198,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
             sitterHeight = 0;
             ClearInput();
             Animate();
+            ReportQuest();
             return;
         }
 
@@ -371,6 +382,7 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     {
         touchMove = Vector2.zero;
         touchPressed = false;
+        touchSprint = false;
         partyTapUntil = 0;
     }
 
@@ -418,13 +430,14 @@ public sealed partial class MochiChaseGame : MonoBehaviour
     public void SetTouchInput(string input)
     {
         var values = input.Split(' ');
-        if (values.Length != 3
+        if (values.Length is < 3 or > 4
             || !float.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
             || !float.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
             || !float.IsFinite(x) || !float.IsFinite(y)) return;
 
         touchMove = Vector2.ClampMagnitude(new Vector2(x, y), 1);
         touchPressed |= values[2] == "1";
+        touchSprint = values.Length == 4 && values[3] == "1";
     }
 
     public void OrbitFromBrowser(string deltas)
@@ -540,7 +553,8 @@ public sealed partial class MochiChaseGame : MonoBehaviour
             {
                 GUI.Label(new Rect(234, 195, 412, 35), "라운드 종료", center);
                 GUI.Label(new Rect(234, 235, 412, 36), $"최종 점수  {score}점", center);
-                if (GUI.Button(new Rect(352, 292, 176, 35), touchControls ? "다시 하기" : "다시 하기 · Enter")) ResetRound();
+                if (questMode) GUI.Label(new Rect(234, 292, 412, 35), "마을로 돌아가는 중…", center);
+                else if (GUI.Button(new Rect(352, 292, 176, 35), touchControls ? "다시 하기" : "다시 하기 · Enter")) ResetRound();
             }
             else if (paused)
             {

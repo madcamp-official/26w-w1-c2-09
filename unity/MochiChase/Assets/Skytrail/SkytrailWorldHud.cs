@@ -212,8 +212,6 @@ internal sealed partial class SkytrailHud
         }
         var entry = Plot(SkytrailWorld.ClimbEntrance);
         if (!compact) Fill(new Rect(entry.x - 3, entry.y - 3, 6, 6), Paper);
-        var shop = Plot(SkytrailWorld.Shop);
-        if (!compact) Fill(new Rect(shop.x - 3, shop.y - 3, 6, 6), Amber);
         // 내 위치는 어두운 테두리의 노란 마름모로 그리고 살짝 깜빡여, 넓은 지도에서도 바로 보이게 한다.
         var player = Plot(game.CatPosition);
         float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 5);
@@ -298,7 +296,7 @@ internal sealed partial class SkytrailHud
         Label(new Rect(x, area.y + 99, available, 22), region.Hint, 15, Mist);
         bool climbing = game.SelectedRegion == SkytrailWorld.SummitId;
         bool ranged = game.SelectedRegion == SkytrailWorld.RangeId;
-        string reward = $"완료 보상 간식 코인 +{SkytrailWallet.QuestReward}";
+        string reward = $"완료 보상 간식 코인 +{SkytrailWorld.Regions[game.SelectedRegion].Reward}";
         string goal = climbing ? "결승점 도착" : ranged ? "과녁 3개 명중"
             : SkytrailWorld.Regions[game.SelectedRegion].Mode == "arcade" ? "목표는 고른 게임마다 달라요"
             : $"목표 {game.QuestGoal(game.SelectedRegion)}점";

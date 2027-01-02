@@ -4,6 +4,7 @@ import { ChuruCatch } from './ChuruCatch.jsx';
 import { LiveGame } from './Playfield.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { ArcadeGame } from './ArcadeGame.jsx';
+import { ChaseQuestGame } from './ChaseQuest.jsx';
 import { ARCADE_GAMES, ARCADE_SOLO_MODES, arcadeFirstGoal, arcadeModeId } from '../minigames/index.js';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
@@ -15,6 +16,8 @@ const variants = {
   'treat-fast': { game: ChuruCatch, mode: { ...findSoloMode('treat-timed'), fallScale: 0.78 } },
   water: { game: WaterDodge, mode: findSoloMode('water-timed') },
   pet: { game: LiveGame, mode: findSoloMode('timed') },
+  // 거실 술래잡기 60초 라운드 한 판으로 끝낸다. 이어 하는 레벨은 없다.
+  chase: { game: ChaseQuestGame, mode: findSoloMode('chase'), single: true },
   // 미니게임은 모드 id(arcade-레이저 등)로 바로 퀘스트가 된다. 마을 안내소에서 이 id를 보내면 된다.
   ...Object.fromEntries(ARCADE_SOLO_MODES.map((mode) => [mode.id, { game: ArcadeGame, mode }])),
 };
@@ -73,7 +76,7 @@ function ArcadePicker({ quest, onPick, onReturn, onPause }) {
 }
 
 function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
-  const { game: Game, mode } = variants[quest.mode];
+  const { game: Game, mode, single } = variants[quest.mode];
   const [level, setLevel] = useState(1);
   const [stage, setStage] = useState('playing');
   const [coins, setCoins] = useState(0);
@@ -83,6 +86,11 @@ function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
 
   function finishLevel({ score: points }) {
     if (level === 1) setScore(points);
+    // 한 판으로 끝나는 퀘스트는 성공하면 바로 마을로 돌아가 보상을 받는다.
+    if (single) {
+      onFinish(points, 0);
+      return;
+    }
     if (points >= goal) {
       setCoins(coins + levelCoins(quest, level));
       setStage('cleared');
@@ -92,7 +100,7 @@ function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
 
   const keep = () => onFinish(score, coins - quest.reward);
   const giveUp = () => onFinish(score, 0);
-  const next = level < LAST_QUEST_LEVEL && { ...questLevel(quest, level + 1), coins: levelCoins(quest, level + 1) };
+  const next = !single && level < LAST_QUEST_LEVEL && { ...questLevel(quest, level + 1), coins: levelCoins(quest, level + 1) };
   return (
     <section className="skytrail-quest" aria-labelledby="skytrail-quest-title">
       <header className="skytrail-quest-header">
