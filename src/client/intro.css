@@ -28,7 +28,7 @@
 .cat-turntable:focus-visible { border-radius: 24px; outline: 3px solid #ffd68a; outline-offset: -3px; }
 .cat-turntable-box { position: absolute; bottom: 0; left: 50%; width: min(100cqw, 100cqh); aspect-ratio: 1; translate: -50% 0; pointer-events: none; }
 .cat-turntable-box img { display: block; width: 100%; height: 100%; }
-.cat-turntable-box canvas { position: absolute; top: -.65%; left: -47.26%; width: 196.92%; max-width: none; height: 115.58%; }
+.cat-turntable-box canvas { position: absolute; top: 1.79%; left: -42.51%; width: 191.40%; max-width: none; height: 112.34%; }
 .cat-turntable-box [hidden] { display: none; }
 .cat-turntable-hint { position: absolute; bottom: -22px; left: 50%; display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px; border-radius: 999px; background: #1d120cb3; color: #fff4dc; font-size: 13px; font-weight: 700; white-space: nowrap; translate: -50% 0; pointer-events: none; }
 .intro-face { white-space: nowrap; }

@@ -6,7 +6,7 @@ internal static class SkytrailCatArt
 {
     internal const int BreedCount = 8;
 
-    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask, RagdollMask, CalicoBody, CalicoHead, CalicoTail }
+    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask, RagdollMask, CalicoBody, CalicoHead, CalicoTail, InnerEar }
 
     // 색만 바꾸지 않고 체형, 귀, 눈, 털 길이까지 품종마다 따로 둔다. 순서는 웹의 parkCats와 같다.
     private sealed class Look
@@ -49,7 +49,7 @@ internal static class SkytrailCatArt
             Ear = new(.190f, .165f), EarSpread = .168f, EyeSize = 1.2f, LegLength = .05f, LegWidth = 1.1f },
     };
 
-    private static Mesh round, detail, pointedEar, curledTail, shaggy, plume, smile;
+    private static Mesh round, detail, pointedEar, foldedEar, curledTail, shaggy, plume, smile;
     private static readonly Mesh[] eyeShapes = new Mesh[12];
     private static Material fur;
 
@@ -58,8 +58,9 @@ internal static class SkytrailCatArt
     {
         if (!round) round = Surface("Cat head and body", 40, 26, SpherePoint);
         if (!detail) detail = Surface("Cat details", 18, 14, SpherePoint);
-        if (!pointedEar) pointedEar = Surface("Cat ears", 22, 18, EarPoint);
-        if (!curledTail) curledTail = Surface("Cat tail", 22, 24, TailPoint);
+        if (!pointedEar) pointedEar = Surface("Cat ears", 40, 24, EarPoint);
+        if (!foldedEar) foldedEar = Surface("Folded cat ears", 40, 24, FoldedEarPoint);
+        if (!curledTail) curledTail = Surface("Cat tail", 22, 60, TailPoint);
         if (!smile) smile = Surface("Cat smiling eye", 10, 24, SmilePoint);
         if (!fur) fur = new Material(Resources.Load<Shader>("SkytrailFur"));
 
@@ -98,16 +99,17 @@ internal static class SkytrailCatArt
             }
         }
 
-        var tail = Group(upper, "꼬리 관절", new Vector3(0, .342f, -.341f));
+        // 등선이 꼬리로 이어지게 엉덩이 위쪽, 몸통 안에서 시작한다.
+        var tail = Group(upper, "꼬리 관절", new Vector3(0, .335f + look.Body.y * .08f, -.018f - look.Body.z * .34f));
         Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
-            look.Tabby ? FurPattern.TabbyTail : look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking);
+            look.Tabby ? FurPattern.TabbyTail : look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking, root: look.Coat);
         return tail;
     }
 
     private static void AddLongHair(Transform upper, Transform face, Look look)
     {
         if (!shaggy) shaggy = Surface("Long cat fur", 72, 26, ShaggyPoint);
-        if (!plume) plume = Surface("Plumed cat tail", 48, 40, PlumePoint);
+        if (!plume) plume = Surface("Plumed cat tail", 48, 60, PlumePoint);
         Piece(upper, "목 갈기", shaggy, new Vector3(0, .405f, .262f), new Vector3(look.Head.x * 1.06f, .47f, .40f), look.Chin);
         Piece(upper, "배 털", shaggy, new Vector3(0, .262f, -.045f), new Vector3(look.Body.x * .98f, .34f, look.Body.z * .88f), look.Coat);
         for (int side = -1; side <= 1; side += 2)
@@ -121,20 +123,20 @@ internal static class SkytrailCatArt
         float height = look.Ear.y;
         var ear = Group(parent, "귀 관절", new Vector3(side * look.EarSpread,
             crown - .104f + height * .385f - (look.EarSpread - .176f) * .9f, .327f));
-        ear.localRotation = Quaternion.Euler(-7, side * 12, -side * look.EarTilt);
+        ear.localRotation = Quaternion.Euler(-4, side * 24, -side * look.EarTilt);
         if (look.FoldedEars)
         {
             // 귀뿌리는 세우고 끝은 이마 쪽으로 접어 머리에 붙인다.
-            ear.localPosition = new Vector3(side * look.EarSpread, crown - .066f, .425f);
+            ear.localPosition = new Vector3(side * look.EarSpread, crown - .094f, .405f);
             ear.localRotation = Quaternion.Euler(132, side * 20, side * -14);
-            Piece(ear, "접힌 귀", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .085f), look.Ears);
+            Piece(ear, "접힌 귀", foldedEar, Vector3.zero, new Vector3(look.Ear.x, height, .12f), look.Ears, root: look.Coat);
         }
         else
         {
-            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .132f),
-                side < 0 && look.OtherEar != 0 ? look.OtherEar : look.Ears);
-            Piece(ear, "귀 안쪽", pointedEar, new Vector3(0, -.018f, .047f),
-                new Vector3(look.Ear.x * .69f, height * .71f, .055f), look.InnerEar);
+            // 삼색냥이는 귀가 얼룩 위에 놓여서 몸 털색으로 번지게 하지 않는다.
+            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, look.Ear.x),
+                side < 0 && look.OtherEar != 0 ? look.OtherEar : look.Ears,
+                FurPattern.InnerEar, look.InnerEar, root: look.Calico ? null : look.Coat);
         }
 
         float depth = look.FaceDepth;
@@ -204,7 +206,7 @@ internal static class SkytrailCatArt
     }
 
     private static Transform Piece(Transform parent, string name, Mesh mesh, Vector3 position, Vector3 size,
-        uint color, FurPattern pattern = FurPattern.Solid, uint accent = 0, float gloss = 0)
+        uint color, FurPattern pattern = FurPattern.Solid, uint accent = 0, float gloss = 0, uint? root = null)
     {
         var piece = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         piece.transform.SetParent(parent, false);
@@ -218,6 +220,12 @@ internal static class SkytrailCatArt
         appearance.SetColor("_Accent", Colour(accent));
         appearance.SetFloat("_Pattern", (float)pattern);
         appearance.SetFloat("_Gloss", gloss);
+        // 귀와 꼬리는 뿌리 쪽을 몸 털색으로 물들여 이음매가 보이지 않게 한다.
+        if (root is uint blended)
+        {
+            appearance.SetColor("_Root", Colour(blended));
+            appearance.SetFloat("_RootBlend", 1);
+        }
         renderer.SetPropertyBlock(appearance);
         return piece.transform;
     }
@@ -252,30 +260,68 @@ internal static class SkytrailCatArt
         return point + Vector3.down * (.075f * tuft * loose);
     }
 
+    // 앞이 오목하게 파인 얇은 귓바퀴. 뿌리가 가장 넓고 끝은 살짝 둥글다.
     private static Vector3 EarPoint(float angle, float height)
     {
-        float roundness = Mathf.Max(0, Mathf.Sin(height * Mathf.PI));
-        float taper = Mathf.Max(.006f, Mathf.Pow(roundness, .57f) * (1.22f - height * .82f));
-        return new Vector3(Mathf.Cos(angle) * taper * .63f, height - .5f, Mathf.Sin(angle) * taper * .51f);
+        float width = .66f * Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(height, 1.6f)), .74f) + .002f;
+        return EarShell(angle, height, width, -.10f * height * height);
     }
 
-    private static Vector3 TailPoint(float angle, float length) => TailSurface(angle, length,
-        .072f * (1 - .54f * length) * Mathf.Max(.007f, Mathf.Sqrt(1 - Mathf.Pow(length, 10))));
+    // 접힌 귀는 끝이 둥글고 머리 쪽으로 말려 이마에 붙는다.
+    private static Vector3 FoldedEarPoint(float angle, float height)
+    {
+        float width = .60f * Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(height, 2.3f)), .62f)
+            * (.72f + .28f * Mathf.SmoothStep(0, 1, height * 2.5f)) + .002f;
+        return EarShell(angle, height, width, .34f * height * height);
+    }
+
+    private static Vector3 EarShell(float angle, float height, float width, float curl)
+    {
+        // 한 바퀴의 시작을 뒤통수 쪽에 두어 앞면 가운데가 uv 0이 되게 한다.
+        float across = -Mathf.Cos(angle);
+        float side = Mathf.Sin(angle);
+        float depth = across < 0 ? across * .62f : -across * .36f;
+        return new Vector3(side * width, height - .5f, depth * width + curl);
+    }
+
+    private static Vector3 TailPoint(float angle, float length)
+    {
+        float radius = .043f + .012f * (1 - length) + .026f * Mathf.Exp(-length * 7);
+        return TailSurface(angle, length, radius * RoundTip(length, .07f));
+    }
 
     private static Vector3 PlumePoint(float angle, float length)
     {
-        float body = .058f + .066f * Mathf.Sin(Mathf.Pow(length, .85f) * Mathf.PI * .93f);
-        float tuft = 1 + .10f * Mathf.Pow(Mathf.Sin(angle * 2.5f + length * 6), 2) * length;
-        return TailSurface(angle, length, body * tuft * Mathf.Max(.007f, Mathf.Sqrt(1 - Mathf.Pow(length, 3.5f))));
+        float body = .052f + .062f * Mathf.Sin(Mathf.Pow(length, .8f) * Mathf.PI * .88f);
+        // 아래쪽 털이 더 길게 늘어지고 끝으로 갈수록 결이 갈라진다.
+        float under = .5f - .5f * Mathf.Sin(angle);
+        float tuft = Mathf.Pow(Mathf.Sin(angle * 3 + length * 11), 2) * length;
+        return TailSurface(angle, length, body * (1 + .20f * under + .13f * tuft) * RoundTip(length, .24f));
     }
 
+    private static float RoundTip(float length, float cap)
+    {
+        float over = Mathf.Max(0, length - 1 + cap) / cap;
+        return Mathf.Max(.007f, Mathf.Sqrt(1 - over * over));
+    }
+
+    // 꼬리 중심선. 엉덩이에서 눕듯이 나와 위로 서고 끝에서 다시 뒤로 풀리는 S자다.
     private static Vector3 TailSurface(float angle, float length, float radius)
     {
-        float bend = length * Mathf.PI * .82f;
-        var centre = new Vector3(0, .35f * (1 - Mathf.Cos(bend)) * .68f, -.64f * length);
-        var tangent = new Vector3(0, .35f * .68f * .82f * Mathf.PI * Mathf.Sin(bend), -.64f).normalized;
-        var perpendicular = Vector3.Cross(Vector3.right, tangent);
-        return centre + radius * (Mathf.Cos(angle) * Vector3.right + Mathf.Sin(angle) * perpendicular);
+        const int Steps = 48;
+        const float Reach = .82f;
+        var centre = Vector3.zero;
+        for (int step = 0; step < Steps; step++)
+            centre += TailHeading(length * (step + .5f) / Steps) * (Reach * length / Steps);
+        var up = Vector3.Cross(Vector3.right, TailHeading(length));
+        return centre + radius * (Mathf.Cos(angle) * Vector3.right + Mathf.Sin(angle) * up);
+    }
+
+    private static Vector3 TailHeading(float length)
+    {
+        float rise = Mathf.Lerp(14, 74, Mathf.SmoothStep(0, 1, length / .54f))
+            - 62 * Mathf.SmoothStep(0, 1, (length - .55f) / .45f);
+        return new Vector3(0, Mathf.Sin(rise * Mathf.Deg2Rad), -Mathf.Cos(rise * Mathf.Deg2Rad));
     }
 
     private static Mesh Surface(string name, int slices, int rings, Func<float, float, Vector3> point)
@@ -291,7 +337,8 @@ internal static class SkytrailCatArt
             float u = (float)slice / slices;
             int current = row * slices + slice;
             vertices[current] = point(u * Mathf.PI * 2, y);
-            uv[current] = new Vector2(u, y);
+            // 이음매에서 값이 튀지 않게 한 바퀴를 1→0→1로 접는다.
+            uv[current] = new Vector2(Mathf.Abs(2 * u - 1), y);
             if (row == rings) continue;
             int next = row * slices + (slice + 1) % slices;
             triangles[triangle++] = current;

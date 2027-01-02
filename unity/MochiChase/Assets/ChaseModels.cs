@@ -59,7 +59,11 @@ internal sealed class SitterModel
 internal sealed partial class MochiModel
 {
     private readonly Transform body;
+    private static readonly int TailBendId = Shader.PropertyToID("_Bend");
     private readonly Transform tail;
+    private readonly Renderer tailFur;
+    private readonly MaterialPropertyBlock tailLook = new();
+    private float tailBend;
     private readonly Transform[] legs = new Transform[4];
     internal Transform Marker { get; }
     internal Transform Body => body;
@@ -75,6 +79,7 @@ internal sealed partial class MochiModel
         {
             eyes = new Transform[2];
             tail = SkytrailCatArt.Build(body, legs, Breed, eyes, out head, out tongue, out legLength);
+            tailFur = tail.GetComponentInChildren<Renderer>();
             tongueSize = tongue.localScale;
             standingLegs = System.Array.ConvertAll(legs, leg => leg.localPosition);
         }
@@ -133,6 +138,15 @@ internal sealed partial class MochiModel
         return joint;
     }
 
+    private void BendTail(float degrees, float weight = 1)
+    {
+        if (!tailFur) return;
+        tailBend = Mathf.Lerp(tailBend, degrees, weight);
+        tailFur.GetPropertyBlock(tailLook);
+        tailLook.SetFloat(TailBendId, tailBend * Mathf.Deg2Rad);
+        tailFur.SetPropertyBlock(tailLook);
+    }
+
     internal void Remove()
     {
         Object.Destroy(body.gameObject);
@@ -144,7 +158,9 @@ internal sealed partial class MochiModel
         for (int i = 0; i < legs.Length; i++)
             legs[i].localRotation = Quaternion.Euler(i == 0 || i == 3 ? stride : -stride, 0, 0);
         tail.localRotation = Quaternion.Euler(resting ? -10 : 0,
-            Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 36 : 19), 0);
+            Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 26 : 13), 0);
+        // 끝은 뿌리보다 한 박자 늦게 따라온다.
+        BendTail(Mathf.Sin(phase * (pleased ? 1.7f : .47f) - 1.1f) * (pleased ? 44 : 30));
         body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
         if (head) ResetExpressivePose();

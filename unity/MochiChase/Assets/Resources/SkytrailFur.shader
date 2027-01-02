@@ -6,6 +6,9 @@ Shader "Sseudam/SkytrailFur"
         _Accent ("Marking color", Color) = (.4, .25, .15, 1)
         _Pattern ("Coat pattern", Float) = 0
         _Gloss ("Gloss", Float) = 0
+        _Root ("Root color", Color) = (1, 1, 1, 1)
+        _RootBlend ("Root blend", Float) = 0
+        _Bend ("Tail bend in radians", Float) = 0
     }
     SubShader
     {
@@ -19,8 +22,9 @@ Shader "Sseudam/SkytrailFur"
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
 
-            fixed4 _Color, _Accent;
-            half _Pattern, _Gloss;
+            fixed4 _Color, _Accent, _Root;
+            half _Pattern, _Gloss, _RootBlend;
+            float _Bend;
 
             struct Vertex
             {
@@ -35,18 +39,22 @@ Shader "Sseudam/SkytrailFur"
                 float3 local : TEXCOORD0;
                 float3 world : TEXCOORD1;
                 half3 normal : TEXCOORD2;
-                half along : TEXCOORD3;
+                half2 along : TEXCOORD3;
                 UNITY_FOG_COORDS(4)
             };
 
             Pixel vert(Vertex input)
             {
                 Pixel output;
+                // 꼬리는 뿌리를 두고 끝으로 갈수록 더 돌려 채찍처럼 휘게 한다.
+                float turn = _Bend * input.uv.y, s = sin(turn), c = cos(turn);
+                input.position.xz = float2(c * input.position.x + s * input.position.z, c * input.position.z - s * input.position.x);
+                input.normal.xz = float2(c * input.normal.x + s * input.normal.z, c * input.normal.z - s * input.normal.x);
                 output.position = UnityObjectToClipPos(input.position);
                 output.local = input.position.xyz;
                 output.world = mul(unity_ObjectToWorld, input.position).xyz;
                 output.normal = UnityObjectToWorldNormal(input.normal);
-                output.along = input.uv.y;
+                output.along = input.uv;
                 UNITY_TRANSFER_FOG(output, output.position);
                 return output;
             }
@@ -74,7 +82,7 @@ Shader "Sseudam/SkytrailFur"
                 else if (_Pattern == 2)
                     marked = band(localPosition.x * 27 + localPosition.y * 3) * smoothstep(.04, .33, localPosition.y) * .73;
                 else if (_Pattern == 3)
-                    marked = max(band(input.along * 35) * .68, smoothstep(.83, .98, input.along) * .44);
+                    marked = max(band(input.along.y * 35) * .68 * smoothstep(.10, .22, input.along.y), smoothstep(.83, .98, input.along.y) * .44);
                 else if (_Pattern == 4)
                     marked = smoothstep(.16, .48, localPosition.z - abs(localPosition.x) * .24 - max(0, localPosition.y) * .52);
                 else if (_Pattern == 5)
@@ -82,8 +90,13 @@ Shader "Sseudam/SkytrailFur"
                     marked = smoothstep(.02, .34, localPosition.z - max(0, -localPosition.y) * .5)
                         * smoothstep(.01, .09, abs(localPosition.x) - .035 - max(0, .16 - localPosition.y) * .42);
 
-                half3 coat = lerp(_Color.rgb, _Accent.rgb, marked);
-                if (_Pattern > 5.5)
+                else if (_Pattern == 9)
+                    // 귓바퀴 앞면 안쪽만 살색이고 테두리로 갈수록 털색이 된다.
+                    marked = smoothstep(.37, .23, input.along.x) * smoothstep(.93, .66, input.along.y);
+
+                half3 fur = lerp(_Root.rgb, _Color.rgb, max(1 - _RootBlend, smoothstep(.10, .52, input.along.y)));
+                half3 coat = lerp(fur, _Accent.rgb, marked);
+                if (_Pattern > 5.5 && _Pattern < 8.5)
                 {
                     // 삼색: 흰 바탕에 _Accent(주황)와 검은 얼룩을 서로 어긋나게 얹는다.
                     half orange, black;
@@ -101,8 +114,8 @@ Shader "Sseudam/SkytrailFur"
                     }
                     else
                     {
-                        orange = smoothstep(.20, .25, input.along);
-                        black = smoothstep(.58, .63, input.along);
+                        orange = smoothstep(.20, .25, input.along.y);
+                        black = smoothstep(.58, .63, input.along.y);
                     }
                     coat = lerp(lerp(_Color.rgb, _Accent.rgb, orange), half3(.075, .064, .060), black);
                 }

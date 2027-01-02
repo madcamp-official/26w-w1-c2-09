@@ -10,12 +10,14 @@ internal static class SkytrailCatShadow
     private const float Lift = .047f;
     private static readonly List<MeshFilter> parts = new();
     private static Material material;
+    private static MaterialPropertyBlock look;
 
     internal static void Draw(Transform cat, Transform model, Camera view)
     {
         if (!model || !Physics.Raycast(cat.position + Vector3.up * .3f, Vector3.down, out var floor,
                 2.2f, ChaseRoom.ObstacleMask)) return;
         if (!material) material = new Material(Resources.Load<Shader>("SkytrailShadow"));
+        look ??= new MaterialPropertyBlock();
         var press = Press(cat.position.y, floor.point, floor.normal);
         model.GetComponentsInChildren(false, parts);
         foreach (var part in parts)
@@ -26,8 +28,9 @@ internal static class SkytrailCatShadow
             var size = Vector3.Scale(mesh.bounds.size, part.transform.lossyScale);
             float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
             if (a + b + c - Mathf.Max(a, b, c) - Mathf.Min(a, b, c) < SmallestPart) continue;
+            part.GetComponent<Renderer>().GetPropertyBlock(look);
             for (int i = 0; i < mesh.subMeshCount; i++)
-                Graphics.DrawMesh(mesh, press * part.transform.localToWorldMatrix, material, 0, view, i, null, false, false);
+                Graphics.DrawMesh(mesh, press * part.transform.localToWorldMatrix, material, 0, view, i, look, false, false);
         }
     }
 
