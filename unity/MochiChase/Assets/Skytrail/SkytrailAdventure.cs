@@ -91,7 +91,10 @@ public sealed partial class SkytrailGame
         EndRange();
     }
 
-    private bool AdventureBlocksInput => Panel != AdventurePanel.None || runningToken != 0 || parkPaused || browserPaused;
+    // 상점은 왼쪽에 붙어 열리므로 연 채로 걸어 다닐 수 있다.
+    private bool AdventureBlocksInput => Panel is not (AdventurePanel.None or AdventurePanel.Shop) || runningToken != 0 || parkPaused || browserPaused;
+    internal bool ShopOpen => Panel == AdventurePanel.Shop;
+    internal static Rect ShopDock(float width) => new(16, 96, Mathf.Min(360, width * .45f), 378);
 
     private void ReadAdventureInput()
     {
@@ -152,14 +155,17 @@ public sealed partial class SkytrailGame
             return;
         }
         if (nearby < 1) return;
-        if (Wallet.Cleared(nearby))
+        int wait = Wallet.RetryWait(nearby);
+        if (wait > 0)
         {
-            Announce("이미 완료한 퀘스트예요 · 깃발로 표시돼요");
+            Announce($"완료한 퀘스트예요 · {RetryClock(wait)} 뒤에 다시 도전할 수 있어요");
             return;
         }
         selectedRegion = nearby;
         TogglePanel(AdventurePanel.Quest);
     }
+
+    internal static string RetryClock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
     internal void Travel(int region)
     {
@@ -230,7 +236,7 @@ public sealed partial class SkytrailGame
     internal void BeginQuest()
     {
         if (Panel != AdventurePanel.Quest || selectedRegion != nearby) return;
-        if (Wallet.Cleared(selectedRegion))
+        if (Wallet.RetryWait(selectedRegion) > 0)
         {
             CloseAdventurePanel();
             return;

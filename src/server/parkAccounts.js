@@ -25,6 +25,8 @@ function validProgress(wallet) {
       && integer(run.puzzle, 3) && integer(run.seconds, 1_000_000) && typeof run.hidden === 'boolean'
       && typeof run.active === 'boolean')
     && Array.isArray(wallet.best) && [7, 8].includes(wallet.best.length) && wallet.best.every((score) => integer(score, 10_000))
+    && (wallet.clearedAt === undefined || Array.isArray(wallet.clearedAt) && wallet.clearedAt.length === wallet.best.length
+      && wallet.clearedAt.every((time) => integer(time, 100_000_000_000)))
     && Array.isArray(wallet.parkSettlements) && wallet.parkSettlements.length <= 24
     && wallet.parkSettlements.every((id) => typeof id === 'string' && uuid.test(id))
     && Array.isArray(wallet.wagers) && wallet.wagers.length <= 24

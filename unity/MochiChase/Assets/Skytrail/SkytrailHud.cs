@@ -86,7 +86,9 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         string current = game.SummitLit ? "구름길 완주" : game.SeedCount < 6 ? $"간식 조각  {game.SeedCount}/6"
             : game.SealCount < 3 ? $"체크 도장  {game.SealCount}/3" : "결승점 도착하기";
         Label(new Rect(task.x + 14, 47, 192, 25), game.SummitActive ? current
-            : game.Wallet.Cleared(SkytrailWorld.SummitId) ? "구름길 완주 · 완료" : "입구에서 퀘스트 수락", 17, Paper, true);
+            : game.Wallet.RetryWait(SkytrailWorld.SummitId) > 0
+                ? $"완주 · {SkytrailGame.RetryClock(game.Wallet.RetryWait(SkytrailWorld.SummitId))} 뒤 다시"
+                : "입구에서 퀘스트 수락", 17, Paper, true);
         if (game.SummitActive && !game.Cleared && game.Health > 0 && game.Panel == SkytrailGame.AdventurePanel.None)
         {
             if (Button(new Rect(task.x + 14, 77, 192, 29), game.TouchControls ? "퀘스트 일지" : "퀘스트 일지  [Q]", false))
@@ -101,9 +103,12 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         }
         if (game.NoticeOpacity > 0 && !game.JournalOpen && game.Health > 0 && !game.Cleared)
         {
-            var toast = new Rect((width - 425) / 2, height - 74, 425, 34);
+            // 꾸러미 내용처럼 긴 안내는 한 줄에 들어가도록 넓히고 글자를 줄인다.
+            bool wide = game.Notice.Length > 28;
+            float toastWidth = wide ? Mathf.Min(width - 24, 580) : 425;
+            var toast = new Rect((width - toastWidth) / 2, height - 74, toastWidth, 34);
             Fill(toast, new Color(Ink.r, Ink.g, Ink.b, Ink.a * game.NoticeOpacity));
-            Label(toast, game.Notice, 15, new Color(Paper.r, Paper.g, Paper.b, game.NoticeOpacity), true, true);
+            Label(toast, game.Notice, wide ? 14 : 15, new Color(Paper.r, Paper.g, Paper.b, game.NoticeOpacity), true, true);
         }
         if (!game.TouchControls && !game.RidingCatWheel)
         {

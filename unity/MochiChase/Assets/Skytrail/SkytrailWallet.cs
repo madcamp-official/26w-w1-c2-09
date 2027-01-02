@@ -45,6 +45,8 @@ internal sealed class SkytrailWallet
     public float wheelMeters;
     public SummitRun summit;
     public int[] best = new int[SkytrailWorld.Regions.Length];
+    // 마지막으로 완료한 시각(유닉스 초). 완료한 퀘스트는 이 시각부터 2분 뒤에 다시 도전할 수 있다.
+    public long[] clearedAt = new long[SkytrailWorld.Regions.Length];
 
     internal static SkytrailWallet Load()
     {
@@ -69,6 +71,8 @@ internal sealed class SkytrailWallet
     internal bool RestoreRegionRecords()
     {
         if (best?.Length == 7) Array.Resize(ref best, SkytrailWorld.Regions.Length);
+        if (clearedAt == null) clearedAt = new long[SkytrailWorld.Regions.Length];
+        else if (clearedAt.Length != SkytrailWorld.Regions.Length) Array.Resize(ref clearedAt, SkytrailWorld.Regions.Length);
         return best?.Length == SkytrailWorld.Regions.Length;
     }
 
@@ -109,6 +113,17 @@ internal sealed class SkytrailWallet
     internal bool Found(int region) => (discovered & (1 << region)) != 0;
     internal bool Cleared(int region) => (cleared & (1 << region)) != 0;
 
+    internal const int RetrySeconds = 120;
+    private static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+    // 완료한 뒤 다시 도전할 수 있을 때까지 남은 초. 0이면 바로 도전할 수 있다.
+    internal int RetryWait(int region)
+    {
+        if (!Cleared(region) || clearedAt == null || region >= clearedAt.Length) return 0;
+        long left = clearedAt[region] + RetrySeconds - Now;
+        return left <= 0 ? 0 : (int)Mathf.Min(left, RetrySeconds);
+    }
+
     internal bool AcceptSettlement(string id)
     {
         if (!Guid.TryParse(id, out _) || Array.IndexOf(parkSettlements, id) >= 0) return false;
@@ -133,6 +148,7 @@ internal sealed class SkytrailWallet
         {
             payment = QuestReward + Mathf.Clamp(bonus, 0, MaxQuestBonus);
             cleared |= 1 << region;
+            clearedAt[region] = Now;
             leaves += payment;
         }
         Save();

@@ -42,6 +42,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private float clickStuck;
     private float cameraTurnFrom, cameraTurnGoal, cameraTurnStart;
     private bool cameraTurning;
+    private float nextRetryCheck;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
     private float recoveryTick, recoverySaveTime, submergedSeconds;
     private bool thornContact;
@@ -275,6 +276,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (!profileLoaded) return;
         UpdateParkPresence();
+        if (Time.unscaledTime >= nextRetryCheck)
+        {
+            // 다시 도전할 시간이 된 퀘스트의 안내소 수정을 되살린다.
+            nextRetryCheck = Time.unscaledTime + 1;
+            world.ShowCleared(Wallet);
+        }
         UpdateBundles();
         if (browserPaused) return;
         ReadAdventureInput();
@@ -286,7 +293,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
         if (rangeActive)
         {
-            if (!AdventureBlocksInput) AdvanceRange(Mathf.Min(Time.unscaledDeltaTime, .05f));
+            if (!AdventureBlocksInput && !ShopOpen) AdvanceRange(Mathf.Min(Time.unscaledDeltaTime, .05f));
             return;
         }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -506,6 +513,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         else
         {
             submergedSeconds = 0;
+            if (motor.isGrounded && feet.y >= -.5f) lastDryPosition = feet;
             if (feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaMaxDepth))
             {
                 ReturnToShelterAfterDamage("추락 · 쉼터로 이동");
@@ -739,6 +747,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
         motor.enabled = true;
+        lastDryPosition = spawn;
         velocity = Vector3.zero;
         stick = Vector2.zero;
         airTime = jumpBuffer = 0;
@@ -759,6 +768,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
         if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
+        if (ShopOpen && ShopDock(Screen.width / scale).Contains(new Vector2(pointer.x, Screen.height - pointer.y) / scale)) return;
         if ((Nearby != -1 || NearCatWheel) && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
             Mathf.Abs(pointer.x - Screen.width * .5f) <= (NearCatWheel ? 173 : 132) * scale) return;
         if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
