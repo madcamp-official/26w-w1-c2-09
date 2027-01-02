@@ -142,6 +142,11 @@ public sealed partial class SkytrailGame
     internal void Interact()
     {
         if (Cleared || Health == 0 || JournalOpen || AdventureBlocksInput) return;
+        if (RidingCatWheel || NearCatWheel)
+        {
+            ToggleCatWheel();
+            return;
+        }
         if (nearby < 1) return;
         selectedRegion = nearby;
         TogglePanel(AdventurePanel.Quest);

@@ -23,6 +23,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private CharacterController motor;
     private MochiModel mochi;
     private SkytrailFlowers flowers;
+    private readonly SkytrailCatReactions catReactions = new();
     private Camera view;
     private Transform shadow;
     private Vector3 velocity;
@@ -73,6 +74,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal bool HiddenShard { get; private set; }
     internal bool NearPuzzle { get; private set; }
     internal bool OnCatTower => motor.isGrounded && world.CatTower.IsOnTop(CatPosition);
+    internal bool RidingCatWheel { get; private set; }
+    internal bool NearCatWheel => !summitActive && world.CatWheel.IsNearEntrance(CatPosition);
 
     internal static bool TryOpenFromWeb()
     {
@@ -296,6 +299,18 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
+        world.CatWheel.Advance(RidingCatWheel ? Mathf.Clamp01(z + stick.y) : 0, dt);
+        if (RidingCatWheel)
+        {
+            if (Input.GetKeyDown(KeyCode.Space) || touchJump) ToggleCatWheel();
+            else
+            {
+                float pace = world.CatWheel.Pace;
+                stride += 19f * pace * dt;
+                mochi.Pose(stride, 29f * pace * Mathf.Sin(stride), false, 0);
+            }
+            return;
+        }
         bool onTower = OnCatTower;
         bool turnTower = onTower && (z > 0 || stick.y > .55f);
         var carriedByTower = world.CatTower.Advance(CatPosition, onTower, turnTower, dt, out float towerAngle);
@@ -351,6 +366,30 @@ public sealed partial class SkytrailGame : MonoBehaviour
         (Input.GetKey(positive) || Input.GetKey(altPositive) ? 1 : 0) -
         (Input.GetKey(negative) || Input.GetKey(altNegative) ? 1 : 0);
 
+    private void ToggleCatWheel()
+    {
+        RidingCatWheel = !RidingCatWheel;
+        var wheel = world.CatWheel;
+        motor.enabled = false;
+        motor.transform.SetPositionAndRotation(RidingCatWheel ? wheel.RunningPosition : wheel.Entrance + Vector3.up * .04f,
+            Quaternion.Euler(0, RidingCatWheel ? 270 : 180, 0));
+        motor.enabled = true;
+        velocity = Vector3.zero;
+        stick = steeringInput = Vector2.zero;
+        clickDestination = null;
+        touchJump = backpedaling = false;
+        airTime = jumpBuffer = 0;
+        flowers.Clear();
+        catReactions.Reset();
+        mochi.Pose(0, 0, false, 0);
+        if (RidingCatWheel)
+        {
+            yaw = 23;
+            pitch = 13;
+        }
+        UpdateCamera(0);
+    }
+
     private Vector2 SteerFromCamera(Vector2 direction)
     {
         // Keep held movement on its original heading as the follow camera turns behind the cat.
@@ -394,8 +433,13 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
-        if (flowers.Advance(CatPosition, view, dt)) Announce("꽃향기가 좋아요 ♥");
+        bool approachedFlower = flowers.Advance(CatPosition, view, dt);
+        if (approachedFlower) Announce("꽃향기가 좋아요 ♥");
         mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0, flowers.Nearby);
+        var towardsCamera = view.transform.position - CatPosition;
+        float faceCamera = Mathf.DeltaAngle(motor.transform.eulerAngles.y, Mathf.Atan2(towardsCamera.x, towardsCamera.z) * Mathf.Rad2Deg);
+        bool still = motor.isGrounded && !OnCatTower && direction.sqrMagnitude <= .015f && horizontal.sqrMagnitude <= .032f;
+        catReactions.Advance(mochi, approachedFlower, flowers.Nearby, motor.isGrounded, still, faceCamera, dt);
         AnimateRelics(dt);
         CheckRoute(dt);
     }
@@ -636,6 +680,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void Teleport()
     {
+        RidingCatWheel = false;
+        catReactions.Reset();
         flowers.Clear();
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
@@ -660,8 +706,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
         if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
-        if (Nearby != -1 && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
-            Mathf.Abs(pointer.x - Screen.width * .5f) <= 132 * scale) return;
+        if ((Nearby != -1 || NearCatWheel) && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
+            Mathf.Abs(pointer.x - Screen.width * .5f) <= (NearCatWheel ? 173 : 132) * scale) return;
         if (pointer.y >= 124 * scale && pointer.y <= 157 * scale &&
             Mathf.Abs(pointer.x - Screen.width * .5f) <= 158 * scale && NearbyGuestName != null) return;
         if (!Physics.Raycast(view.ScreenPointToRay(pointer), out var hit, 40, ChaseRoom.ObstacleMask, QueryTriggerInteraction.Ignore)
@@ -687,7 +733,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-        if (!rangeActive && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
+        if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
             && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
             yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
@@ -709,6 +755,14 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (rangeActive)
         {
             view.transform.SetPositionAndRotation(rangeCameraPosition, DartView);
+            return;
+        }
+
+        if (RidingCatWheel)
+        {
+            var focus = world.CatWheel.ViewFocus;
+            view.transform.position = focus + Quaternion.Euler(pitch, yaw, 0) * (Vector3.back * 4.5f);
+            view.transform.LookAt(focus);
             return;
         }
 
@@ -770,7 +824,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     [Preserve]
     public void MoveToBrowserPoint(string value)
     {
-        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || TouchControls) return;
+        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || RidingCatWheel || TouchControls) return;
         var parts = value.Split(' ');
         if (parts.Length != 2 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)
             || x < 0 || x > 1 || y < 0 || y > 1) return;

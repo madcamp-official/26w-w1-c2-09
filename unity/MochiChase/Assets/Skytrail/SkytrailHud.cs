@@ -101,7 +101,7 @@ internal sealed partial class SkytrailHud : MonoBehaviour
             Fill(toast, new Color(Ink.r, Ink.g, Ink.b, Ink.a * game.NoticeOpacity));
             Label(toast, game.Notice, 15, new Color(Paper.r, Paper.g, Paper.b, game.NoticeOpacity), true, true);
         }
-        if (!game.TouchControls && !game.RangeActive)
+        if (!game.TouchControls && !game.RidingCatWheel)
         {
             var controls = new Rect((width - 506) / 2, height - 31, 506, 24);
             Fill(controls, new Color(Ink.r, Ink.g, Ink.b, .85f));

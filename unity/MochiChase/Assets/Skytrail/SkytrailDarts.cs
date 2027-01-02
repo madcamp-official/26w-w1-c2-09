@@ -53,6 +53,7 @@ public sealed partial class SkytrailGame
         stick = steeringInput = Vector2.zero;
         touchJump = cameraDrag = backpedaling = false;
         flowers.Clear();
+        catReactions.Reset();
         mochi.Pose(0, 0, false, 0);
         world.Markers[SkytrailWorld.RangeId].parent.gameObject.SetActive(false);
         UpdateCamera(0);

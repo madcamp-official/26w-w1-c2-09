@@ -56,7 +56,7 @@ internal sealed class SitterModel
         Part(parent, name, PrimitiveType.Sphere, position, size, color);
 }
 
-internal sealed class MochiModel
+internal sealed partial class MochiModel
 {
     private readonly Transform body;
     private readonly Transform tail;
@@ -68,7 +68,14 @@ internal sealed class MochiModel
     {
         Breed = breed is 1 or 2 ? breed : 0;
         body = Group(parent, "Mochi model", Vector3.zero);
-        tail = detailed ? SkytrailCatArt.Build(body, legs, Breed) : BuildPrototype();
+        if (detailed)
+        {
+            eyes = new Transform[2];
+            tail = SkytrailCatArt.Build(body, legs, Breed, eyes, out head, out tongue);
+            tongueSize = tongue.localScale;
+            standingLegs = System.Array.ConvertAll(legs, leg => leg.localPosition);
+        }
+        else tail = BuildPrototype();
 
         Marker = Group(parent, "Rest paw", Vector3.up * .96f);
         Round(Marker, "Pad", Vector3.zero, new Vector3(.17f, .135f, .065f), 0xD85872);
@@ -137,6 +144,7 @@ internal sealed class MochiModel
             Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 36 : 19), 0);
         body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
+        if (head) ResetExpressivePose();
         Marker.gameObject.SetActive(resting);
     }
 
