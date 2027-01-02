@@ -59,7 +59,6 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     internal float Health => Wallet?.health ?? MaxHealth;
     internal float RecoveryRemaining => Wallet?.recoveryDelay ?? 0;
-    internal int ReviveCost => Wallet.leaves - Wallet.leaves / 2;
     internal int SeedCount { get; private set; }
     internal int SealCount { get; private set; }
     internal bool JournalOpen { get; set; }
@@ -266,6 +265,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (!profileLoaded) return;
         UpdateParkPresence();
+        UpdateBundles();
         if (browserPaused) return;
         ReadAdventureInput();
         if (runningToken == 0 && !parkPaused) AdvanceRecovery(Time.unscaledDeltaTime);
@@ -451,10 +451,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var feet = motor.transform.position;
         if (SkytrailTerrain.TouchesWater(feet, out bool atSea))
         {
+            bool entering = submergedSeconds <= 0 && dt > 0;
             submergedSeconds += dt;
-            if (submergedSeconds >= WaterDamageInterval)
+            if (entering || submergedSeconds >= WaterDamageInterval)
             {
-                submergedSeconds -= WaterDamageInterval;
+                if (!entering) submergedSeconds -= WaterDamageInterval;
                 if (atSea)
                 {
                     ReturnToShelterAfterDamage("바다에 빠졌어요 · 쉼터로 이동");
@@ -649,6 +650,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void ChangeHealth(int change)
     {
+        bool wasAlive = Health > 0;
         Wallet.health = Mathf.Clamp(Health + change, 0, MaxHealth);
         if (change < 0)
         {
@@ -656,6 +658,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
             recoveryTick = recoverySaveTime = 0;
             damageFlash = .45f;
         }
+        if (wasAlive && Health == 0) DropBelongings();
         Wallet.Save();
         if (Health == 0)
         {
@@ -670,12 +673,17 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal void RetryCheckpoint()
     {
         if (Health != 0) return;
-        Wallet.leaves /= 2;
         Wallet.recoveryDelay = 0;
+        if (!summitActive)
+        {
+            Wallet.shelter = 0;
+            spawn = Shelter(0);
+        }
+        DroppedSummary = null;
         ChangeHealth(MaxHealth);
         damageFlash = 0;
         Teleport();
-        Announce("체력이 100으로 회복됐어요. 마지막 쉼터에서 이어가요.");
+        Announce(summitActive ? "체력 100 · 마지막 체크 도장에서 다시 시작해요" : "체력 100 · 처음 자리에서 다시 시작해요");
     }
 
     private void Announce(string message, float duration = 2.1f)
@@ -740,7 +748,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-        FadeCelebration(Time.unscaledDeltaTime);
+        FadeCelebration(dt);
         if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
             && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
