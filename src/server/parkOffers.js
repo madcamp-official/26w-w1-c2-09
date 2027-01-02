@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { PARK_GAMES } from '../game/modes.js';
 
 const PROPOSAL_MS = 20 * 60_000;
 const RESERVATION_MS = 35_000;
-const modes = new Set(['shared', 'duel', 'standoff', 'treat-versus', 'water-versus', 'chase-versus']);
+// 만난 고양이에게 직접 한 신청은 대답이 없으면 이만큼 뒤에 사라진다.
+const INVITE_MS = 45_000;
+const modes = new Set(PARK_GAMES.map(({ id }) => id));
 
 export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
   const offers = new Map();
@@ -24,7 +27,8 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
   const describe = (offer, id) => ({
     id: offer.id, name: offer.owner.name, mode: offer.mode, amount: offer.amount,
     status: offer.room ? 'matched' : offer.guest ? 'claimed' : offer.published ? 'open' : 'draft',
-    host: offer.owner.id === id, guest: offer.guest?.name ?? null, started: Boolean(offer.room?.round),
+    host: offer.owner.id === id, guest: offer.guest?.name ?? null,
+    target: offer.target?.name ?? null, invited: offer.target?.id === id, started: Boolean(offer.room?.round),
   });
 
   function list(id, available) {
@@ -33,7 +37,8 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
     const canEnter = mine?.room && (mine.room.round || (available.has(mine.owner.id) && available.has(mine.guest.id)));
     return { mine: mine ? describe(mine, id) : null,
       launch: canEnter ? { id: mine.id, session: roomSession(mine.room, id) } : null,
-      offers: [...offers.values()].filter((offer) => offer.published && !offer.guest && offer.owner.id !== id)
+      offers: [...offers.values()].filter((offer) => offer.published && !offer.guest && offer.owner.id !== id
+        && (!offer.target || offer.target.id === id))
         .map((offer) => describe(offer, id)) };
   }
 
@@ -46,6 +51,7 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
   async function act(req, res) {
     const visitor = res.locals.visitor;
     const { playerId, accountToken } = visitor;
+    const { target } = res.locals;
     const { action, id, mode, amount } = req.body ?? {};
     const error = (status, message, pending = false) => res.status(status).json({ message, pending });
     const waiting = () => error(409, '코인 보관 기록을 확인하는 중이에요.', true);
@@ -59,9 +65,10 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
       const wallet = await accounts.wallet(accountToken);
       if (!balance(wallet, amount)) return insufficient();
       if (own(playerId)) return error(409, '이미 제안했거나 수락한 게임방이 있어요.');
+      if (target && own(target.id)) return error(409, `${target.name} 님은 다른 게임을 기다리고 있어요.`);
       if (offers.size >= 64) return error(503, '게임방이 가득 찼어요. 잠시 후 다시 시도해 주세요.');
       const owner = memberFor(visitor);
-      const offer = { id: randomUUID(), owner, mode, amount, expires: performance.now() + RESERVATION_MS };
+      const offer = { id: randomUUID(), owner, mode, amount, target, expires: performance.now() + RESERVATION_MS };
       offers.set(offer.id, offer);
       return res.status(201).json({ id: offer.id, hold: owner.hold, amount });
     }
@@ -75,17 +82,24 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
       if (!secured(await accounts.wallet(accountToken), offer.owner, offer.amount)) return waiting();
       if (offers.get(id) !== offer) return error(404, '이 게임방은 이미 닫혔어요.');
       offer.published = true;
-      offer.expires = performance.now() + PROPOSAL_MS;
+      offer.expires = performance.now() + (offer.target ? INVITE_MS : PROPOSAL_MS);
       return res.json(describe(offer, playerId));
     }
 
+    if (action === 'decline' && offer.target?.id === playerId && !offer.guest) {
+      offers.delete(id);
+      return res.status(204).end();
+    }
+
     if (action === 'claim' && !host) {
+      if (offer.target && offer.target.id !== playerId) return error(403, '다른 고양이에게 한 신청이에요.');
       const wallet = await accounts.wallet(accountToken);
       if (!balance(wallet, offer.amount)) return insufficient();
       if (own(playerId) || !offer.published || offer.guest || offers.get(id) !== offer) {
         return error(409, '이미 수락된 제안이거나 참가 중인 게임방이 있어요.');
       }
       offer.guest = { ...memberFor(visitor), expires: performance.now() + RESERVATION_MS };
+      offer.expires = Math.max(offer.expires, offer.guest.expires);
       return res.json({ id, hold: offer.guest.hold, amount: offer.amount });
     }
 

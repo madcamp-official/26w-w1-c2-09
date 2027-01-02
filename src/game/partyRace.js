@@ -9,7 +9,7 @@ const GRACE_MS = 6_000;
 // 점수를 보낸 시각과 서버 시각이 조금 어긋나도 받아 준다.
 const SLACK_MS = 400;
 
-const startDelay = (mode) => mode.group === 'treat' ? CHURU_START_MS : WATER_START_MS;
+const startDelay = (mode) => mode.arcade ? 0 : mode.group === 'treat' ? CHURU_START_MS : WATER_START_MS;
 
 export function createRaceRound(rules, players, now, seed) {
   const startedAt = now + COUNTDOWN_MS;
@@ -36,6 +36,7 @@ function possible(round, score, now) {
   if (!Number.isSafeInteger(score) || score < 0) return false;
   if (score === 0) return true;
   if (played <= 0) return false;
+  if (game.arcade) return score <= game.maxScore;
   if (game.group === 'water') return score <= waterScore(played);
   const caught = fewestTreats(score, false);
   return caught !== null && caught <= 1 + played / CHURU_NEXT_MS;
@@ -43,7 +44,8 @@ function possible(round, score, now) {
 
 export function applyRaceScore(round, player, score, done, now) {
   if (round.result || player.done || !possible(round, score, now)) return false;
-  player.score = Math.max(player.score, score);
+  // 미니게임은 실수하면 점수가 깎이기도 하므로 마지막 점수를 쓴다.
+  player.score = findSoloMode(round.rules.race).arcade ? score : Math.max(player.score, score);
   if (done && now >= round.endsAt - SLACK_MS) player.done = true;
   return true;
 }

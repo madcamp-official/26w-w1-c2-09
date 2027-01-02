@@ -47,9 +47,9 @@ async function request(path, options = {}) {
 }
 
 const MUSIC_KEY = 'sseudam.music';
-// .env.local에 VITE_VILLAGE_HOME=1을 두면 쓰담쓰담 마을을 메인으로 쓴다.
-// 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
-const VILLAGE_HOME = import.meta.env.VITE_VILLAGE_HOME === '1';
+// 쓰담쓰담 마을을 메인으로 쓴다. 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
+// VITE_VILLAGE_HOME=0을 두면 예전처럼 게임 목록에서 시작한다.
+const VILLAGE_HOME = import.meta.env.VITE_VILLAGE_HOME !== '0';
 
 function MusicToggle({ on, onToggle, floating = false }) {
   const label = on ? '배경 음악 끄기' : '배경 음악 켜기';

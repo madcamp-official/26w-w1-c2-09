@@ -236,6 +236,16 @@
   z-index: 4; left: 0; top: 0; width: auto; visibility: hidden; will-change: translate;
   filter: drop-shadow(0 0 3px #fff8e5) drop-shadow(0 3px 4px #471e3290);
 }
+/* 먹으면 안 되는 것. 간식과 헷갈리지 않게 빨간 동그라미에 담는다. */
+.churu-junk {
+  display: grid; place-items: center; container-type: size; box-sizing: border-box;
+  border: 3px solid #e23b2e; border-radius: 50%; background: #ffe3dccc;
+}
+.churu-junk span { font-size: 66cqh; line-height: 1; }
+.churu-cat--sick { filter: hue-rotate(55deg) saturate(.75); }
+.churu-sick { position: absolute; z-index: 2; left: 50%; top: -22%; translate: -50%; font-size: 26px; line-height: 1; filter: hue-rotate(-55deg); animation: churu-wobble .5s ease-in-out infinite alternate; }
+@keyframes churu-wobble { from { rotate: -12deg; } to { rotate: 12deg; } }
+@media (prefers-reduced-motion: reduce) { .churu-sick { animation: none; } }
 .churu-cat {
   z-index: 3; left: 0; top: 0; width: clamp(66px, 11%, 108px); aspect-ratio: 1; will-change: translate;
   isolation: isolate;
@@ -282,7 +292,8 @@
 }
 .churu-bonus--fish { --pop: #1f7fe8; }
 .churu-bonus--missed { --pop: #6b5748; }
-.churu-bonus--missed::before { display: none; }
+.churu-bonus--sick { --pop: #4f8a2f; white-space: nowrap; }
+.churu-bonus--missed::before, .churu-bonus--sick::before { display: none; }
 /* 숫자 뒤에서 퍼지는 점들 */
 .churu-bonus::before {
   content: ""; position: absolute; z-index: -1; width: 3px; aspect-ratio: 1; border-radius: 50%; color: #ffd257;

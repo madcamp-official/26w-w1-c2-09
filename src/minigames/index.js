@@ -8,12 +8,15 @@ import lanes from './games/lanes.js';
 import laser from './games/laser.js';
 import memory from './games/memory.js';
 import mice from './games/mice.js';
-import reaction from './games/reaction.js';
 import shell from './games/shell.js';
 import simon from './games/simon.js';
 import stack from './games/stack.js';
 
-export const ARCADE_GAMES = [laser, mice, fishing, jump, lanes, memory, simon, shell, counting, colors, reaction, stack];
+export const ARCADE_GAMES = [laser, mice, fishing, jump, lanes, memory, simon, shell, counting, colors, stack];
+
+// 마을에서 1:1로 겨루기 좋은 게임. 둘 다 같은 순서로 나오고, 점수가 잘게 갈려 비기는 일이 적은 것만 고른다.
+const DUEL_IDS = ['laser', 'mice', 'fishing', 'lanes', 'colors', 'stack'];
+export const DUEL_GAMES = ARCADE_GAMES.filter(({ id }) => DUEL_IDS.includes(id));
 
 export const arcadeModeId = (game) => `arcade-${game.id}`;
 

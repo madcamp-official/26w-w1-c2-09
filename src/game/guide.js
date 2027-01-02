@@ -1,4 +1,4 @@
-import { TREATS } from './churu.js';
+import { SICK_MS, TREATS } from './churu.js';
 import { WATER_SOAK_MS, WATER_STAGE_MS, WATER_TIMED_STAGE_MS, WATER_ZIGZAG_STAGE } from './water.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { STANDOFF } from './partyStandoff.js';
@@ -33,6 +33,8 @@ const TREAT_SCORE = [
   { art: 'churu', big: `+${TREATS.churu.points}`, text: '츄르' },
   { art: 'fish', big: `+${TREATS.fish.points}`, text: '물고기' },
 ];
+const JUNK_ART = { art: '🍫', text: '초콜릿·양파 같은 것', bad: true };
+const SICK = `${SICK_MS / 1_000}초`;
 const WATER_KEYS = [{ act: '도망가기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] }];
 const CHASE_KEYS = [
   { act: '걷기', keyboard: ['←', '↑', '↓', '→'], touch: ['조이스틱'] },
@@ -87,20 +89,22 @@ export const MODE_GUIDE = {
   },
   treat: {
     line: '하늘에서 간식이 뚝뚝! 하나도 놓치지 마세요',
-    score: [...TREAT_SCORE, { art: 'floor', big: '끝!', text: '바닥에 떨어지면', bad: true }],
+    score: [...TREAT_SCORE, { ...JUNK_ART, big: '끝!' }],
     keys: TREAT_KEYS,
     how: [
       ['냠냠 받기', '떨어지는 간식 밑으로 고양이를 데려가면 알아서 받아먹어요.'],
+      ['빨간 동그라미는 안 돼요!', '초콜릿, 양파, 포도, 양말까지 별게 다 떨어져요. 먹으면 바로 끝!'],
       ['점점 빨라져요', '하나 먹을 때마다 다음 간식이 더 빨리 떨어져요.'],
     ],
-    end: [['하나라도 놓치면 끝!', '어디까지 받아먹을 수 있을까요?']],
+    end: [['간식을 놓치거나, 먹으면 안 되는 걸 먹으면 끝!', '어디까지 받아먹을 수 있을까요?']],
   },
   'treat-timed': {
     line: '30초 동안 배 터지게 먹기!',
-    score: [...TREAT_SCORE, { art: 'floor', big: '0', text: '놓치면', bad: true }],
+    score: [...TREAT_SCORE, { ...JUNK_ART, big: SICK }],
     keys: TREAT_KEYS,
     how: [
       ['냠냠 받기', '떨어지는 간식 밑으로 고양이를 데려가면 알아서 받아먹어요.'],
+      ['빨간 동그라미는 안 돼요!', `초콜릿, 양파, 포도, 양말까지 별게 다 떨어져요. 먹으면 배탈이 나서 ${SICK} 동안 간식을 못 먹어요.`],
       ['놓쳐도 괜찮아요', '점수만 못 받아요. 바로 다음 간식을 노리세요!'],
     ],
     end: [['30초 끝!', '많이 먹을수록 높은 점수예요.']],
@@ -154,12 +158,13 @@ export const MODE_GUIDE = {
       { art: 'paw', big: '-10', text: '냥펀치 맞으면 체력', bad: true },
     ],
     keys: [
-      { act: '걷기', keyboard: ['W', 'A', 'S', 'D'], touch: ['조이스틱'] },
-      { act: '점프', keyboard: ['Space'], touch: ['점프 버튼'] },
-      { act: '질주', keyboard: ['Shift'] },
-      { act: '둘러보기', keyboard: ['마우스 움직이기'], touch: ['화면 밀기'] },
+      { act: '걷기', keyboard: ['W', 'A', 'S', 'D'], touch: ['왼쪽 누른 자리 조이스틱'] },
+      { act: '점프', keyboard: ['Space'], touch: ['오른쪽 아래 점프'] },
+      { act: '질주', keyboard: ['Shift'], touch: ['왼쪽 아래 질주'] },
+      { act: '둘러보기', keyboard: ['마우스 움직이기'], touch: ['오른쪽 화면 밀기'] },
       { act: '퀘스트·캣휠', keyboard: ['Enter'], touch: ['현장 버튼'] },
       { act: '냥펀치', keyboard: ['F'], touch: ['고양이 누르기'] },
+      { act: '만난 고양이에게 게임 신청', keyboard: ['R'], touch: ['게임 신청 버튼'] },
       { act: '말하기', keyboard: ['T', '1~0'] },
       { act: '상점', keyboard: ['E'] },
       { act: '가방', keyboard: ['I'] },
@@ -206,9 +211,12 @@ export const MODE_GUIDE = {
   },
   'treat-versus': {
     line: '똑같은 간식이 떨어져요. 누가 더 잘 받아먹을까?',
-    score: [...TREAT_SCORE, { art: 'floor', big: '0', text: '놓치면', bad: true }],
+    score: [...TREAT_SCORE, { ...JUNK_ART, big: SICK }],
     keys: TREAT_KEYS,
-    how: [['각자 화면에서', '둘 다 같은 순서로 떨어지는 간식을 받아요. 놓쳐도 끝나지 않아요.']],
+    how: [
+      ['각자 화면에서', '둘 다 같은 순서로 떨어지는 간식을 받아요. 놓쳐도 끝나지 않아요.'],
+      ['빨간 동그라미는 안 돼요!', `먹으면 배탈이 나서 ${SICK} 동안 간식을 못 먹어요.`],
+    ],
     end: [['30초 뒤 점수가 높으면 승리!', '']],
   },
   'water-versus': {
@@ -300,7 +308,7 @@ export const MODE_SUMMARY = {
   treat: [
     '고양이를 끌어서 옮겨요',
     `츄르 ${TREATS.churu.points}점, 물고기 ${TREATS.fish.points}점`,
-    '하나라도 놓치면 끝!',
+    '놓치거나 빨간 걸 먹으면 끝!',
   ],
   water: [
     {

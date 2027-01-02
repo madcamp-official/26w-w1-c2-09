@@ -74,6 +74,7 @@ public sealed partial class SkytrailGame
         float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed, int act);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
+    [DllImport("__Internal")] private static extern void MochiParkChallenge(string id, string name);
     [DllImport("__Internal")] private static extern void MochiParkAttack(string id, int damage);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
 #endif
@@ -235,6 +236,17 @@ public sealed partial class SkytrailGame
         if (guest == null) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
         MochiParkGreet(guest.data.id, kind);
+#endif
+    }
+
+    // 게임과 걸 코인은 웹 화면에서 고른다.
+    internal void ChallengeGuest()
+    {
+        if (AdventureBlocksInput || JournalOpen || ParkQuestActive || rangeActive || RidingCatWheel || Health == 0) return;
+        var guest = NearbyGuest();
+        if (guest == null) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkChallenge(guest.data.id, guest.data.name);
 #endif
     }
 

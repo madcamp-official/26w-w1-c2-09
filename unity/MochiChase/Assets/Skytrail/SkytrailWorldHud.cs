@@ -38,12 +38,14 @@ internal sealed partial class SkytrailHud
         var guest = game.NearbyGuestName;
         if (guest != null)
         {
-            var social = new Rect((width - 336) / 2, height - 157, 336, 33);
+            var social = SkytrailGame.SocialBar(width, height, game.TouchControls);
             Fill(social, Ink);
             Label(new Rect(social.x + 9, social.y, 100, social.height), guest, 14, Paper, true);
-            if (Button(new Rect(social.x + 110, social.y + 3, 66, 27), "인사", false)) game.GreetGuest("wave");
-            if (Button(new Rect(social.x + 180, social.y + 3, 66, 27), game.TouchControls ? "하트" : "하트 G", false)) game.GreetGuest("heart");
-            if (Button(new Rect(social.x + 250, social.y + 3, 80, 27), game.TouchControls ? $"공격 {game.PunchDamage}" : $"공격 F  {game.PunchDamage}", true)) game.AttackNearbyGuest();
+            Rect Spot(float x, float w) => new(social.x + x, social.y + 3, w, social.height - 6);
+            if (Button(Spot(110, 66), "인사", false)) game.GreetGuest("wave");
+            if (Button(Spot(180, 66), game.TouchControls ? "하트" : "하트 G", false)) game.GreetGuest("heart");
+            if (Button(Spot(250, 80), game.TouchControls ? $"공격 {game.PunchDamage}" : $"공격 F  {game.PunchDamage}", true)) game.AttackNearbyGuest();
+            if (Button(Spot(334, 100), game.TouchControls ? "게임 신청" : "게임 신청 R", true)) game.ChallengeGuest();
         }
         if (game.RidingCatWheel)
         {
@@ -215,8 +217,6 @@ internal sealed partial class SkytrailHud
         }
         var entry = Plot(SkytrailWorld.ClimbEntrance);
         if (!compact) Fill(new Rect(entry.x - 3, entry.y - 3, 6, 6), Paper);
-        var shop = Plot(SkytrailWorld.Shop);
-        if (!compact) Fill(new Rect(shop.x - 3, shop.y - 3, 6, 6), Amber);
         // 내 위치는 어두운 테두리의 노란 마름모로 그리고 살짝 깜빡여, 넓은 지도에서도 바로 보이게 한다.
         var player = Plot(game.CatPosition);
         if (game.ShowMapCats) DrawMapCats(player);
@@ -335,7 +335,7 @@ internal sealed partial class SkytrailHud
         Label(new Rect(x, area.y + 99, available, 22), region.Hint, 15, Mist);
         bool climbing = game.SelectedRegion == SkytrailWorld.SummitId;
         bool ranged = game.SelectedRegion == SkytrailWorld.RangeId;
-        string reward = $"완료 보상 간식 코인 +{SkytrailWallet.QuestReward}";
+        string reward = $"완료 보상 간식 코인 +{SkytrailWorld.Regions[game.SelectedRegion].Reward}";
         string goal = climbing ? "결승점 도착" : ranged ? "과녁 3개 명중"
             : SkytrailWorld.Regions[game.SelectedRegion].Mode == "arcade" ? "목표는 고른 게임마다 달라요"
             : $"목표 {game.QuestGoal(game.SelectedRegion)}점";

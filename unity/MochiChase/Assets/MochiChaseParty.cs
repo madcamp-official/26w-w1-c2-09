@@ -28,9 +28,13 @@ public sealed partial class MochiChaseGame
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiPartyReady();
     [DllImport("__Internal")] private static extern void MochiPartyInput(float x, float z, int down, int sprint);
+    [DllImport("__Internal")] private static extern void MochiChaseQuestResult(int score);
 #endif
 
     private bool partyMode;
+    // 마을 퀘스트로 열면 라운드가 끝날 때 점수를 한 번 웹으로 보내고 다시 시작하지 않는다.
+    private bool questMode;
+    private bool questReported;
     private bool playingCat;
     private bool partyInputPaused;
     private bool hadPartyInput;
@@ -43,6 +47,7 @@ public sealed partial class MochiChaseGame
     private void ReadPartyRole()
     {
         if (!Uri.TryCreate(Application.absoluteURL, UriKind.Absolute, out var uri)) return;
+        questMode = uri.Query == "?quest=chase";
         playingCat = uri.Query == "?party=cat";
         partyMode = playingCat || uri.Query == "?party=sitter";
     }

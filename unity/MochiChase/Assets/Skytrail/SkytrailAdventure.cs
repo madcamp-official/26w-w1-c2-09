@@ -137,7 +137,7 @@ public sealed partial class SkytrailGame
                 Announce($"지역 발견  ·  {region.Name}");
                 spawn = region.Centre + Vector3.back * 1.25f;
             }
-            if (!summitActive && Within(position, region.Marker, 1.62f)) nearby = i;
+            if (!summitActive && region.Quest != "" && Within(position, region.Marker, 1.62f)) nearby = i;
         }
 
         if (!summitActive && Within(position, SkytrailWorld.ClimbEntrance, 1.48f)) nearby = SkytrailWorld.SummitId;
@@ -258,7 +258,7 @@ public sealed partial class SkytrailGame
         {
             token = ++nextToken, title = region.Quest, mode = region.Mode, background = region.Background,
             goal = QuestGoal(selectedRegion), blessed = Wallet.blessingActive,
-            reward = SkytrailWallet.QuestReward
+            reward = region.Reward
         };
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (MochiSkytrailQuest(JsonUtility.ToJson(request)) != 0)

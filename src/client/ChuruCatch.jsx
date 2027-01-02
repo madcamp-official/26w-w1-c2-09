@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameClock } from './useGameClock.js';
 import { Fish, PawPrint } from 'lucide-react';
-import { CHURU_FLOOR, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
+import { CHURU_FLOOR, JUNK_SIZE, MAX_JUNK, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
 import { CatRest } from '../game/walk.js';
 import packetAsset from '../assets/churu-packet.webp';
 import fishAsset from '../assets/catalog/props/fish.webp';
@@ -26,6 +26,7 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
   const scene = useRef(null);
   const sprite = useRef(null);
   const treats = useRef([]);
+  const junk = useRef([]);
   // 경기장을 마지막으로 누른 포인터. 다른 손가락으로 누르면 그 손가락이 이어받는다.
   const grab = useRef(null);
   const finish = useRef(onFinish);
@@ -46,6 +47,17 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
       const falling = packet?.kind === kind;
       style.visibility = falling ? 'visible' : 'hidden';
       if (falling) style.translate = `calc(${packet.x * clientWidth}px - 50%) calc(${packet.y * clientHeight}px - 50%)`;
+    });
+  }, []);
+
+  const placeJunk = useCallback((items) => {
+    const { clientWidth, clientHeight } = scene.current;
+    junk.current.forEach((element, index) => {
+      const item = items[index];
+      element.style.visibility = item ? 'visible' : 'hidden';
+      if (!item) return;
+      if (element.textContent !== item.icon) element.firstChild.textContent = item.icon;
+      element.style.translate = `calc(${item.x * clientWidth}px - 50%) calc(${item.y * clientHeight}px - 50%)`;
     });
   }, []);
 
@@ -78,6 +90,7 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
 
       const latest = game.snapshot(now, cat, width, height, catWidth);
       placeTreat(latest.packet);
+      placeJunk(latest.junk);
       const { frame, angle } = cat;
       const destination = frame === null || cat.following ? null : cat.destination;
       // 손에 잡혀 있는 동안에는 쉬는 자세로 바꾸지 않는다.
@@ -86,7 +99,7 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
         && previous.destination === destination && previous.pose === pose
         ? previous : { frame, angle, destination, pose });
       setState((previous) => previous.bonus === latest.bonus && previous.result === latest.result
-        && previous.seconds === latest.seconds ? previous : latest);
+        && previous.seconds === latest.seconds && previous.sick === latest.sick ? previous : latest);
       if (latest.score !== reported) report.current?.(reported = latest.score);
       if (latest.result) finish.current(latest.result);
       else animationFrame = requestAnimationFrame(draw);
@@ -94,7 +107,7 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
 
     animationFrame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animationFrame);
-  }, [game, cat, rest, placeCat, placeTreat, clock]);
+  }, [game, cat, rest, placeCat, placeTreat, placeJunk, clock]);
 
   // 길게 누르기 같은 휴대폰 기본 동작이 드래그를 끊지 않게 한다. React의 터치 이벤트는 passive라 직접 등록한다.
   useEffect(() => {
@@ -178,20 +191,25 @@ export function ChuruCatch({ character, background, mode, onFinish, onScore, chi
               height: `max(${TREATS[kind].minHeight}px, ${TREATS[kind].height * 100}%)`, aspectRatio: TREATS[kind].aspect,
             }} />
         ))}
+        {Array.from({ length: MAX_JUNK }, (_, index) => (
+          <span key={index} ref={(element) => { junk.current[index] = element; }} className="churu-packet churu-junk" aria-hidden="true"
+            style={{ height: `max(${JUNK_SIZE.minHeight}px, ${JUNK_SIZE.height * 100}%)`, aspectRatio: JUNK_SIZE.aspect }}><span /></span>
+        ))}
         {actor.destination && !state.result && <span className="churu-destination" aria-hidden="true"
           style={position(actor.destination)} />}
-        <span ref={sprite} className={`churu-cat ${actor.pose === null && !state.result ? 'cat-target--walking' : ''}`}
+        <span ref={sprite} className={`churu-cat ${actor.pose === null && !state.result ? 'cat-target--walking' : ''} ${state.sick ? 'churu-cat--sick' : ''}`}
           aria-hidden="true" style={{ '--walk-angle': `${actor.angle}deg` }}>
           <span className="cat-shadow" />
           <RestingSprites character={character} pose={actor.pose ?? 'sit'} />
           <WalkingSprites character={character} step={actor.frame ?? STANDING_FRAME} />
+          {state.sick && <span className="churu-sick">🤢</span>}
         </span>
-        {state.bonus && !state.result && <span key={state.bonus.id} className={`churu-bonus churu-bonus--${state.bonus.missed ? 'missed' : state.bonus.kind}`} role="status"
+        {state.bonus && !state.result && <span key={state.bonus.id} className={`churu-bonus churu-bonus--${state.bonus.sick ? 'sick' : state.bonus.missed ? 'missed' : state.bonus.kind}`} role="status"
           style={{ ...position(state.bonus), top: `max(70px, ${state.bonus.y * 100}%)` }}>
-          {state.bonus.missed ? '놓쳤다!' : `+${state.bonus.points}`}
+          {state.bonus.sick ? '우웩! 배탈 났어' : state.bonus.missed ? '놓쳤다!' : `+${state.bonus.points}`}
         </span>}
         {!state.result && <div className="scene-action churu-action">
-          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />클릭·드래그나 방향키로 이동해 간식을 받으세요. {mode.seconds || mode.targetScore ? '놓쳐도 계속!' : '놓치면 끝!'}</span>
+          <span className="game-hint"><PawPrint size={16} aria-hidden="true" />간식만 받고 빨간 건 피하세요! {mode.seconds || mode.targetScore ? '놓쳐도 계속!' : '놓치면 끝!'}</span>
         </div>}
         {children}
       </div>

@@ -147,7 +147,7 @@ internal sealed class SkytrailWallet
         int payment = 0;
         if (score >= goal)
         {
-            payment = QuestReward + Mathf.Clamp(bonus, 0, MaxQuestBonus);
+            payment = SkytrailWorld.Regions[region].Reward + Mathf.Clamp(bonus, 0, MaxQuestBonus);
             cleared |= 1 << region;
             clearedAt[region] = Now;
             leaves += payment;

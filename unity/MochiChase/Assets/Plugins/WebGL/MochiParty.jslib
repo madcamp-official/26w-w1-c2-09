@@ -22,6 +22,9 @@ mergeInto(LibraryManager.library, {
   MochiParkGreet: function (target, kind) {
     window.parent.postMessage({ type: 'park-greet', target: UTF8ToString(target), kind: UTF8ToString(kind) }, location.origin);
   },
+  MochiParkChallenge: function (target, name) {
+    window.parent.postMessage({ type: 'park-challenge', target: UTF8ToString(target), name: UTF8ToString(name) }, location.origin);
+  },
   MochiParkAttack: function (target, damage) {
     window.parent.postMessage({ type: 'park-attack', target: UTF8ToString(target), damage: damage }, location.origin);
   },
@@ -30,6 +33,9 @@ mergeInto(LibraryManager.library, {
   },
   MochiParkPickup: function (id) {
     window.parent.postMessage({ type: 'park-pickup', id: UTF8ToString(id) }, location.origin);
+  },
+  MochiChaseQuestResult: function (score) {
+    window.parent.postMessage({ type: 'chase-quest-result', score: score }, location.origin);
   },
   MochiSkytrailQuest: function (payload) {
     if (window.parent === window) return 0;

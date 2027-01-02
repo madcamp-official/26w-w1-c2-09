@@ -10,13 +10,15 @@ internal sealed class SkytrailWorld
         internal readonly Vector3 Centre;
         internal readonly uint Colour;
         internal readonly int Goal;
+        // 퀘스트를 깨면 받는 간식 코인. 대부분 1개이고, 오래 걸리는 퀘스트는 더 준다.
+        internal readonly int Reward;
 
         internal Region(string name, Vector3 centre, uint colour, string quest = "", string mode = "",
-            string background = "", string hint = "", int goal = 0)
+            string background = "", string hint = "", int goal = 0, int reward = SkytrailWallet.QuestReward)
         {
             Name = name; Centre = centre; Colour = colour;
             Quest = quest; Mode = mode; Background = background; Hint = hint;
-            Goal = goal;
+            Goal = goal; Reward = reward;
         }
 
         internal Vector3 Marker => Centre + Vector3.forward * .85f;
@@ -26,13 +28,14 @@ internal sealed class SkytrailWorld
     internal const int SummitId = 6;
     internal const int PeakId = 7;
     internal static readonly Vector3 ClimbEntrance = new(.98f, 0, 2.55f);
+    // 예전 모찌네 가게 가판대 자리. 지금은 모찌 술래잡기 안내소다.
     internal static readonly Vector3 Shop = new(-2.6f, 0, -.75f);
     internal static readonly Region[] Regions = {
         new("고양이 광장", Vector3.zero, 0xE6B577u),
         new("물방울 마당", new Vector3(21.6f, 0, 5.1f), 0x82C9B9u,
             "물 피하기 도전", "water", "woods", "물방울을 피해 마른 시간을 쌓으세요.", 110),
         new("고양이 카페", new Vector3(17f, 0, 22f), 0xF2A576u,
-            "미니게임 오락실", "arcade", "cafe", "12가지 미니게임 중 하나를 골라 목표 점수를 채워요.", 100),
+            "미니게임 오락실", "arcade", "cafe", "11가지 미니게임 중 하나를 골라 목표 점수를 채워요.", 100),
         new("낮잠방", new Vector3(-23f, 0, 24f), 0xB9A9E2u,
             "졸린 모찌 쓰다듬기", "pet", "moonroom", "고양이가 돌아보기 전에 손을 떼며 점수를 모으세요.", 32),
         new("간식 마당", new Vector3(-21.6f, 0, 5.1f), 0xB1D081u,
@@ -62,13 +65,17 @@ internal sealed class SkytrailWorld
             "상자 속 고양이", "arcade-shell", "cafe", "섞인 상자 중 고양이가 숨은 상자를 골라요.", 40),
         new("바위 동굴", new Vector3(68, 0, -26), 0x7E8A99u,
             "쥐 세기", "arcade-counting", "moonroom", "잠깐 보인 쥐가 몇 마리인지 맞혀요.", 40),
-        new("바람개비 언덕", new Vector3(84, 0, -4), 0x8FD1C7u,
-            "눈치 빠른 냥", "arcade-reaction", "white-bedroom", "고양이가 눈을 뜨는 순간 눌러요.", 150),
+        // 퀘스트 없이 쉬어 가는 곳. 방문·완료 기록이 지역 순서로 저장되므로 자리를 지우지 않는다.
+        new("바람개비 언덕", new Vector3(84, 0, -4), 0x8FD1C7u),
         new("호수 섬", new Vector3(60, 0, 16), 0x5FB8D9u,
             "생선 낚시", "arcade-fishing", "woods", "바늘이 초록 칸에 왔을 때 낚아채요.", 80),
         new("얼음 호숫가", new Vector3(84, 0, 26), 0xA8D8F0u,
             "냥냥 따라하기", "arcade-simon", "moonroom", "반짝인 발바닥 순서를 따라 눌러요.", 40),
+        // 리스폰 장소 왼쪽. 거실 술래잡기 60초 라운드를 마을 퀘스트로 한다.
+        new("광장 술래잡기터", Shop, 0xE9A26Bu,
+            "모찌 술래잡기", "chase", "", "60초 동안 모찌를 쫓아 닿을 때마다 10점을 모아요.", 40, reward: 3),
     };
+    internal const int ChaseId = 20;
 
     private static readonly Vector3 WestCrossing = new(-16, 0, 32);
     private static readonly Vector3 EastCrossing = new(8, 0, 32);
@@ -104,14 +111,14 @@ internal sealed class SkytrailWorld
         CatTower = new SkytrailCatTower(root);
         CatWheel = new SkytrailCatWheel(root);
         for (int i = 1; i < Regions.Length; i++)
-            if (i != SummitId && i != PeakId) MakeRegion(i);
+            if (i != SummitId && i != PeakId && i != ChaseId) MakeRegion(i);
         MakePeak();
         foreach (var path in Paths)
             for (int i = 1; i < path.Length; i++)
                 if (path[i].y == 0) MakeTrail(path[i - 1], path[i]);
         foreach (var point in new Vector2[] { new(0, -7), new(7.5f, 1.77f), new(-8, 1.89f), new(20.35f, 9.7f) })
             Thorns.Add(SkytrailRoute.MakeThorns(root, new Vector3(point.x, SkytrailTerrain.Height(point.x, point.y), point.y)));
-        MakeStall();
+        MakeChaseBooth();
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
         Block(Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u));
         Block(Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u));
@@ -173,12 +180,31 @@ internal sealed class SkytrailWorld
             Box(stage, "디딤돌", new Vector3(0, .006f, -2.65f + i * .65f),
                 new Vector3(.76f, .02f, .39f), 0xE8D6A6u);
 
+        if (data.Quest == "")
+        {
+            MakePinwheel(stage);
+            return;
+        }
         var post = Group(stage, "퀘스트 안내소", Vector3.forward * .85f);
         Block(Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u));
         Markers[index] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
         Markers[index].localRotation = Quaternion.Euler(28, 38, 33);
         ClearFlags[index] = MakeClearFlag(post, Vector3.up * .28f);
         if (index == RangeId) MakeDartboards(stage);
+    }
+
+    private static void MakePinwheel(Transform stage)
+    {
+        uint[] colours = { 0xF58F7Cu, 0xFFCB5Cu, 0x7CCDB6u, 0x6FB7E8u };
+        var pinwheel = Group(stage, "바람개비", Vector3.forward * .85f);
+        Block(Box(pinwheel, "바람개비 기둥", Vector3.up * 1.2f, new Vector3(.16f, 2.4f, .16f), 0xFFF3DDu));
+        var blades = Group(pinwheel, "바람개비 날개", new Vector3(0, 2.3f, -.14f));
+        for (int i = 0; i < colours.Length; i++)
+        {
+            var turn = Quaternion.Euler(0, 0, i * 90);
+            Box(blades, "날개", turn * new Vector3(.24f, .5f, 0), new Vector3(.44f, .9f, .05f), colours[i]).localRotation = turn;
+        }
+        Box(blades, "가운데 단추", Vector3.back * .05f, new Vector3(.2f, .2f, .08f), 0xFFF3DDu);
     }
 
     private static Transform MakeClearFlag(Transform parent, Vector3 position)
@@ -282,16 +308,21 @@ internal sealed class SkytrailWorld
                 new Vector3(2.70f, .028f, .46f), i % 2 == 0 ? 0xB88D5Bu : 0xC6A06Au).rotation = angle;
     }
 
-    private void MakeStall()
+    // 광장 마당이 좁아 안내소만 작게 두고, 술래잡기 표지판과 모찌 발자국으로 꾸민다.
+    private void MakeChaseBooth()
     {
-        var shop = Group(root, "모찌네 가게", Shop);
+        var booth = Group(root, Regions[ChaseId].Name, Shop);
         for (int i = -1; i <= 1; i += 2)
-            Block(Box(shop, "가판대 기둥", new Vector3(i * .56f, .57f, 0),
-                new Vector3(.13f, 1.14f, .15f), 0x87664Du));
-        Block(Box(shop, "진열대", new Vector3(0, .46f, .09f), new Vector3(1.33f, .23f, .65f), 0xBC9666u));
-        for (int i = -2; i <= 2; i++)
-            Block(Box(shop, "차양", new Vector3(i * .29f, 1.16f, .08f),
-                new Vector3(.29f, .13f, .86f), i % 2 == 0 ? 0xD28C62u : 0xF3D395u));
-        Block(Box(shop, "교환 상자", new Vector3(.24f, .66f, .21f), new Vector3(.29f, .23f, .3f), 0x7DAD87u));
+            Block(Box(booth, "표지판 기둥", new Vector3(i * .5f, .55f, .35f), new Vector3(.12f, 1.1f, .12f), 0x87664Du));
+        Block(Box(booth, "술래잡기 표지판", new Vector3(0, 1.08f, .35f), new Vector3(1.2f, .42f, .08f), 0xF3D395u));
+        Box(booth, "표지판 모찌", new Vector3(-.28f, 1.08f, .30f), new Vector3(.26f, .26f, .02f), 0xE9A26Bu);
+        Box(booth, "표지판 집사 손", new Vector3(.28f, 1.08f, .30f), new Vector3(.24f, .2f, .02f), 0xF2C9A8u);
+        for (int i = 0; i < 4; i++)
+            Box(booth, "모찌 발자국", new Vector3(-.9f + i * .42f, .012f, -.55f + (i % 2) * .22f), new Vector3(.16f, .01f, .16f), 0xC98A5Cu);
+        var post = Group(booth, "퀘스트 안내소", Vector3.forward * .85f);
+        Block(Box(post, "표식 벽돌", Vector3.up * .14f, new Vector3(.76f, .28f, .76f), 0xEDE2B6u));
+        Markers[ChaseId] = Box(post, "퀘스트 수정", Vector3.up * 1.08f, new Vector3(.41f, .49f, .41f), 0xFFE6A0u);
+        Markers[ChaseId].localRotation = Quaternion.Euler(28, 38, 33);
+        ClearFlags[ChaseId] = MakeClearFlag(post, Vector3.up * .28f);
     }
 }
