@@ -62,6 +62,8 @@ internal sealed partial class MochiModel
     private readonly Transform tail;
     private readonly Transform[] legs = new Transform[4];
     internal Transform Marker { get; }
+    // 자세한 고양이의 머리 관절. 과일 모자를 여기에 붙인다.
+    internal Transform HeadJoint => head;
     internal int Breed { get; }
 
     internal MochiModel(Transform parent, int breed = 0, bool detailed = false)

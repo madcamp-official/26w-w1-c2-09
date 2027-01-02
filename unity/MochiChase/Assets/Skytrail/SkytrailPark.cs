@@ -11,7 +11,7 @@ public sealed partial class SkytrailGame
     {
         public string id, name;
         public float x, y, z, yaw;
-        public int coat, breed, act;
+        public int coat, breed, act, hat;
         public string say, sayId;
     }
 
@@ -49,6 +49,9 @@ public sealed partial class SkytrailGame
         internal float stride, danceTime, danceBlend, loafBlend;
         internal float greetingUntil;
         internal string greeting, heardId;
+        // 머리에 얹은 과일 모자와 그 종류. 고양이 모델을 새로 만들면 함께 사라진다.
+        internal Transform hat;
+        internal int hatKind;
     }
 
     private readonly Dictionary<string, Guest> guests = new();
@@ -71,7 +74,7 @@ public sealed partial class SkytrailGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
-        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed, int act);
+        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed, int act, int hat);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
     [DllImport("__Internal")] private static extern void MochiParkChallenge(string id, string name);
@@ -311,7 +314,7 @@ public sealed partial class SkytrailGame
             var p = CatPosition;
             var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
             MochiParkPosition(p.x, p.y, p.z, motor.transform.eulerAngles.y, Wallet.equipped, Health,
-                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed, CatAct);
+                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed, CatAct, Wallet.hat);
         }
 #endif
         foreach (var guest in guests.Values)
@@ -361,6 +364,13 @@ public sealed partial class SkytrailGame
                 guest.model = new MochiModel(guest.cat, breed, detailed: true);
             }
             guest.data = player;
+            int hatKind = player.hat is >= 1 and <= SkytrailHats.Count ? player.hat : 0;
+            if (guest.hatKind != hatKind || (hatKind != 0 && !guest.hat))
+            {
+                if (guest.hat) Destroy(guest.hat.gameObject);
+                guest.hat = SkytrailHats.Build(guest.model.HeadJoint, hatKind);
+                guest.hatKind = hatKind;
+            }
             HearGuest(guest);
         }
 

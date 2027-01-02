@@ -119,7 +119,7 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     const { id, x, y, z } = req.body ?? {};
     const loot = readLoot(req.body?.loot);
     if (typeof id !== 'string' || !uuid.test(id) || !loot || ![x, y, z].every(Number.isFinite)
-      || Math.abs(x) > 88 || y < -6 || y > 18 || z < -52 || z > 80) {
+      || Math.abs(x) > 96 || y < -6 || y > 18 || z < -60 || z > 80) {
       return res.status(400).json({ message: '떨어뜨린 꾸러미 형식이 올바르지 않아요.' });
     }
     if (drops.has(id)) return res.status(204).end();
@@ -164,10 +164,11 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     visitor.inQuest = p?.inQuest !== false;
     visitor.health = Number.isFinite(health) ? health : 0;
     if (p && [p.x, p.y, p.z, p.yaw].every(Number.isFinite)
-      && Math.abs(p.x) <= 88 && p.y >= -6 && p.y <= 18 && p.z >= -52 && p.z <= 80) {
+      // 넓힌 마을(가로 ±88, 남쪽 -56)과 바다 가장자리까지 받는다.
+      && Math.abs(p.x) <= 96 && p.y >= -6 && p.y <= 18 && p.z >= -60 && p.z <= 80) {
       visitor.position = { x: p.x, y: p.y, z: p.z, yaw: p.yaw % 360,
         coat: [1, 2].includes(p.coat) ? p.coat : 0, breed: Number.isInteger(p.breed) && p.breed > 0 && p.breed < 8 ? p.breed : 0,
-        act: [1, 2].includes(p.act) ? p.act : 0 };
+        act: [1, 2].includes(p.act) ? p.act : 0, hat: Number.isInteger(p.hat) && p.hat >= 1 && p.hat <= 4 ? p.hat : 0 };
     }
     const active = activeVisitors();
     const available = new Set(active.filter(({ availableAt }) => availableAt !== null && now - availableAt <= MATCH_PULSE_MS)
