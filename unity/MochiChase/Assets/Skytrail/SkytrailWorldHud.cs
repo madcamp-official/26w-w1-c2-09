@@ -131,7 +131,7 @@ internal sealed partial class SkytrailHud
         if (!game.ShopOpen)
         {
             Fill(new Rect(0, 0, width, height), new Color(.035f, .08f, .09f, .72f));
-            float panelWidth = Mathf.Min(width - 38, 640);
+            float panelWidth = Mathf.Min(width - 38, game.Panel == SkytrailGame.AdventurePanel.Map ? 780 : 640);
             float panelHeight = game.Panel == SkytrailGame.AdventurePanel.Quest ? 238 : 394;
             area = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
         }
@@ -152,28 +152,29 @@ internal sealed partial class SkytrailHud
         Label(new Rect(x, area.y + 13, area.width - 112, 34), "쓰담쓰담 마을 지도", 23, Paper, true);
         Label(new Rect(x, area.y + 47, area.width - 40, 21),
             $"현재  {SkytrailWorld.Regions[game.CurrentRegion].Name}  ·  방문한 지역으로 바로 이동", 14, Mist);
-        var drawing = new Rect(x, area.y + 81, area.width * .45f - 19, 277);
+        var drawing = new Rect(x, area.y + 81, area.width * .44f - 19, 277);
         DrawWorldMap(drawing, false);
-        float list = drawing.xMax + 15;
-        float right = area.xMax - 20;
+        // 지역이 많아 두 줄로 나눠 보여 준다. 완료한 곳은 초록 칸, 안 가본 곳은 흐린 이름이다.
+        float list = drawing.xMax + 14;
+        float right = area.xMax - 18;
+        int rows = Mathf.CeilToInt(SkytrailWorld.Regions.Length / 2f);
+        float columnWidth = (right - list - 10) / 2;
         for (int i = 0; i < SkytrailWorld.Regions.Length; i++)
         {
             var region = SkytrailWorld.Regions[i];
-            float rowY = area.y + 80 + i * 36;
+            float left = list + (i / rows) * (columnWidth + 10);
+            float rowY = area.y + 80 + (i % rows) * 27;
             bool summit = i == SkytrailWorld.SummitId;
             bool found = !summit && game.Wallet.Found(i);
-            Fill(new Rect(list, rowY, right - list, 1), Line);
-            var marker = new Rect(list + 2, rowY + 14, 8, 8);
-            Fill(marker, game.Wallet.Cleared(i) ? Jade : RegionColour(region));
-            Label(new Rect(list + 15, rowY + 4, right - list - 82, 28), region.Name, 15, Paper, true);
-            if (i > 0 && game.Wallet.Cleared(i))
-                Label(new Rect(right - 118, rowY + 4, 52, 28), "완료", 13, Jade, true, true);
+            Fill(new Rect(left, rowY, columnWidth, 1), Line);
+            Fill(new Rect(left + 2, rowY + 10, 7, 7), game.Wallet.Cleared(i) ? Jade : RegionColour(region));
+            Label(new Rect(left + 13, rowY + 1, columnWidth - 58, 25), region.Name, 13, found || i == 0 ? Paper : Mist, found);
             if (found)
             {
-                if (Button(new Rect(right - 61, rowY + 8, 61, 26), "이동", false)) game.Travel(i);
+                if (Button(new Rect(left + columnWidth - 44, rowY + 4, 44, 20), "이동", false)) game.Travel(i);
             }
-            else
-                Label(new Rect(right - 82, rowY + 4, 82, 28), summit ? (game.SummitLit ? "점화 완료" : "등반 경로") : "미방문", 13, Mist, false, true);
+            else if (summit)
+                Label(new Rect(left + columnWidth - 58, rowY + 1, 58, 25), game.SummitLit ? "점화" : "등반", 12, Mist, false, true);
         }
         Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), "◆ 내 위치     ■ 퀘스트 지역     깃발 완료", 12, Mist);
     }
@@ -280,6 +281,7 @@ internal sealed partial class SkytrailHud
         bool ranged = game.SelectedRegion == SkytrailWorld.RangeId;
         string reward = $"완료 보상 간식 코인 +{SkytrailWallet.QuestReward}";
         string goal = climbing ? "결승점 도착" : ranged ? "과녁 3개 명중"
+            : SkytrailWorld.Regions[game.SelectedRegion].Mode == "arcade" ? "목표는 고른 게임마다 달라요"
             : $"목표 {game.QuestGoal(game.SelectedRegion)}점";
         Label(new Rect(x, area.y + 128, available, 32),
             $"{goal}     {reward}{(!climbing && game.Wallet.blessingActive ? "     응원 효과 적용" : "")}",

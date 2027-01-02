@@ -3,6 +3,7 @@ import { WATER_SOAK_MS, WATER_STAGE_MS, WATER_TIMED_STAGE_MS, WATER_ZIGZAG_STAGE
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { STANDOFF } from './partyStandoff.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
+import { ARCADE_GAMES, arcadeModeId } from '../minigames/index.js';
 
 const { timed, hearts } = Object.fromEntries(['timed', 'hearts'].map((id) => [id, findSoloMode(id)]));
 const { duel, hunt, rescue, standoff } = Object.fromEntries(
@@ -14,6 +15,7 @@ const { duel, hunt, rescue, standoff } = Object.fromEntries(
 // 조작이 다르면 { keyboard, touch }로 적는다. 컴퓨터와 휴대폰 중 지금 기기의 문장만 나온다.
 // *별표*는 할 일과 점수, *!별표*는 게임이 끝나는 위험을 강조한다.
 export const MODE_GUIDE = {
+  ...Object.fromEntries(ARCADE_GAMES.map((game) => [arcadeModeId(game), game.rules])),
   [CHASE_VERSUS]: [
     '두 라운드 동안 고양이와 집사를 *한 번씩* 맡아요. 첫 고양이 역할은 대기실에서 넘길 수 있어요.',
     {

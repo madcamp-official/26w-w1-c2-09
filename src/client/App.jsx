@@ -3,6 +3,7 @@ import { ArrowLeft, PawPrint, Trophy } from 'lucide-react';
 import { LiveGame } from './Playfield.jsx';
 import { ChuruCatch } from './ChuruCatch.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
+import { ArcadeGame } from './ArcadeGame.jsx';
 import { MochiChase } from './MochiChase.jsx';
 import { exitGameFullscreen, GameDisplay, requestGameFullscreen, useGameDisplay } from './GameDisplay.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
@@ -298,7 +299,7 @@ export function App() {
     try { localStorage.setItem(parkCatKey, id); } catch { /* The active selection still applies. */ }
   }
 
-  const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
+  const Game = run?.mode.arcade ? ArcadeGame : { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || unityMode) ? 'page page--game' : 'page';

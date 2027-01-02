@@ -1,12 +1,15 @@
+import { REGION_MASK } from './parkAccounts.js';
+
 const PAGE_SIZE = 20;
 const OUTFITS = new Set([0, 1, 2]);
+// 원래 마을 퀘스트 7개(지역 1~7)를 모두 깨면 혼자 하기 완주로 본다. 미니게임 안내소는 따로 세지 않는다.
 const SOLO_MASK = 0b11111110;
 
 export function createParkHall(db) {
   return {
     async sync(playerId, nickname, state) {
       const { coat, cleared } = state;
-      if (!OUTFITS.has(coat) || !Number.isInteger(cleared) || cleared < 0 || cleared > 255) return false;
+      if (!OUTFITS.has(coat) || !Number.isInteger(cleared) || cleared < 0 || cleared > REGION_MASK) return false;
 
       const solo = Number((cleared & SOLO_MASK) === SOLO_MASK);
       if (!solo) {

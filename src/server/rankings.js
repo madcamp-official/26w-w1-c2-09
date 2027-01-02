@@ -9,6 +9,8 @@ export function timeForDb(now = Date.now()) {
 export function validSoloResult(mode, { score, stage }, serverElapsed) {
   if (!Number.isSafeInteger(score) || score < 0 || score > 2_147_483_647
       || !Number.isSafeInteger(stage) || stage < 1 || serverElapsed < 0) return false;
+  // 미니게임은 제한시간을 다 채워야 끝나고, 게임마다 정한 최고 점수를 넘을 수 없다.
+  if (mode.arcade) return stage === 1 && score <= mode.maxScore && serverElapsed >= mode.seconds * 1_000;
   if (mode.group === 'treat') {
     const caught = fewestTreats(score, !mode.seconds);
     if (stage !== 1 || caught === null) return false;

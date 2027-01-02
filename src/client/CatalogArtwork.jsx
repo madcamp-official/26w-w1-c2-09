@@ -9,6 +9,7 @@ import churu from '../assets/churu-packet.webp';
 import water from '../assets/water-drop.webp';
 import tiger from '../assets/tiger-walk-1.webp';
 import { CHASE_VERSUS } from '../game/modes.js';
+import { findArcadeGame } from '../minigames/index.js';
 import { findCharacter } from './characters.js';
 
 const props = import.meta.glob('../assets/catalog/props/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -147,6 +148,17 @@ const covers = {
 };
 
 export function CatalogArtwork({ modeId }) {
+  const arcade = findArcadeGame(modeId);
+  if (arcade) {
+    const cat = findCharacter(arcade.cat);
+    return (
+      <span className="catalog-artwork catalog-artwork--arcade" aria-hidden="true" style={{ '--cover-color': arcade.color, '--cover-accent': arcade.color }}>
+        <img className="catalog-artwork-backdrop" src={garden} alt="" draggable="false" loading="lazy" />
+        <span className="catalog-artwork-icon">{arcade.icon}</span>
+        <img className="catalog-artwork-sprite" src={cat.idle} alt="" draggable="false" loading="lazy" style={{ left: '74%', top: '58%', width: '40%' }} />
+      </span>
+    );
+  }
   const coverId = { [CHASE_VERSUS]: 'chase', 'treat-timed': 'treat', 'water-timed': 'water', 'treat-versus': 'treat', 'water-versus': 'water' }[modeId] ?? modeId;
   const { color, accent = color, scene, sprites } = covers[coverId] ?? covers.classic;
   return (
