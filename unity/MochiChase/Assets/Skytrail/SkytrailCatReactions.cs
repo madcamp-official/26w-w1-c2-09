@@ -23,7 +23,8 @@ internal sealed class SkytrailCatReactions
         bool danced = reaction == Reaction.Happy && time >= MochiModel.HappyDuration;
         if (danced && still) time -= MochiModel.HappyDuration;
         if (!nearFlower || danced && !still) happyRequested = false;
-        idleTime = still ? idleTime + dt : 0;
+        // 맞아서 화난 동안에는 그루밍을 멈춘다.
+        idleTime = still && !model.Angry ? idleTime + dt : 0;
         var wanted = !grounded ? Reaction.None : happyRequested ? Reaction.Happy
             : idleTime >= GroomDelay ? Reaction.Groom : Reaction.None;
 
@@ -172,7 +173,8 @@ internal sealed partial class MochiModel
             legs[i].localPosition = standingLegs[i];
             legs[i].localScale = Vector3.one;
         }
-        SetSquint(0);
+        SetSquint(Time.unscaledTime < smileUntil ? 1 : 0);
+        SetEyes(Angry ? SkytrailCatArt.EyeShape.Angry : SkytrailCatArt.EyeShape.Round);
         if (tongue.gameObject.activeSelf) tongue.gameObject.SetActive(false);
     }
 
@@ -202,6 +204,8 @@ internal sealed partial class MochiModel
         TurnJoint(legs[1], new Vector3(16 * (1 - pose.y), 0, -12 - 66 * pose.y), weight);
         TurnJoint(legs[3], new Vector3(16 * (1 - pose.z), 0, 12 + 66 * pose.z), weight);
         TurnJoint(tail, new Vector3(13f, lean * -1.5f, lean), weight);
+        // 춤추는 동안 박자마다 눈을 살짝 감았다 뜬다. 박자는 한 번 추는 동안 여덟 번이라 이어서 춰도 끊기지 않는다.
+        if (weight > .5f && !Angry && Mathf.Repeat(time * 8 / HappyDuration, 1) < .55f) SetEyes(SkytrailCatArt.EyeShape.Soft);
     }
 
     // 캣타워에서 돌 때는 다리를 감추고 몸통만 바닥에 붙인다.
@@ -209,6 +213,7 @@ internal sealed partial class MochiModel
     {
         foreach (var leg in legs) leg.localScale = Vector3.one * (1 - weight);
         body.localPosition = Vector3.Lerp(body.localPosition, Vector3.down * (legLength + .10f), weight);
+        if (weight > .6f && !Angry) SetSquint(1);
     }
 
     internal void PoseGroom(float time, float towardsCamera, float weight)
@@ -229,6 +234,7 @@ internal sealed partial class MochiModel
         legs[1].localPosition += new Vector3(.073f, .039f + .077f * wash, .075f - legLength) * (lift * weight);
 
         TurnJoint(tail, new Vector3(-30, 37 + 4 * Mathf.Sin(time * 2.5f), 0), weight);
+        if (Angry) return;
         SetSquint(weight * lift * .96f);
         float tongueAmount = weight * lick;
         if (tongueAmount > .04f)
@@ -238,17 +244,45 @@ internal sealed partial class MochiModel
         }
     }
 
+    // 맞으면 잠깐 화난 눈이 되었다가 동그란 눈으로 돌아온다.
+    internal void GetAngry()
+    {
+        angryUntil = Time.unscaledTime + 1.4f;
+        smileUntil = 0;
+    }
+
+    internal void Smile()
+    {
+        if (!Angry) smileUntil = Time.unscaledTime + 2.2f;
+    }
+
+    internal bool Angry => Time.unscaledTime < angryUntil;
+    private float angryUntil, smileUntil;
+
     private void SetSquint(float amount)
     {
-        var size = new Vector3(1, Mathf.Lerp(1, .10f, amount), 1);
-        // 눈을 거의 감으면 눈동자를 숨기고 눈 외곽만 선처럼 남긴다.
+        // 눈을 거의 감으면 눈을 통째로 숨기고 웃는 곡선만 보인다.
         bool open = amount < .6f;
+        var size = open ? new Vector3(1, Mathf.Lerp(1, .10f, amount), 1) : Vector3.one;
         foreach (var eye in eyes)
         {
             eye.localScale = size;
-            for (int part = 1; part < eye.childCount; part++) eye.GetChild(part).gameObject.SetActive(open);
+            int smile = eye.childCount - 1;
+            for (int part = 0; part <= smile; part++) eye.GetChild(part).gameObject.SetActive(open != (part == smile));
         }
     }
+
+    private void SetEyes(SkytrailCatArt.EyeShape shape)
+    {
+        if (eyeShape == shape) return;
+        eyeShape = shape;
+        foreach (var eye in eyes)
+        for (int part = 0; part < 3; part++)
+            eye.GetChild(part).GetComponent<MeshFilter>().sharedMesh =
+                SkytrailCatArt.EyeMesh(part, eye.localPosition.x < 0 ? -1 : 1, shape);
+    }
+
+    private SkytrailCatArt.EyeShape eyeShape;
 
     private static void TurnJoint(Transform joint, Vector3 angles, float weight) =>
         joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(angles), weight);

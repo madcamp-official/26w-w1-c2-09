@@ -271,7 +271,9 @@ public sealed partial class SkytrailGame
             {
                 guest.greeting = label;
                 guest.greetingUntil = Time.unscaledTime + (attack ? 1.2f : 2.8f);
+                if (attack && !greeting.received) guest.model.GetAngry();
             }
+            if (greeting.kind == "heart" && greeting.received) mochi.Smile();
             if (!attack)
                 Announce(greeting.received ? $"{greeting.name} 님이 보냈어요  {label}" : $"{greeting.name} 님에게 보냈어요  {label}", 3);
             else if (!greeting.received) Announce($"{greeting.name} 님에게 냥펀치 · -{greeting.damage}");

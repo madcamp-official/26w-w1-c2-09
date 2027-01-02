@@ -11,7 +11,7 @@ internal static class SkytrailCatArt
     // 색만 바꾸지 않고 체형, 귀, 눈, 털 길이까지 품종마다 따로 둔다. 순서는 웹의 parkCats와 같다.
     private sealed class Look
     {
-        internal uint Coat, Chin, Ears, Points, Marking, Iris, Paws, Tail;
+        internal uint Coat, Chin, Ears, Points, Marking, Paws, Tail;
         // 양쪽 귀 색이 다를 때 왼쪽 귀 색. 0이면 Ears와 같다.
         internal uint OtherEar;
         internal uint InnerEar = 0xDD9386u, Nose = 0xA86B6Bu;
@@ -25,39 +25,32 @@ internal static class SkytrailCatArt
 
     private static readonly Look[] Looks = {
         // 치즈냥이(코리안 숏헤어)
-        new() { Coat = 0xEDA45A, Chin = 0xFBE4BE, Ears = 0xD58744, Points = 0xE19A55, Marking = 0xB35F26, Iris = 0xD2AA58,
-            Paws = 0xFBE4BE, Tail = 0xEDA45A, Tabby = true },
+        new() { Coat = 0xEDA45A, Chin = 0xFBE4BE, Ears = 0xD58744, Points = 0xE19A55, Marking = 0xB35F26, Paws = 0xFBE4BE, Tail = 0xEDA45A, Tabby = true },
         // 샴: 마른 몸과 긴 다리, 큰 귀
-        new() { Coat = 0xEFE0C8, Chin = 0xEFE0C8, Ears = 0x583E36, Points = 0x684940, Marking = 0x604439, Iris = 0x62B5DB,
-            Paws = 0x684940, Tail = 0x684940, InnerEar = 0xA6766D, Nose = 0x513139, Mask = FurPattern.SiameseMask,
+        new() { Coat = 0xEFE0C8, Chin = 0xEFE0C8, Ears = 0x583E36, Points = 0x684940, Marking = 0x604439, Paws = 0x684940, Tail = 0x684940, InnerEar = 0xA6766D, Nose = 0x513139, Mask = FurPattern.SiameseMask,
             Body = new(.46f, .42f, .79f), Head = new(.48f, .48f, .47f), TailSize = new(.76f, 1.12f, 1.14f),
             Ear = new(.174f, .284f), LegLength = .08f },
         // 회색냥이(러시안 블루)
-        new() { Coat = 0x8997A6, Chin = 0xA5ADB7, Ears = 0x768391, Points = 0x788796, Marking = 0x6E7887, Iris = 0x9ABD6F,
-            Paws = 0x788796, Tail = 0x8997A6, TailSize = new(1.03f, .9f, .88f) },
+        new() { Coat = 0x8997A6, Chin = 0xA5ADB7, Ears = 0x768391, Points = 0x788796, Marking = 0x6E7887, Paws = 0x788796, Tail = 0x8997A6, TailSize = new(1.03f, .9f, .88f) },
         // 랙돌: 크고 긴 몸, 긴 털, 파란 눈, 얼굴 가운데와 발이 흰 포인트 무늬
-        new() { Coat = 0xF3E9DB, Chin = 0xFFFBF4, Ears = 0x7D6358, Points = 0x8B7165, Marking = 0x8B7165, Iris = 0x5AA2E0,
-            Paws = 0xFFFBF4, Tail = 0x84695D, InnerEar = 0xC99A8E, Nose = 0xD08D8C, Mask = FurPattern.RagdollMask, LongHair = true,
+        new() { Coat = 0xF3E9DB, Chin = 0xFFFBF4, Ears = 0x7D6358, Points = 0x8B7165, Marking = 0x8B7165, Paws = 0xFFFBF4, Tail = 0x84695D, InnerEar = 0xC99A8E, Nose = 0xD08D8C, Mask = FurPattern.RagdollMask, LongHair = true,
             Body = new(.60f, .50f, .86f), Head = new(.56f, .50f, .49f), Ear = new(.172f, .215f), EyeSize = 1.06f },
         // 삼색냥이: 흰 바탕에 주황·검정 얼룩, 양쪽 다른 귀 색
-        new() { Coat = 0xFFFAF1, Chin = 0xFFFFFF, Ears = 0xE58F3C, OtherEar = 0x3A3331, Points = 0xFFFAF1, Marking = 0xE58F3C, Iris = 0xB7BE55,
-            Paws = 0xFFFFFF, Tail = 0xFFFAF1, Nose = 0xDD8F8C, Calico = true },
+        new() { Coat = 0xFFFAF1, Chin = 0xFFFFFF, Ears = 0xE58F3C, OtherEar = 0x3A3331, Points = 0xFFFAF1, Marking = 0xE58F3C, Paws = 0xFFFFFF, Tail = 0xFFFAF1, Nose = 0xDD8F8C, Calico = true },
         // 고등어냥이(아메리칸 숏헤어): 은색 바탕에 검은 줄무늬, 넓은 가슴
-        new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Iris = 0xA3BE62,
-            Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
+        new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
             Body = new(.58f, .49f, .80f), Head = new(.56f, .50f, .49f), LegWidth = 1.06f },
         // 흰색냥이(터키시 앙고라)
-        new() { Coat = 0xFDFCF9, Chin = 0xFFFFFF, Ears = 0xFAF7F3, Points = 0xFDFCF9, Marking = 0xFDFCF9, Iris = 0xE5B23C,
-            Paws = 0xFFFFFF, Tail = 0xFDFCF9, InnerEar = 0xF3B5B0, Nose = 0xE79A9A,
+        new() { Coat = 0xFDFCF9, Chin = 0xFFFFFF, Ears = 0xFAF7F3, Points = 0xFDFCF9, Marking = 0xFDFCF9, Paws = 0xFFFFFF, Tail = 0xFDFCF9, InnerEar = 0xF3B5B0, Nose = 0xE79A9A,
             Body = new(.53f, .46f, .79f), Ear = new(.172f, .250f) },
         // 스코티시 폴드: 앞으로 접힌 귀, 둥근 머리와 큰 눈
-        new() { Coat = 0xA9A3A4, Chin = 0xF4F0EC, Ears = 0x979092, Points = 0xA9A3A4, Marking = 0x979092, Iris = 0xE0A53C,
-            Paws = 0xF4F0EC, Tail = 0xA19A9C, Nose = 0xB67C7A, FoldedEars = true,
+        new() { Coat = 0xA9A3A4, Chin = 0xF4F0EC, Ears = 0x979092, Points = 0xA9A3A4, Marking = 0x979092, Paws = 0xF4F0EC, Tail = 0xA19A9C, Nose = 0xB67C7A, FoldedEars = true,
             Body = new(.59f, .50f, .76f), Head = new(.61f, .55f, .50f), TailSize = new(1.1f, .92f, .84f),
             Ear = new(.190f, .165f), EarSpread = .168f, EyeSize = 1.2f, LegLength = .05f, LegWidth = 1.1f },
     };
 
-    private static Mesh round, detail, pointedEar, curledTail, shaggy, plume;
+    private static Mesh round, detail, pointedEar, curledTail, shaggy, plume, smile;
+    private static readonly Mesh[] eyeShapes = new Mesh[12];
     private static Material fur;
 
     internal static Transform Build(Transform root, Transform[] legs, int breed, Transform[] eyes,
@@ -67,6 +60,7 @@ internal static class SkytrailCatArt
         if (!detail) detail = Surface("Cat details", 18, 14, SpherePoint);
         if (!pointedEar) pointedEar = Surface("Cat ears", 22, 18, EarPoint);
         if (!curledTail) curledTail = Surface("Cat tail", 22, 24, TailPoint);
+        if (!smile) smile = Surface("Cat smiling eye", 10, 24, SmilePoint);
         if (!fur) fur = new Material(Resources.Load<Shader>("SkytrailFur"));
 
         var look = Looks[breed];
@@ -146,22 +140,22 @@ internal static class SkytrailCatArt
         float depth = look.FaceDepth;
         Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f + depth),
             new Vector3(.147f, .119f, .152f), look.Mask == FurPattern.SiameseMask ? look.Points : look.Chin);
-        // 눈은 코 양옆으로 모아 두고(멀면 얼굴이 어색하다), 머리 곡면 위 그 자리에 박아 곡면이 바라보는 쪽으로 살짝 돌린다.
+        // 동그랗게 뜬 큰 눈. 머리 곡면 위 그 자리에 박아 곡면이 바라보는 쪽으로 살짝 돌린다.
         // 정면만 보게 얼굴 앞에 얹으면 비스듬히 볼 때 고글처럼 튀어나와 보인다.
-        var (surface, normal) = HeadSurface(look, side * (.084f + (look.EyeSize - 1) * .04f), .551f);
+        float size = look.EyeSize;
+        var (surface, normal) = HeadSurface(look, side * (.112f + (size - 1) * .08f), .560f);
         var eye = Group(parent, "눈 관절", surface - normal * .02f);
         eye.localRotation = Quaternion.LookRotation(normal, Vector3.up);
-        // 동글동글해 보이게 품종 눈 크기보다 조금 크게 그린다.
-        float size = look.EyeSize * 1.15f;
         // 첫 조각은 눈을 감아도 남는 외곽이고, 그 뒤 조각은 눈을 감으면 숨는다(SetSquint).
-        Piece(eye, "눈 외곽", detail, Vector3.zero,
-            new Vector3(.104f * size, .112f * size, .05f), 0x302721u, gloss: .45f);
-        Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .021f),
-            new Vector3(.077f * size, .086f * size, .02f), look.Iris, gloss: .75f);
-        Piece(eye, "동공", detail, new Vector3(-side * .007f, .001f, .029f),
-            new Vector3(.031f * size, .063f * size, .012f), 0x171821u, gloss: .9f);
-        Piece(eye, "눈빛", detail, new Vector3(-side * .006f - .015f, .019f, .034f),
-            new Vector3(.019f, .022f, .011f), 0xFFFAEEu, gloss: 1);
+        Piece(eye, "눈 외곽", round, Vector3.zero, new Vector3(.168f * size, .176f * size, .06f), 0x2A1B16u, gloss: .2f);
+        // 눈동자를 코 쪽 아래로 살짝 내려 노란 홍채가 위와 바깥쪽으로 보이게 한다.
+        Piece(eye, "홍채", round, new Vector3(side * .003f, -.002f, .008f),
+            new Vector3(.150f * size, .158f * size, .06f), 0xFFC928u, gloss: .5f);
+        Piece(eye, "동공", round, new Vector3(-side * .008f, -.010f, .016f),
+            new Vector3(.124f * size, .134f * size, .058f), 0x2B1712u, gloss: .5f);
+        Piece(eye, "눈빛", detail, new Vector3(-.022f, .016f, .046f), new Vector3(.026f, .030f, .012f), 0xFFFFFFu, gloss: 1);
+        // 기분이 좋아 눈을 감으면 눈 대신 이 웃는 곡선만 보인다.
+        Piece(eye, "웃는 눈", smile, new Vector3(0, -.022f, .031f), new Vector3(size, size, 1), 0x2A1B16u).gameObject.SetActive(false);
 
         for (int strand = 0; strand < 3; strand++)
         {
@@ -175,6 +169,38 @@ internal static class SkytrailCatArt
             Piece(parent, "코", detail, new Vector3(0, .481f - depth * .5f, .652f + depth), new Vector3(.071f, .043f, .036f),
                 look.Nose, gloss: .4f);
         return eye;
+    }
+
+    internal enum EyeShape { Round, Angry, Soft }
+
+    // 눈 조각(외곽, 홍채, 동공)을 눈꺼풀 선으로 잘라 표정을 만든 메시.
+    // Angry는 윗눈꺼풀이 코 쪽으로 기울고, Soft는 웃을 때처럼 아래 눈꺼풀이 볼록 올라와 반쯤 감긴다.
+    internal static Mesh EyeMesh(int part, int side, EyeShape shape)
+    {
+        if (shape == EyeShape.Round) return round;
+        int index = ((int)shape - 1) * 6 + part * 2 + (side < 0 ? 0 : 1);
+        if (eyeShapes[index]) return eyeShapes[index];
+        var centre = part == 0 ? Vector2.zero : part == 1 ? new Vector2(side * .003f, -.002f) : new Vector2(-side * .008f, -.010f);
+        var size = part == 0 ? new Vector2(.168f, .176f) : part == 1 ? new Vector2(.150f, .158f) : new Vector2(.124f, .134f);
+        float rim = part == 0 ? .010f : 0;
+        return eyeShapes[index] = Surface("Cat eye shape", 40, 26, (angle, y) =>
+        {
+            var point = SpherePoint(angle, y);
+            float x = centre.x + point.x * size.x;
+            float top = shape == EyeShape.Angry ? .056f + .19f * side * x : .060f - 4.5f * x * x;
+            float bottom = shape == EyeShape.Angry ? -1 : -.020f - 6 * x * x;
+            point.y = Mathf.Clamp(point.y, (bottom - rim - centre.y) / size.y, (top + rim - centre.y) / size.y);
+            return point;
+        });
+    }
+
+    // 위로 볼록한 초승달 선. 양 끝이 가늘어진다.
+    private static Vector3 SmilePoint(float angle, float y)
+    {
+        float turn = Mathf.Lerp(Mathf.PI * .94f, Mathf.PI * .06f, y);
+        float thick = .0115f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * y)), .45f);
+        var outward = new Vector3(Mathf.Cos(turn), Mathf.Sin(turn));
+        return new Vector3(outward.x * .068f, outward.y * .052f) + outward * (Mathf.Cos(angle) * thick) - Vector3.forward * (Mathf.Sin(angle) * thick);
     }
 
     private static Transform Piece(Transform parent, string name, Mesh mesh, Vector3 position, Vector3 size,

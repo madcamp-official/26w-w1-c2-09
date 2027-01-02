@@ -742,6 +742,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private void HitHazard(int damage, string message)
     {
         ChangeHealth(-damage);
+        mochi.GetAngry();
         if (Health > 0) Announce($"{message} · 체력 -{damage}");
     }
 
