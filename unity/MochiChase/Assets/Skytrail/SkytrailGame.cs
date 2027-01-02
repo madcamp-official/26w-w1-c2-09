@@ -93,7 +93,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private float towerRest;
     private bool spinningOnTower;
     internal bool NearCatTower => !summitActive && world.CatTower.IsNear(CatPosition);
-    internal bool NearCatWheel => !summitActive && world.CatWheel.IsNearEntrance(CatPosition);
+    // 옆 안내소와 둘 다 가까우면 퀘스트 안내를 먼저 보여 준다.
+    internal bool NearCatWheel => !summitActive && nearby == -1 && world.CatWheel.IsNear(CatPosition);
 
     internal static bool TryOpenFromWeb()
     {
