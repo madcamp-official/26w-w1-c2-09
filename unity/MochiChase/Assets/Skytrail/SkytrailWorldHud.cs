@@ -43,7 +43,13 @@ internal sealed partial class SkytrailHud
             if (Button(new Rect(social.x + 138, social.y + 3, 83, 27), game.TouchControls ? "인사" : "인사 [F]", false)) game.GreetGuest("wave");
             if (Button(new Rect(social.x + 225, social.y + 3, 83, 27), game.TouchControls ? "하트" : "하트 [G]", false)) game.GreetGuest("heart");
         }
-        if (game.Nearby != -1)
+        if (game.OnCatTower)
+        {
+            var prompt = new Rect((width - 300) / 2, height - 116, 300, 34);
+            Fill(prompt, Ink);
+            Label(prompt, game.TouchControls ? "조이스틱을 앞으로 밀면 캣타워 회전" : "↑ 또는 W를 누르면 캣타워 회전", 15, Paper, true, true);
+        }
+        else if (game.Nearby != -1)
         {
             string name = SkytrailWorld.Regions[game.Nearby].Quest;
             string key = game.TouchControls ? "" : "  [Enter]";

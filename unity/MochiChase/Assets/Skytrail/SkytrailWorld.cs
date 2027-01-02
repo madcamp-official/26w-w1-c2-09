@@ -56,6 +56,7 @@ internal sealed class SkytrailWorld
         new[] { EastCrossing, new Vector3(0, 0, 32), PeakApproach, Regions[PeakId].Centre },
     };
     internal readonly Transform[] Markers = new Transform[Regions.Length];
+    internal readonly SkytrailCatTower CatTower;
     internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
     internal readonly Transform[] Targets = new Transform[3];
@@ -65,6 +66,7 @@ internal sealed class SkytrailWorld
     {
         root = Group(parent, "쓰담쓰담 마을", Vector3.zero);
         SkytrailTerrain.Build(root);
+        CatTower = new SkytrailCatTower(root);
         for (int i = 1; i <= RangeId; i++) MakeRegion(i);
         MakePeak();
         foreach (var path in Paths)
