@@ -43,10 +43,10 @@ export function SkytrailHall({ token, onClose }) {
     <Dialog title="명예의 전당" kind="skytrail-hall" onClose={onClose}>
       <p className="skytrail-hall-rule">솔로 퀘스트 7개를 완료하면 자동 등록돼요.</p>
       {error && <p role="status">{error}</p>}
-      {!current && !error && <p role="status">등록된 집사를 불러오는 중이에요.</p>}
-      {current?.entries.length === 0 && <p className="skytrail-hall-empty">아직 등록된 집사가 없어요.</p>}
+      {!current && !error && <p role="status">등록된 모찌를 불러오는 중이에요.</p>}
+      {current?.entries.length === 0 && <p className="skytrail-hall-empty">아직 등록된 모찌가 없어요.</p>}
       {current?.entries.length > 0 && (
-        <ul className="skytrail-hall-list" aria-label="등록된 집사와 현재 코스튬">
+        <ul className="skytrail-hall-list" aria-label="등록된 모찌와 현재 코스튬">
           {current.entries.map((entry, index) => {
             const item = costumes[entry.costume] ?? costumes[0];
             const Icon = entry.costume === 0 ? PawPrint : Shirt;

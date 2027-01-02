@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { ARCADE_GAMES, ARCADE_SOLO_MODES, arcadeModeId, findArcadeGame } from '../src/minigames/index.js';
+import { ARCADE_GAMES, ARCADE_SOLO_MODES, arcadeFirstGoal, arcadeModeId, findArcadeGame } from '../src/minigames/index.js';
 import { STEP, createRng, createRun } from '../src/minigames/runtime.js';
 import { validSoloResult } from '../src/server/rankings.js';
 import { questLevel } from '../src/game/questLevels.js';
 import { SOLO_MODES, RANKED_SOLO_MODES } from '../src/game/modes.js';
 import { MODE_GUIDE } from '../src/game/guide.js';
+import { COLS as STACK_COLS, ROWS as STACK_ROWS, fits, shapeCells } from '../src/minigames/games/stack.js';
 
 const SPRITE_KINDS = ['emoji', 'text', 'box', 'cat'];
 const tap = (x, y) => ({ type: 'tap', x, y });
@@ -42,8 +43,54 @@ const BOTS = {
   shell: (s) => s.phase === 'pick' && key(`n${s.order.indexOf(s.cat) + 1}`),
   counting: (s) => s.phase === 'answer' && key(`n${s.options.indexOf(s.count) + 1}`),
   colors: (s) => s.cooldown <= 0 && key(`n${s.options.indexOf(s.answer) + 1}`),
-  stack: (s) => s.cooldown <= 0 && Math.abs(s.moving.x - s.tower.at(-1).x) < 0.01 && key('action'),
+  stack: (s) => stackBot(s),
 };
+
+// 나무 블록 맞추기 봇: 블록마다 돌림·칸을 모두 놓아 보고 줄은 많이, 구멍·높이·울퉁불퉁함은 적게 남는 자리를 고른다.
+// 키는 누른 다음 칸에서 떼어 자동 반복이 일어나지 않게 한다.
+const stackPlan = { id: null, rot: 0, x: 0, release: null };
+function stackBot(s) {
+  if (stackPlan.release) {
+    const release = { type: 'release', key: stackPlan.release };
+    stackPlan.release = null;
+    return release;
+  }
+  const p = s.piece;
+  if (!p) return null;
+  if (stackPlan.id !== p.id) Object.assign(stackPlan, { id: p.id }, bestPlacement(s.board, p.kind));
+  const press = (name) => { stackPlan.release = name; return key(name); };
+  if (p.rot !== stackPlan.rot) return press('up');
+  if (p.x !== stackPlan.x) return press(p.x < stackPlan.x ? 'right' : 'left');
+  return press('action');
+}
+
+function bestPlacement(board, kind) {
+  let best = { score: -Infinity, rot: 0, x: 3 };
+  for (let rot = 0; rot < 4; rot++) {
+    for (let x = -2; x < STACK_COLS; x++) {
+      if (!fits(board, kind, rot, x, 0)) continue;
+      let y = 0;
+      while (fits(board, kind, rot, x, y + 1)) y++;
+      const next = board.map((row) => [...row]);
+      for (const [cx, cy] of shapeCells(kind, rot)) if (y + cy >= 0) next[y + cy][x + cx] = kind;
+      const kept = next.filter((row) => row.some((cell) => !cell));
+      const lines = STACK_ROWS - kept.length;
+      const heights = Array.from({ length: STACK_COLS }, (_, c) => {
+        const top = kept.findIndex((row) => row[c]);
+        return top < 0 ? 0 : kept.length - top;
+      });
+      let holes = 0;
+      for (let c = 0; c < STACK_COLS; c++) {
+        let roof = false;
+        for (const row of kept) { if (row[c]) roof = true; else if (roof) holes++; }
+      }
+      const bump = heights.slice(1).reduce((sum, h, i) => sum + Math.abs(h - heights[i]), 0);
+      const score = lines * 0.76 - heights.reduce((a, b) => a + b, 0) * 0.51 - holes * 0.36 - bump * 0.18;
+      if (score > best.score) best = { score, rot, x };
+    }
+  }
+  return { rot: best.rot, x: best.x };
+}
 
 function play(game, { seed = 7, mode, bot = BOTS[game.id], maxSeconds = 600 } = {}) {
   const run = createRun(game, { seed, mode });
@@ -167,6 +214,22 @@ describe('런타임', () => {
       assert.ok(run.score > 0, `${next.rule}: 정답이면 점수`);
     }
     assert.deepEqual([...rules].sort(), ['ink', 'word'], '두 규칙이 모두 나온다');
+  });
+
+  test('나무 블록 맞추기는 가로줄을 채우면 줄이 사라지고 한 줄에 10점, 5줄이면 마을 퀘스트를 통과한다', () => {
+    const game = findArcadeGame('arcade-stack');
+    const run = createRun(game, { seed: 3, mode: { targetScore: 50 } });
+    const { state } = run;
+    // 맨 아래 줄을 한 칸만 비우고 채운 뒤, 세로로 세운 긴 블록을 그 칸에 떨어뜨린다.
+    state.board[STACK_ROWS - 1] = Array.from({ length: STACK_COLS }, (_, c) => (c === 4 ? null : 'O'));
+    state.piece = { kind: 'I', rot: 1, x: 2, y: 0, id: 99 };
+    run.send(key('action'));
+    assert.equal(state.lines, 1);
+    assert.equal(run.score, 10);
+    assert.ok(state.board[STACK_ROWS - 1].filter(Boolean).length < STACK_COLS, '찬 줄은 사라진다');
+    assert.equal(arcadeFirstGoal(game), 50);
+    const quest = play(game, { seed: 4, mode: { targetScore: 50 } });
+    assert.ok(quest.finished && quest.state.lines >= 5 && quest.score >= 50);
   });
 
   test('떼기 입력은 선언한 게임에만 전달한다', () => {

@@ -11,8 +11,8 @@ import { findBackground, loadBackground, saveBackground } from './backgrounds.js
 import { StartScreen } from './StartScreen.jsx';
 import { Party, PartyArena } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
-import { findCharacter } from './characters.js';
 import { findParkCat, parkCats } from './parkCats.js';
+import { PlayerCatContext, gameCharacter } from './playerCat.js';
 import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
 import { GameGuide, ModeGuide } from './GameGuide.jsx';
@@ -261,7 +261,7 @@ export function App() {
     const name = validNickname(value);
     if (!name) return;
     const mode = findSoloMode(selectedMode);
-    const settings = { mode, character: findCharacter(mode.cat) };
+    const settings = { mode, character: gameCharacter(findParkCat(parkCat), mode.cat) };
     startingRef.current = true;
     setStarting(true);
     const fullscreen = requestGameFullscreen();
@@ -338,6 +338,7 @@ export function App() {
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || unityMode) ? 'page page--game' : 'page';
   return (
+    <PlayerCatContext.Provider value={findParkCat(parkCat)}>
     <div className={playing || unityMode || party ? 'app app--arcade' : 'app'}>
       {VILLAGE_HOME ? showingStart && <MusicToggle on={musicOn} onToggle={toggleMusic} floating /> : <header className="site-header">
         <div className="header-inner">
@@ -454,5 +455,6 @@ export function App() {
         ? <ModeGuide modeId={guide.modeId} onClose={closeGuide} onStart={guide.starting ? startFromGuide : undefined} />
         : <GameGuide section={guide.section} onClose={closeGuide} />)}
     </div>
+    </PlayerCatContext.Provider>
   );
 }

@@ -6,7 +6,7 @@ import { ControlHint } from './GuideSheet.jsx';
 import { ArcadeGame } from './ArcadeGame.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { findBackground } from './backgrounds.js';
-import { findCharacter } from './characters.js';
+import { gameCharacter, usePlayerCat } from './playerCat.js';
 import './party-race.css';
 
 const SEND_MS = 200;
@@ -14,6 +14,7 @@ const games = { treat: ChuruCatch, water: WaterDodge };
 
 // 같은 게임을 각자 화면에서 하고 점수만 주고받는다.
 export function PartyRaceArena({ room, me, sendInput, connected }) {
+  const playerCat = usePlayerCat();
   const mine = room.players.find(({ id }) => id === me);
   const rival = room.players.find(({ id }) => id !== me);
   const { seed } = room.race;
@@ -49,7 +50,7 @@ export function PartyRaceArena({ room, me, sendInput, connected }) {
         <p className="race-side race-side--rival"><span>{rival.connected ? rival.name : '연결 끊김'}</span><b>{rival.score}</b></p>
         <span className="race-bar" aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
       </div>
-      <Game mode={mode} character={findCharacter(mode.cat)} background={findBackground(room.background)}
+      <Game mode={mode} character={gameCharacter(playerCat, mode.cat)} background={findBackground(room.background)}
         paused={countdown || room.paused || finished}
         onScore={(next) => { score.current = next; setShown(next); }}
         onFinish={(result) => { score.current = result.score; setShown(result.score); setFinished(true); }}>

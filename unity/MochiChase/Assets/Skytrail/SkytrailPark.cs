@@ -301,7 +301,7 @@ public sealed partial class SkytrailGame
     [Preserve]
     public void ShowParkGreetingMessage(string message) => Announce(message);
 
-    // 1은 해피캣 춤, 2는 캣타워 회전. 웹은 이 번호로 소리를 내고 다른 집사에게도 같은 동작을 보여 준다.
+    // 1은 해피캣 춤, 2는 캣타워 회전. 웹은 이 번호로 소리를 내고 다른 모찌에게도 같은 동작을 보여 준다.
     private int CatAct => AdventureBlocksInput || JournalOpen || Cleared || Health == 0 || rangeActive || RidingCatWheel ? 0
         : spinningOnTower ? 2 : catReactions.Dancing ? 1 : 0;
 

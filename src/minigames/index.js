@@ -21,8 +21,9 @@ export const DUEL_GAMES = ARCADE_GAMES.filter(({ id }) => DUEL_IDS.includes(id))
 export const arcadeModeId = (game) => `arcade-${game.id}`;
 
 // 마을 미니게임 오락실에서 게임을 고르면 쓰는 1레벨 목표. 시간 제한이 없어서 30초 목표의 절반으로 둔다.
+// 게임이 firstGoal을 정해 두면(나무 블록 맞추기는 5줄 = 50점) 그 값을 쓴다.
 export const arcadeFirstGoal = (game, blessed = false) =>
-  Math.ceil(Math.max(5, Math.round(game.questGoals[0] * 0.5 / 5) * 5) * (blessed ? 0.85 : 1));
+  Math.ceil((game.firstGoal ?? Math.max(5, Math.round(game.questGoals[0] * 0.5 / 5) * 5)) * (blessed ? 0.85 : 1));
 export const findArcadeGame = (modeId) => ARCADE_GAMES.find((game) => arcadeModeId(game) === modeId);
 
 // 혼자 하기 모드 목록에 넣을 모양. group이 없어서 게임마다 카드가 하나씩 생긴다.
