@@ -37,7 +37,8 @@ export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
         .map((offer) => describe(offer, id)) };
   }
 
-  const balance = (wallet, amount) => wallet && wallet.hearts > 0 && wallet.leaves >= amount;
+  const balance = (wallet, amount) => wallet && (wallet.version === 3 ? wallet.health : wallet.hearts) > 0
+    && wallet.leaves >= amount;
   const secured = (wallet, member, amount) => amount === 0
     || wallet?.wagers?.some((hold) => hold.id === member.hold && hold.amount === amount);
   const memberFor = (visitor) => ({ id: visitor.playerId, name: visitor.name, hold: randomUUID() });

@@ -5,6 +5,8 @@ internal static class SkytrailTerrain
 {
     private const int Step = 4;
     internal const float SeaReturnDepth = -1.05f;
+    private const float SeaSurface = -.32f;
+    private const float RiverSurface = -.18f;
     internal const float MapHalfWidth = 52;
     internal const float MapSouth = -48;
     internal const float MapNorth = 54;
@@ -32,6 +34,15 @@ internal static class SkytrailTerrain
         return Mathf.Max(peak, Mathf.Max(Crest(tileX, tileZ, -32, 34), Crest(tileX, tileZ, 36, -16)));
     }
 
+    internal static bool TouchesWater(Vector3 feet, out bool atSea)
+    {
+        atSea = false;
+        if (feet.y > RiverSurface) return false;
+        float bed = Height(feet.x, feet.z);
+        atSea = bed < SeaReturnDepth;
+        return bed < 0 && feet.y <= (atSea ? SeaSurface : RiverSurface);
+    }
+
     private static bool IsBeach(int x, int z) => !IsLand(x + Step, z) || !IsLand(x - Step, z)
         || !IsLand(x, z + Step) || !IsLand(x, z - Step);
 
@@ -48,7 +59,7 @@ internal static class SkytrailTerrain
     internal static void Build(Transform parent)
     {
         var terrain = Group(parent, "섬과 바다", Vector3.zero);
-        Box(terrain, "바다", new Vector3(0, -.38f, 12), new Vector3(240, .12f, 240), 0x529ABD);
+        Box(terrain, "바다", new Vector3(0, SeaSurface - .06f, 12), new Vector3(240, .12f, 240), 0x529ABD);
         for (int z = -40; z <= 48; z += Step)
         {
             for (int x = -44; x <= 44; x += Step)
@@ -64,7 +75,7 @@ internal static class SkytrailTerrain
                 Box(terrain, "지형 표면", new Vector3(x, top - .13f, z),
                     new Vector3(Step, .26f, Step), surface, true);
                 if (river)
-                    Box(terrain, "강물", new Vector3(x, -.21f, z), new Vector3(Step, .06f, Step), 0x66BADA);
+                    Box(terrain, "강물", new Vector3(x, RiverSurface - .03f, z), new Vector3(Step, .06f, Step), 0x66BADA);
                 else if (!shore && Mathf.Abs(x) >= 24 && ((x * 3 + z * 5) / Step) % 7 == 0
                     && (top < 4 || Mathf.Abs(z - Peak.z) > 2))
                     SkytrailRoute.BlockTree(terrain, new Vector3(x, top, z), top > .6f ? 1.15f : .9f);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using static ChaseRoom;
 
@@ -55,6 +56,7 @@ internal sealed class SkytrailWorld
         new[] { EastCrossing, new Vector3(0, 0, 32), PeakApproach, Regions[PeakId].Centre },
     };
     internal readonly Transform[] Markers = new Transform[Regions.Length];
+    internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
     internal readonly Transform[] Targets = new Transform[3];
     private readonly Transform root;
@@ -68,6 +70,8 @@ internal sealed class SkytrailWorld
         foreach (var path in Paths)
             for (int i = 1; i < path.Length; i++)
                 if (path[i].y == 0) MakeTrail(path[i - 1], path[i]);
+        foreach (var point in new Vector2[] { new(0, -7), new(7.5f, 1.77f), new(-8, 1.89f), new(20.35f, 9.7f) })
+            Thorns.Add(SkytrailRoute.MakeThorns(root, new Vector3(point.x, SkytrailTerrain.Height(point.x, point.y), point.y)));
         MakeStall();
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
         Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u);

@@ -11,7 +11,7 @@ public sealed partial class SkytrailGame
     {
         public string id, name;
         public float x, y, z, yaw;
-        public int coat;
+        public int coat, breed;
     }
 
     [Serializable]
@@ -60,7 +60,7 @@ public sealed partial class SkytrailGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
-        float x, float y, float z, float heading, int coat, int hearts, int cleared, int coins, string wagers, int inRange, int inQuest);
+        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
@@ -130,7 +130,7 @@ public sealed partial class SkytrailGame
             var p = CatPosition;
             var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
             MochiParkPosition(p.x, p.y, p.z, motor.transform.eulerAngles.y, Wallet.equipped, Health,
-                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0);
+                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed);
         }
 #endif
         foreach (var guest in guests.Values)
@@ -154,11 +154,17 @@ public sealed partial class SkytrailGame
         foreach (var player in snapshot.players)
         {
             if (string.IsNullOrEmpty(player.id) || !presentGuests.Add(player.id)) continue;
+            int breed = player.breed is 1 or 2 ? player.breed : 0;
             if (!guests.TryGetValue(player.id, out var guest))
             {
                 var cat = ChaseRoom.Group(transform, "마을에 온 고양이", new Vector3(player.x, player.y, player.z));
-                guest = new Guest { cat = cat, model = new MochiModel(cat) };
+                guest = new Guest { cat = cat, model = new MochiModel(cat, breed) };
                 guests.Add(player.id, guest);
+            }
+            else if (guest.model.Breed != breed)
+            {
+                guest.model.Remove();
+                guest.model = new MochiModel(guest.cat, breed);
             }
             guest.data = player;
         }
@@ -246,8 +252,8 @@ public sealed partial class SkytrailGame
                 Announce("대결 승리 · 간식 코인 +1", 4);
                 break;
             case "failed" when !outcome.staked:
-                ChangeHealth(-1);
-                Announce("도전 실패 · 하트 -1", 4);
+                ChangeHealth(-QuestDamage);
+                Announce($"도전 실패 · 체력 -{QuestDamage}", 4);
                 break;
         }
         Wallet.Save();
@@ -295,8 +301,8 @@ public sealed partial class SkytrailGame
                     Announce($"대결 승리 · 건 코인 {amount * 2}개 · 보상 +1", 4);
                     break;
                 case "lost":
-                    ChangeHealth(-1);
-                    Announce($"게임 실패 · 건 코인 {amount}개 차감 · 하트 -1", 4);
+                    ChangeHealth(-QuestDamage);
+                    Announce($"게임 실패 · 건 코인 {amount}개 차감 · 체력 -{QuestDamage}", 4);
                     break;
                 case "refund":
                     Wallet.leaves += amount;
