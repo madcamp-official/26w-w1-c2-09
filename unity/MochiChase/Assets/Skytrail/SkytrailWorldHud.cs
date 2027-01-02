@@ -280,7 +280,7 @@ internal sealed partial class SkytrailHud
     private Texture2D BakePaths(float maxZ)
     {
         const int size = 256;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "쓰담쓰담 마을 지도 경로" };
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "모찌나가요 지도 경로" };
         var pixels = new Color32[size * size];
         for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++)

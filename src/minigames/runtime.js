@@ -13,8 +13,9 @@
 //   input(state, event, rng)                      { type: 'tap', x, y }(0~1 좌표) 또는 { type: 'key', key }
 //   view(state) → Sprite[]                        화면에 그릴 것. 좌표와 크기는 판의 0~1 비율이다.
 //
-// Sprite: { kind: 'emoji' | 'text' | 'box' | 'cat', x, y, size?, w?, h?, text?, color?, tone?, opacity?, angle? }
+// Sprite: { kind: 'emoji' | 'text' | 'box' | 'cat', x, y, size?, w?, h?, text?, color?, tone?, opacity?, angle?, square? }
 //   emoji·text·cat은 (x, y)가 가운데이고 size는 판 짧은 변에 대한 비율, box는 (x, y)가 가운데인 w×h 상자다.
+//   square가 참이면 (x, y)와 w·h를 판 가운데 기준 짧은 변 비율로 읽는다. 정사각형 칸을 그릴 때 쓴다.
 
 export const STEP = 1 / 60;
 export const KEYS = ['left', 'right', 'up', 'down', 'action', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9'];

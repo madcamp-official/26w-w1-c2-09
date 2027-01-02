@@ -20,6 +20,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float JumpSpeed = 8.9f;
     private const float Speed = 5.55f;
     private const float KeyboardTurnSpeed = 280f;
+    // 빙판과 점프 버섯을 처음 만났을 때만 안내한다.
+    private bool slidHint, bouncedHint;
     // 방향키로 방향을 바꾸면 시점이 새 방향으로 이 시간 동안 천천히 돈다.
     private const float CameraTurnSeconds = .5f;
     private const float CameraFollowSeconds = .5f;
@@ -296,6 +298,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
             world.ShowCleared(Wallet);
         }
         UpdateBundles();
+        world.Ducks.Animate(Time.time);
+        world.Mushrooms.Animate(Mathf.Min(Time.unscaledDeltaTime, .05f));
         if (browserPaused) return;
         ReadAdventureInput();
         if (runningToken == 0 && !parkPaused) AdvanceRecovery(Time.unscaledDeltaTime);
@@ -486,13 +490,33 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var heading = Quaternion.Euler(0, yaw, 0) * new Vector3(direction.x, 0, direction.y);
         var horizontal = new Vector3(velocity.x, 0, velocity.z);
         if (backpedaling) horizontal = heading * Mathf.Max(0, Vector3.Dot(horizontal, heading));
+        // 눈밭 빙판 위에서는 잘 미끄러진다.
+        bool icy = motor.isGrounded && SkytrailIce.On(CatPosition);
+        if (icy && !slidHint)
+        {
+            slidHint = true;
+            Announce("꽁꽁 빙판! 미끄러우니 조심해요", 2.5f);
+        }
         horizontal = Vector3.MoveTowards(horizontal,
-            heading * (sprint ? Speed * 1.31f : Speed), (motor.isGrounded ? 48f : 30f) * dt);
+            heading * (sprint ? Speed * 1.31f : Speed), (icy ? SkytrailIce.Grip : motor.isGrounded ? 48f : 30f) * dt);
         float vertical = motor.isGrounded && velocity.y < 0 ? -2f : velocity.y;
         if (jumpBuffer > 0 && airTime > 0)
         {
             vertical = JumpSpeed;
             jumpBuffer = airTime = 0;
+        }
+        // 단풍 숲 점프 버섯 갓에 내려앉으면 높이 튀어 오른다.
+        int mushroom = motor.isGrounded ? world.Mushrooms.Under(CatPosition) : -1;
+        if (mushroom >= 0)
+        {
+            vertical = SkytrailMushrooms.BounceSpeed;
+            jumpBuffer = airTime = 0;
+            world.Mushrooms.Squish(mushroom);
+            if (!bouncedHint)
+            {
+                bouncedHint = true;
+                Announce("점프 버섯! 높이 튀어 올라요", 2.5f);
+            }
         }
         vertical = Mathf.Max(-27, vertical - Gravity * dt);
         velocity = horizontal + Vector3.up * vertical;

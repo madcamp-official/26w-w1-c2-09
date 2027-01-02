@@ -62,7 +62,7 @@ internal sealed class SkytrailWorld
         new("도토리 숲", new Vector3(-18f, 0, -34.3f), 0xC98B4Eu,
             "쥐 잡기", "arcade-mice", "woods", "구멍에서 나온 쥐를 잡고 호랑이는 피해요.", 90),
         new("단풍 창고", new Vector3(18f, 0, -34.3f), 0xE0733Cu,
-            "나무 탑 쌓기", "arcade-stack", "cafe", "움직이는 나무 토막을 떨어뜨려 탑을 쌓아요.", 60),
+            "나무 블록 맞추기", "arcade-stack", "cafe", "떨어지는 나무 블록을 돌려 맞춰 가로줄 5줄을 지워요.", 50),
         new("돌담 마을", new Vector3(39.2f, 0, -26.1f), 0x9AA39Au,
             "상자 속 고양이", "arcade-shell", "cafe", "섞인 상자 중 고양이가 숨은 상자를 골라요.", 40),
         new("바위 동굴", new Vector3(55.5f, 0, -21.2f), 0x7E8A99u,
@@ -114,6 +114,8 @@ internal sealed class SkytrailWorld
     internal readonly Vector2[] FlowerBeds;
     internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
+    internal SkytrailDucks Ducks { get; private set; }
+    internal SkytrailMushrooms Mushrooms { get; private set; }
     // 다트 과녁 자리. 앞줄 셋과, 그 사이 뒤쪽에 더 높고 먼 둘이 선다.
     private static readonly Vector3[] TargetSpots =
     {
@@ -128,7 +130,7 @@ internal sealed class SkytrailWorld
 
     internal SkytrailWorld(Transform parent)
     {
-        root = Group(parent, "쓰담쓰담 마을", Vector3.zero);
+        root = Group(parent, "모찌나가요 마을", Vector3.zero);
         SkytrailTerrain.Build(root, KeepClear);
         CatTowers = System.Array.ConvertAll(TowerSpots, spot => new SkytrailCatTower(root, spot.at, spot.name));
         CatWheels = System.Array.ConvertAll(WheelSpots, spot => new SkytrailCatWheel(root, spot.at, spot.name));
@@ -142,6 +144,9 @@ internal sealed class SkytrailWorld
         foreach (var point in new Vector2[] { new(0, -7), new(7.5f, 1.77f), new(-8, 1.89f), new(16.6f, 7.9f) })
             Thorns.Add(SkytrailRoute.MakeThorns(root, new Vector3(point.x, SkytrailTerrain.Height(point.x, point.y), point.y)));
         MakeChaseBooth();
+        Ducks = new SkytrailDucks(root);
+        Mushrooms = new SkytrailMushrooms(root);
+        SkytrailIce.Build(root);
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
         Block(Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u));
         Block(Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u));
@@ -338,6 +343,9 @@ internal sealed class SkytrailWorld
             if (Vector2.Distance(flat, new Vector2(at.x, at.z)) < 5) return true;
         foreach (var (at, _) in WheelSpots)
             if (Vector2.Distance(flat, new Vector2(at.x, at.z)) < 5) return true;
+        foreach (var at in SkytrailMushrooms.Spots)
+            if (Vector2.Distance(flat, new Vector2(at.x, at.z)) < 3) return true;
+        if (SkytrailIce.Near(flat, 2)) return true;
         foreach (var region in Regions)
             if (Vector2.Distance(flat, new Vector2(region.Centre.x, region.Centre.z)) < 7) return true;
         if (Vector2.Distance(flat, new Vector2(Shop.x, Shop.z)) < 6 || flat.magnitude < 9) return true;

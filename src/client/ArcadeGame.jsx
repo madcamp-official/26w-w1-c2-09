@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Gamepad2 } from 'lucide-react';
 import { findArcadeGame } from '../minigames/index.js';
 import { createRun } from '../minigames/runtime.js';
+import { usePlayerCat } from './playerCat.js';
 import './arcade.css';
 
 const COUNTDOWN = 3;
@@ -14,6 +15,8 @@ const KEY_NAMES = {
 // 미니게임 런타임을 화면에 그린다. 다른 게임과 같은 약속(mode, character, background, paused, onFinish, children)을 따른다.
 export function ArcadeGame({ mode, character, background, paused, onFinish, onScore, children }) {
   const game = findArcadeGame(mode.id) ?? findArcadeGame(`arcade-${mode.arcade}`);
+  // 마을에서 고른 고양이가 있으면 미니게임에도 그 고양이가 나온다.
+  const playerCat = usePlayerCat();
   const [run] = useState(() => createRun(game, { seed: mode.seed ?? Date.now(), mode }));
   const [, redraw] = useState(0);
   const [countdown, setCountdown] = useState(mode.countdown ?? COUNTDOWN);
@@ -105,7 +108,8 @@ export function ArcadeGame({ mode, character, background, paused, onFinish, onSc
         <img src={background.image} className="scene-background" alt="" draggable="false" />
         <div className="scene-vignette" />
         <div className="arcade-stage" aria-hidden="true">
-          {run.view().map((sprite, index) => <Sprite key={index} sprite={sprite} character={character} />)}
+          {run.view().map((sprite, index) => <Sprite key={index} sprite={sprite} catImage={playerCat?.image ?? character.idle}
+            catFacesLeft={Boolean(playerCat)} />)}
         </div>
         {countdown > 0 && !run.finished && <div className="arcade-countdown" role="status">{countdown}</div>}
         {!run.finished && countdown === 0 && run.elapsed < 3 && <div className="scene-action"><span className="game-hint">{game.detail}</span></div>}
@@ -115,15 +119,21 @@ export function ArcadeGame({ mode, character, background, paused, onFinish, onSc
   );
 }
 
-function Sprite({ sprite, character }) {
-  const { kind, x, y, size = 0.05, w, h, text, color, tone, opacity = 1, angle = 0, radius = 0, outline, tint, flip } = sprite;
-  const place = { left: `${x * 100}%`, top: `${y * 100}%`, opacity, rotate: `${angle}deg` };
+// square가 참이면 (x, y)는 판 가운데에서 짧은 변 비율만큼 떨어진 자리이고 w·h도 짧은 변 비율이라, 화면 비율과 상관없이 정사각형 칸을 그린다.
+// 마을 고양이 그림은 왼쪽을 보고 원래 고양이 그림은 오른쪽을 봐서, 마을 고양이는 한 번 더 뒤집어 같은 쪽을 보게 한다.
+function Sprite({ sprite, catImage, catFacesLeft }) {
+  const { kind, x, y, size = 0.05, w, h, text, color, tone, opacity = 1, angle = 0, radius = 0, outline, tint, flip, square } = sprite;
+  const unit = (value) => `calc(var(--arcade-unit) * ${value * 100})`;
+  const place = square
+    ? { left: `calc(50% + ${unit(x)})`, top: `calc(50% + ${unit(y)})`, opacity, rotate: `${angle}deg` }
+    : { left: `${x * 100}%`, top: `${y * 100}%`, opacity, rotate: `${angle}deg` };
   if (kind === 'box') {
-    return <span className="arcade-box" style={{ ...place, width: `${w * 100}%`, height: `${h * 100}%`, background: color,
-      borderRadius: `${radius * 100}%`, outline: outline ? `3px solid ${outline}` : undefined }} />;
+    return <span className="arcade-box" style={{ ...place, width: square ? unit(w) : `${w * 100}%`, height: square ? unit(h) : `${h * 100}%`,
+      background: color, borderRadius: `${radius * 100}%`, outline: outline ? `3px solid ${outline}` : undefined }} />;
   }
   if (kind === 'cat') {
-    return <img className="arcade-cat" src={character.idle} alt="" draggable="false" style={{ ...place, height: `calc(var(--arcade-unit) * ${size * 100})`, scale: flip ? '-1 1' : undefined }} />;
+    return <img className="arcade-cat" src={catImage} alt="" draggable="false"
+      style={{ ...place, height: unit(size), scale: Boolean(flip) !== catFacesLeft ? '-1 1' : undefined }} />;
   }
   return (
     <span className={`arcade-${kind}${tone ? ` arcade-tone--${tone}` : ''}`}

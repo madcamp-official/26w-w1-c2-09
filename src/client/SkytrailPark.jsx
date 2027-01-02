@@ -17,7 +17,7 @@ async function parkRequest(action, body, token, signal, keepalive = false) {
   return data;
 }
 
-// 다른 집사 고양이가 늦게 보이지 않도록 응답을 받자마자 짧게 쉬고 다음 위치를 보낸다.
+// 다른 모찌가 늦게 보이지 않도록 응답을 받자마자 짧게 쉬고 다음 위치를 보낸다.
 const PULSE_MS = 90;
 
 export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
@@ -105,10 +105,10 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
 
 const roomNames = Object.fromEntries(PARK_GAMES.map(({ id, name }) => [id, name]));
 const roomRules = {
-  duel: '상대가 들킨 뒤 상대 점수를 넘거나, 두 집사가 모두 들키면 점수로 승부해요.',
-  'treat-versus': '30초 동안 간식을 더 많이 받아 점수가 높은 집사가 이겨요.',
-  'water-versus': '30초 동안 물에 덜 젖어 점수가 높은 집사가 이겨요.',
-  'chase-versus': '고양이와 집사를 번갈아 맡아 모찌를 더 빨리 잡은 집사가 이겨요.',
+  duel: '상대가 들킨 뒤 상대 점수를 넘거나, 둘 다 들키면 점수로 승부해요.',
+  'treat-versus': '30초 동안 간식을 더 많이 받아 점수가 높은 모찌가 이겨요.',
+  'water-versus': '30초 동안 물에 덜 젖어 점수가 높은 모찌가 이겨요.',
+  'chase-versus': '고양이와 집사를 번갈아 맡아 모찌를 더 빨리 잡은 쪽이 이겨요.',
   ...Object.fromEntries(DUEL_GAMES.map((game) => [`${game.id}-versus`, `${game.detail} ${game.seconds}초 뒤 점수가 높으면 이겨요.`])),
 };
 const roomIcons = {
@@ -253,9 +253,9 @@ export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, o
     <Dialog title="대결방" kind="skytrail-hall" onClose={onClose}>
       {mine ? <section className="skytrail-wager" aria-label="내 게임방">
         <strong>{roomNames[mine.mode]} · 1인당 코인 {mine.amount}개</strong>
-        <p>{mine.status === 'matched' ? `${mine.host ? mine.guest : mine.name} 님과 매칭됐어요. 두 집사가 퀘스트를 마치면 자동으로 입장해요.`
+        <p>{mine.status === 'matched' ? `${mine.host ? mine.guest : mine.name} 님과 매칭됐어요. 두 모찌가 퀘스트를 마치면 자동으로 입장해요.`
           : mine.status === 'claimed' ? '상대가 건 코인을 확인하는 중이에요.'
-            : mine.status === 'draft' ? '건 코인을 확인하는 중이에요.' : `${mine.target ? `${mine.target} 님` : '다른 집사'}의 수락을 기다리는 중이에요.`}</p>
+            : mine.status === 'draft' ? '건 코인을 확인하는 중이에요.' : `${mine.target ? `${mine.target} 님` : '다른 모찌'}의 수락을 기다리는 중이에요.`}</p>
         <div className="catalog-actions">
           {mine.status === 'matched' && canResume && <button className="button button-primary" type="button" disabled={!available}
             onClick={onResumeMatch}>입장 대기 다시 시작</button>}
@@ -382,7 +382,7 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused, 
         <div className="skytrail-quest-result">
           <p>참가자 {room.players.filter((player) => player.connected).length} / 2명</p>
           <ul>{room.players.map((player) => <li key={player.id}>{player.name}</li>)}</ul>
-          <p>두 집사가 연결되면 대결이 자동으로 시작돼요.</p>
+          <p>두 모찌가 연결되면 대결이 자동으로 시작돼요.</p>
         </div>
       )}
       {room && room.phase !== 'waiting' && room.phase !== 'finished' && (

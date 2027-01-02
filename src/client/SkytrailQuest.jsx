@@ -9,7 +9,7 @@ import { ARCADE_GAMES, ARCADE_SOLO_MODES, arcadeFirstGoal, arcadeModeId } from '
 import { ControlHint } from './GuideSheet.jsx';
 import { MODE_GUIDE } from '../game/guide.js';
 import { findBackground } from './backgrounds.js';
-import { findCharacter } from './characters.js';
+import { gameCharacter, usePlayerCat } from './playerCat.js';
 import { findSoloMode } from '../game/modes.js';
 import { LAST_QUEST_LEVEL, QUEST_LEVEL_SECONDS, levelCoins, questLevel } from '../game/questLevels.js';
 
@@ -79,6 +79,7 @@ function ArcadePicker({ quest, onPick, onReturn, onPause }) {
 
 function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
   const { game: Game, mode, single } = variants[quest.mode];
+  const playerCat = usePlayerCat();
   const [level, setLevel] = useState(1);
   const [stage, setStage] = useState('ready');
   const [coins, setCoins] = useState(0);
@@ -130,7 +131,7 @@ function QuestRun({ quest, onFinish, onReturn, onPause, paused }) {
       ) : stage === 'playing' ? (
         <div className="arcade-board arcade-board--game">
           <Game key={level} mode={{ ...mode, ...options, fallScale: (mode.fallScale ?? 1) * speedUp }}
-            character={findCharacter(mode.cat)} background={findBackground(quest.background)} paused={paused} onFinish={finishLevel} />
+            character={gameCharacter(playerCat, mode.cat)} background={findBackground(quest.background)} paused={paused} onFinish={finishLevel} />
         </div>
       ) : stage === 'cleared' ? (
         <div className="quest-choice">
