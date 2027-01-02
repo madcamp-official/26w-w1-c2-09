@@ -9,7 +9,8 @@ internal static class SkytrailCatArt
     private static Mesh round, detail, pointedEar, curledTail;
     private static Material fur;
 
-    internal static Transform Build(Transform root, Transform[] legs, int breed)
+    internal static Transform Build(Transform root, Transform[] legs, int breed, Transform[] eyes,
+        out Transform headJoint, out Transform tongue)
     {
         if (!round) round = Surface("Cat head and body", 40, 26, SpherePoint);
         if (!detail) detail = Surface("Cat details", 18, 14, SpherePoint);
@@ -32,12 +33,18 @@ internal static class SkytrailCatArt
             tabby ? FurPattern.TabbyBack : FurPattern.Solid, colors.marking);
         Piece(root, "가슴 털", round, new Vector3(0, .314f, .249f), new Vector3(bodySize.x * .76f, .37f, .33f),
             siamese ? colors.coat : colors.chin);
-        Piece(root, "머리", round, new Vector3(0, .516f, .345f), headSize, colors.coat,
+        var neck = new Vector3(0, .46f, .30f);
+        headJoint = Group(root, "머리 관절", neck);
+        var face = Group(headJoint, "얼굴", -neck);
+        Piece(face, "머리", round, new Vector3(0, .516f, .345f), headSize, colors.coat,
             tabby ? FurPattern.TabbyHead : siamese ? FurPattern.SiameseMask : FurPattern.Solid, colors.marking);
+        tongue = Piece(face, "혀", detail, new Vector3(0, .411f, .643f), new Vector3(.074f, .038f, .090f), 0xE57E95u);
+        tongue.localRotation = Quaternion.Euler(20, 0, 0);
+        tongue.gameObject.SetActive(false);
 
         for (int side = -1; side <= 1; side += 2)
         {
-            BuildFace(root, side, siamese, colors.ears, colors.chin, colors.points, colors.iris);
+            eyes[side > 0 ? 1 : 0] = BuildFace(face, side, siamese, colors.ears, colors.chin, colors.points, colors.iris);
             for (int row = -1; row <= 1; row += 2)
             {
                 int index = (side > 0 ? 2 : 0) + (row > 0 ? 1 : 0);
@@ -59,7 +66,7 @@ internal static class SkytrailCatArt
         return tail;
     }
 
-    private static void BuildFace(Transform parent, int side, bool siamese, uint earColor, uint chin, uint points, uint iris)
+    private static Transform BuildFace(Transform parent, int side, bool siamese, uint earColor, uint chin, uint points, uint iris)
     {
         var ear = Group(parent, "귀 관절", new Vector3(side * .176f, siamese ? .783f : .753f, .327f));
         ear.localRotation = Quaternion.Euler(-7, side * 12, -side * 19);
@@ -70,11 +77,14 @@ internal static class SkytrailCatArt
 
         Piece(parent, "수염 볼", detail, new Vector3(side * .068f, .452f, .577f),
             new Vector3(.147f, .119f, .152f), siamese ? points : chin);
-        Piece(parent, "눈 외곽", detail, new Vector3(side * .112f, .551f, .556f),
+        var eye = Group(parent, "눈 관절", new Vector3(side * .112f, .551f, .556f));
+        Piece(eye, "눈 외곽", detail, Vector3.zero,
             new Vector3(.104f, .112f, .079f), 0x302721u, gloss: .45f);
-        Piece(parent, "홍채", detail, new Vector3(side * .108f, .55f, .591f), new Vector3(.077f, .086f, .027f), iris, gloss: .75f);
-        Piece(parent, "동공", detail, new Vector3(side * .105f, .552f, .605f), new Vector3(.031f, .063f, .016f), 0x171821u, gloss: .9f);
-        Piece(parent, "눈빛", detail, new Vector3(side * .106f - .015f, .57f, .613f),
+        Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .035f),
+            new Vector3(.077f, .086f, .027f), iris, gloss: .75f);
+        Piece(eye, "동공", detail, new Vector3(-side * .007f, .001f, .049f),
+            new Vector3(.031f, .063f, .016f), 0x171821u, gloss: .9f);
+        Piece(eye, "눈빛", detail, new Vector3(-side * .006f - .015f, .019f, .057f),
             new Vector3(.019f, .022f, .011f), 0xFFFAEEu, gloss: 1);
 
         for (int strand = 0; strand < 3; strand++)
@@ -88,6 +98,7 @@ internal static class SkytrailCatArt
         if (side < 0)
             Piece(parent, "코", detail, new Vector3(0, .481f, .652f), new Vector3(.071f, .043f, .036f),
                 siamese ? 0x513139u : 0xA86B6Bu, gloss: .4f);
+        return eye;
     }
 
     private static Transform Piece(Transform parent, string name, Mesh mesh, Vector3 position, Vector3 size,

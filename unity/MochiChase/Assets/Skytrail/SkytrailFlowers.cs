@@ -82,7 +82,7 @@ internal sealed class SkytrailFlowers
             float rise = Mathf.Repeat(time * .82f + i * .3f, 1);
             var heart = hearts[i];
             heart.gameObject.SetActive(true);
-            heart.localPosition = new Vector3((i - 1) * .18f + Mathf.Sin(rise * 6.1f + i) * .055f, 1.02f + rise * .53f, 0);
+            heart.localPosition = new Vector3((i - 1) * .18f + Mathf.Sin(rise * 6.1f + i) * .055f, 1.24f + rise * .53f, 0);
             heart.localScale = Vector3.one * (i == 1 ? 1.2f : .76f) * Mathf.Sin(rise * Mathf.PI);
             heart.rotation = Quaternion.LookRotation(view.transform.position - heart.position);
         }

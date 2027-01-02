@@ -23,6 +23,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private CharacterController motor;
     private MochiModel mochi;
     private SkytrailFlowers flowers;
+    private readonly SkytrailCatReactions catReactions = new();
     private Camera view;
     private Transform shadow;
     private Vector3 velocity;
@@ -379,6 +380,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         touchJump = backpedaling = false;
         airTime = jumpBuffer = 0;
         flowers.Clear();
+        catReactions.Reset();
+        mochi.Pose(0, 0, false, 0);
         if (RidingCatWheel)
         {
             yaw = 23;
@@ -430,8 +433,13 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
-        if (flowers.Advance(CatPosition, view, dt)) Announce("꽃향기가 좋아요 ♥");
+        bool approachedFlower = flowers.Advance(CatPosition, view, dt);
+        if (approachedFlower) Announce("꽃향기가 좋아요 ♥");
         mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0, flowers.Nearby);
+        var towardsCamera = view.transform.position - CatPosition;
+        float faceCamera = Mathf.DeltaAngle(motor.transform.eulerAngles.y, Mathf.Atan2(towardsCamera.x, towardsCamera.z) * Mathf.Rad2Deg);
+        bool still = motor.isGrounded && !OnCatTower && direction.sqrMagnitude <= .015f && horizontal.sqrMagnitude <= .032f;
+        catReactions.Advance(mochi, approachedFlower, flowers.Nearby, motor.isGrounded, still, faceCamera, dt);
         AnimateRelics(dt);
         CheckRoute(dt);
     }
@@ -673,6 +681,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private void Teleport()
     {
         RidingCatWheel = false;
+        catReactions.Reset();
         flowers.Clear();
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
