@@ -451,10 +451,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var feet = motor.transform.position;
         if (SkytrailTerrain.TouchesWater(feet, out bool atSea))
         {
+            bool entering = submergedSeconds <= 0 && dt > 0;
             submergedSeconds += dt;
-            if (submergedSeconds >= WaterDamageInterval)
+            if (entering || submergedSeconds >= WaterDamageInterval)
             {
-                submergedSeconds -= WaterDamageInterval;
+                if (!entering) submergedSeconds -= WaterDamageInterval;
                 if (atSea)
                 {
                     ReturnToShelterAfterDamage("바다에 빠졌어요 · 쉼터로 이동");
@@ -740,7 +741,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-        FadeCelebration(Time.unscaledDeltaTime);
+        FadeCelebration(dt);
         if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
             && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
