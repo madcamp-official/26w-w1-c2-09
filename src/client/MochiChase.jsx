@@ -7,7 +7,7 @@ import './chase.css';
 
 const buildRoot = `${import.meta.env.BASE_URL}mochi-chase/`;
 
-export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onParkAccessLost }) {
+export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, onHelp, onParkAccessLost }) {
   const skytrail = mode.id === 'skytrail';
   const [status, setStatus] = useState('loading');
   const questRun = useRef(null);
@@ -56,7 +56,8 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
   const receiveQuest = useEffectEvent((event) => {
     if (event.origin !== window.location.origin || event.source !== unityFrame.current?.contentWindow) return;
     if (event.data?.type === 'park-ready' && progress) {
-      sendQuestMessage('park-profile', { id: parkAccount.id, hasWallet: Boolean(progress.restored), wallet: progress.restored });
+      sendQuestMessage('park-profile', { id: parkAccount.id, breed: parkBreed,
+        hasWallet: Boolean(progress.restored), wallet: progress.restored });
     }
     if (event.data?.type === 'park-progress' && progress && event.data.wallet) {
       progress.save(event.data.wallet);

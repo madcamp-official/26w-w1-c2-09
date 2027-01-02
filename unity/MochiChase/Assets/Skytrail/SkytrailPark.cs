@@ -11,7 +11,7 @@ public sealed partial class SkytrailGame
     {
         public string id, name;
         public float x, y, z, yaw;
-        public int coat;
+        public int coat, breed;
     }
 
     [Serializable]
@@ -60,7 +60,7 @@ public sealed partial class SkytrailGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
-        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest);
+        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
@@ -130,7 +130,7 @@ public sealed partial class SkytrailGame
             var p = CatPosition;
             var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
             MochiParkPosition(p.x, p.y, p.z, motor.transform.eulerAngles.y, Wallet.equipped, Health,
-                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0);
+                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed);
         }
 #endif
         foreach (var guest in guests.Values)
@@ -154,11 +154,17 @@ public sealed partial class SkytrailGame
         foreach (var player in snapshot.players)
         {
             if (string.IsNullOrEmpty(player.id) || !presentGuests.Add(player.id)) continue;
+            int breed = player.breed is 1 or 2 ? player.breed : 0;
             if (!guests.TryGetValue(player.id, out var guest))
             {
                 var cat = ChaseRoom.Group(transform, "마을에 온 고양이", new Vector3(player.x, player.y, player.z));
-                guest = new Guest { cat = cat, model = new MochiModel(cat) };
+                guest = new Guest { cat = cat, model = new MochiModel(cat, breed) };
                 guests.Add(player.id, guest);
+            }
+            else if (guest.model.Breed != breed)
+            {
+                guest.model.Remove();
+                guest.model = new MochiModel(guest.cat, breed);
             }
             guest.data = player;
         }

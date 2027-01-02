@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -46,6 +47,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private sealed class ParkProfile
     {
         public string id;
+        public int breed;
         public bool hasWallet;
         public SkytrailWallet wallet;
     }
@@ -137,6 +139,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (saved == null || !saved.RestoreRegionRecords()) return;
         saved.RestoreHealth();
         if (saved.equipped == 6) saved.equipped = 0;
+        if (profile.breed is 1 or 2)
+        {
+            mochi.Remove();
+            mochi = new MochiModel(motor.transform, profile.breed);
+        }
         Wallet = saved;
         profileLoaded = true;
         RestoreShelter();
@@ -379,15 +386,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
 
         var centre = feet + Vector3.up * .3f;
-        bool onThorns = false;
-        foreach (var thorn in summitActive ? route.Thorns : world.Thorns)
-        {
-            var bounds = thorn;
-            bounds.Expand(new Vector3(.32f, .40f, .32f));
-            if (!bounds.Contains(centre)) continue;
-            onThorns = true;
-            break;
-        }
+        bool onThorns = TouchesThorns(world.Thorns, centre) || summitActive && TouchesThorns(route.Thorns, centre);
         if (onThorns && !thornContact) HitHazard(ThornDamage, "가시덩굴에 닿았어요");
         thornContact = onThorns;
         if (Health == 0 || !summitActive) return;
@@ -510,6 +509,17 @@ public sealed partial class SkytrailGame : MonoBehaviour
         foreach (var seal in route.Seals) seal.Rotate(0, 46 * dt, 0, Space.World);
         route.MoonShard.Rotate(0, 62 * dt, 0, Space.World);
         foreach (var fruit in route.Hearts) fruit.Rotate(0, 80 * dt, 0, Space.World);
+    }
+
+    private static bool TouchesThorns(List<Bounds> thorns, Vector3 centre)
+    {
+        foreach (var bounds in thorns)
+        {
+            var expanded = bounds;
+            expanded.Expand(new Vector3(.32f, .40f, .32f));
+            if (expanded.Contains(centre)) return true;
+        }
+        return false;
     }
 
     private void HitHazard(int damage, string message)
