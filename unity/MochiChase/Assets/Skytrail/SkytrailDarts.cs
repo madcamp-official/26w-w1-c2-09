@@ -8,7 +8,7 @@ public sealed partial class SkytrailGame
     private static readonly Vector3 DartGravity = Vector3.down * 7f;
     private bool rangeActive, dartFlying;
     private int rangeHits, rangeScore, trainingDarts;
-    private float dartYaw, dartPitch, dartTime, rangeResultDelay;
+    private float dartYaw, dartPitch, dartTime, rangeResultDelay, rangeClock;
     private Vector3 rangeReturn, rangeCameraPosition, dartOrigin, dartVelocity;
     private Quaternion rangeReturnRotation;
     private Transform dartModel;
@@ -37,8 +37,9 @@ public sealed partial class SkytrailGame
         rangeActive = true;
         dartFlying = false;
         rangeHits = rangeScore = 0;
-        rangeResultDelay = 0;
-        trainingDarts = Wallet.blessingActive ? 5 : 4;
+        rangeResultDelay = rangeClock = 0;
+        // 움직이는 과녁 다섯 개라 세 번쯤 빗나가도 깰 수 있게 준다.
+        trainingDarts = Wallet.blessingActive ? 9 : 8;
         rangeReturn = CatPosition;
         rangeReturnRotation = motor.transform.rotation;
         var stand = SkytrailWorld.Regions[SkytrailWorld.RangeId].Centre + Vector3.forward * .85f;
@@ -76,6 +77,7 @@ public sealed partial class SkytrailGame
         motor.transform.SetPositionAndRotation(rangeReturn, rangeReturnRotation);
         motor.enabled = true;
         for (int i = 0; i < world.Targets.Length; i++) world.DartHitMarkers[i].gameObject.SetActive(false);
+        world.ResetTargets();
         world.Markers[SkytrailWorld.RangeId].parent.gameObject.SetActive(true);
     }
 
@@ -92,6 +94,9 @@ public sealed partial class SkytrailGame
         float horizontal = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
         float vertical = (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
         AimDart(horizontal * 62f * dt, vertical * 62f * dt);
+        // 과녁은 다트가 날아가는 동안에도 움직인다. 맞힌 과녁은 멈춘다.
+        rangeClock += dt;
+        world.MoveTargets(rangeClock, rangeHits);
 
         if (dartFlying)
         {

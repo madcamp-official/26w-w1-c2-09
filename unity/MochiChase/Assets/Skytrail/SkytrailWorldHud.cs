@@ -336,7 +336,7 @@ internal sealed partial class SkytrailHud
         bool climbing = game.SelectedRegion == SkytrailWorld.SummitId;
         bool ranged = game.SelectedRegion == SkytrailWorld.RangeId;
         string reward = $"완료 보상 간식 코인 +{SkytrailWorld.Regions[game.SelectedRegion].Reward}";
-        string goal = climbing ? "결승점 도착" : ranged ? "과녁 3개 명중"
+        string goal = climbing ? "결승점 도착" : ranged ? $"과녁 {game.RangeGoal}개 명중"
             : SkytrailWorld.Regions[game.SelectedRegion].Mode == "arcade" ? "목표는 고른 게임마다 달라요"
             : $"목표 {game.QuestGoal(game.SelectedRegion)}점";
         Label(new Rect(x, area.y + 128, available, 32),
