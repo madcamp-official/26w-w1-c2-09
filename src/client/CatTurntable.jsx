@@ -6,8 +6,23 @@ const FRAMES = 36;
 const COLUMNS = 6;
 const wrap = (angle) => ((Math.round(angle) % FRAMES) + FRAMES) % FRAMES;
 
+// 다른 고양이를 골라도 바로 돌아가게, 처음 고양이를 받은 뒤 나머지 그림도 하나씩 미리 받아 둔다.
+const warmed = new Map();
+async function warm(turns) {
+  for (const turn of turns) {
+    if (warmed.has(turn)) continue;
+    const picture = new Image();
+    warmed.set(turn, picture);
+    await new Promise((resolve) => {
+      picture.onload = resolve;
+      picture.onerror = () => { warmed.delete(turn); resolve(); };
+      picture.src = turn;
+    });
+  }
+}
+
 // 시작 화면의 고양이를 끌어서(또는 좌우 방향키로) 돌려 본다. 정면에서는 더 선명한 image를 그대로 보여준다.
-export function CatTurntable({ image, turn, name }) {
+export function CatTurntable({ image, turn, turns, name }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const sheet = useRef(null);
@@ -21,17 +36,20 @@ export function CatTurntable({ image, turn, name }) {
   useEffect(() => {
     const picture = new Image();
     let alive = true;
-    picture.src = turn;
-    picture.decode().then(() => {
+    picture.onload = async () => {
+      // 미리 풀지 못해도 그릴 때 풀리니 그대로 쓴다.
+      await picture.decode().catch(() => {});
       if (!alive) return;
       sheet.current = picture;
       setReady(true);
-    }, () => {});
+      warm(turns);
+    };
+    picture.src = turn;
     return () => {
       alive = false;
       cancelAnimationFrame(coast.current);
     };
-  }, [turn]);
+  }, [turn, turns]);
 
   useEffect(() => {
     if (!ready) return;
@@ -47,7 +65,8 @@ export function CatTurntable({ image, turn, name }) {
   }
 
   function start(event) {
-    if (!ready || event.button !== 0) return;
+    // 그림을 받는 중에 끌어도 각도는 기억했다가 받자마자 그만큼 돌려 보여준다.
+    if (event.button !== 0) return;
     cancelAnimationFrame(coast.current);
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { id: event.pointerId, x: event.clientX, at: event.timeStamp, speed: 0 };
@@ -87,7 +106,7 @@ export function CatTurntable({ image, turn, name }) {
 
   function press(event) {
     const step = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
-    if (!step || !ready) return;
+    if (!step) return;
     event.preventDefault();
     cancelAnimationFrame(coast.current);
     setTurned(true);
@@ -102,7 +121,7 @@ export function CatTurntable({ image, turn, name }) {
         <img src={image} alt="" draggable="false" hidden={ready && frame !== 0} />
         <canvas ref={canvas} width="736" height="432" aria-hidden="true" hidden={!ready || frame === 0} />
       </div>
-      {ready && !turned && <p className="cat-turntable-hint" aria-hidden="true"><Rotate3d size={16} strokeWidth={2.4} />드래그해서 돌려보기</p>}
+      {!turned && <p className="cat-turntable-hint" aria-hidden="true"><Rotate3d size={16} strokeWidth={2.4} />드래그해서 돌려보기</p>}
     </div>
   );
 }
