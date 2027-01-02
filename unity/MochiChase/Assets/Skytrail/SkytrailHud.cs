@@ -8,6 +8,8 @@ internal sealed partial class SkytrailHud : MonoBehaviour
     private static readonly Color Amber = new Color32(255, 210, 127, 255);
     private static readonly Color Jade = new Color32(141, 241, 199, 255);
     private static readonly Color Line = new Color32(72, 100, 94, 255);
+    private static readonly Color Flag = new Color32(240, 198, 74, 255);
+    private static readonly Color Celebration = new Color32(255, 221, 51, 255);
 
     private SkytrailGame game;
     private Font font;
@@ -58,6 +60,7 @@ internal sealed partial class SkytrailHud : MonoBehaviour
             else DrawResult(panel);
         }
         else if (game.Panel != SkytrailGame.AdventurePanel.None) DrawAdventurePanel(width, height);
+        DrawCelebration(width, height);
         GUI.matrix = oldMatrix;
     }
 
@@ -82,7 +85,8 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         Label(new Rect(task.x + 14, 26, 190, 19), "모찌의 구름길", 14, Amber, true);
         string current = game.SummitLit ? "구름길 완주" : game.SeedCount < 6 ? $"간식 조각  {game.SeedCount}/6"
             : game.SealCount < 3 ? $"체크 도장  {game.SealCount}/3" : "결승점 도착하기";
-        Label(new Rect(task.x + 14, 47, 192, 25), game.SummitActive ? current : "입구에서 퀘스트 수락", 17, Paper, true);
+        Label(new Rect(task.x + 14, 47, 192, 25), game.SummitActive ? current
+            : game.Wallet.Cleared(SkytrailWorld.SummitId) ? "구름길 완주 · 완료" : "입구에서 퀘스트 수락", 17, Paper, true);
         if (game.SummitActive && !game.Cleared && game.Health > 0 && game.Panel == SkytrailGame.AdventurePanel.None)
         {
             if (Button(new Rect(task.x + 14, 77, 192, 29), game.TouchControls ? "퀘스트 일지" : "퀘스트 일지  [Q]", false))
@@ -107,6 +111,18 @@ internal sealed partial class SkytrailHud : MonoBehaviour
             Fill(controls, new Color(Ink.r, Ink.g, Ink.b, .85f));
             Label(controls, "WASD  이동   Space  점프   Shift  질주   E  상점   Enter  퀘스트", 13, Paper, true, true);
         }
+    }
+
+    private void DrawCelebration(float width, float height)
+    {
+        float opacity = game.CelebrationOpacity;
+        if (opacity <= 0) return;
+        var bounds = new Rect(0, height * .5f - 40, width, 80);
+        var shadow = new Color(.08f, .05f, .02f, .78f * opacity);
+        for (int i = 0; i < 4; i++)
+            Label(new Rect(bounds.x + (i % 2 == 0 ? -2 : 2), bounds.y + (i < 2 ? -2 : 2) + 2, bounds.width, bounds.height),
+                game.Celebration, 46, shadow, true, true);
+        Label(bounds, game.Celebration, 46, new Color(Celebration.r, Celebration.g, Celebration.b, opacity), true, true);
     }
 
     private void DrawJournal(Rect panel)

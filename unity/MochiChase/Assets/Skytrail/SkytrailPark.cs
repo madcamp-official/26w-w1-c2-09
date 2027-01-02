@@ -21,6 +21,7 @@ public sealed partial class SkytrailGame
     private sealed class Greeting
     {
         public string id, cat, name, kind;
+        public int damage;
         public bool received;
     }
 
@@ -54,15 +55,20 @@ public sealed partial class SkytrailGame
     private readonly List<string> departedGuests = new();
     private readonly HashSet<string> seenGreetings = new();
     private readonly Queue<string> greetingOrder = new();
+    private const int AttackDamage = 10;
+    private const int WeaponDamage = 20;
+    private const float AttackCooldown = .65f;
+    private const float PositionInterval = .1f;
     private bool parkPaused;
     private bool reportedQuestActive;
-    private float nextParkPosition;
+    private float nextParkPosition, nextAttack;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
         float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
+    [DllImport("__Internal")] private static extern void MochiParkAttack(string id, int damage);
     [DllImport("__Internal")] private static extern void MochiParkMatchAck(string id, int ready);
 #endif
 
@@ -85,6 +91,54 @@ public sealed partial class SkytrailGame
     }
 
     internal string NearbyGuestName => NearbyGuest()?.data.name;
+    // 다트 장갑을 무기로 쓰면 냥펀치 피해가 두 배가 된다.
+    internal int PunchDamage => Wallet.bow ? WeaponDamage : AttackDamage;
+
+    private bool TryAttackAt(Vector2 pointer)
+    {
+        if (guests.Count == 0 || !view) return false;
+        var ray = view.ScreenPointToRay(pointer);
+        Guest picked = null;
+        float closest = float.MaxValue;
+        foreach (var guest in guests.Values)
+        {
+            var centre = guest.cat.position + Vector3.up * .34f;
+            float along = Vector3.Dot(centre - ray.origin, ray.direction);
+            if (along <= 0 || along >= closest || Vector3.Cross(ray.direction, centre - ray.origin).sqrMagnitude > .5f * .5f) continue;
+            picked = guest;
+            closest = along;
+        }
+        if (picked == null) return false;
+        AttackGuest(picked);
+        return true;
+    }
+
+    internal void AttackNearbyGuest()
+    {
+        var guest = NearbyGuest();
+        if (guest != null) AttackGuest(guest);
+    }
+
+    private void AttackGuest(Guest guest)
+    {
+        if (AdventureBlocksInput || JournalOpen || ParkQuestActive || RidingCatWheel || Health == 0) return;
+        var offset = guest.cat.position - CatPosition;
+        offset.y = 0;
+        if (Mathf.Abs(guest.cat.position.y - CatPosition.y) > 1.15f || offset.sqrMagnitude > 3.25f * 3.25f)
+        {
+            Announce("고양이 가까이 가서 눌러야 공격할 수 있어요");
+            return;
+        }
+        clickDestination = null;
+        if (offset.sqrMagnitude > .0001f) motor.transform.rotation = Quaternion.LookRotation(offset);
+        if (Time.unscaledTime < nextAttack) return;
+        nextAttack = Time.unscaledTime + AttackCooldown;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MochiParkAttack(guest.data.id, PunchDamage);
+#else
+        Announce($"{guest.data.name} 님에게 냥펀치 · -{PunchDamage}");
+#endif
+    }
 
     internal void GreetGuest(string kind)
     {
@@ -106,13 +160,19 @@ public sealed partial class SkytrailGame
             if (!seenGreetings.Add(greeting.id)) continue;
             greetingOrder.Enqueue(greeting.id);
             if (greetingOrder.Count > 48) seenGreetings.Remove(greetingOrder.Dequeue());
-            string label = greeting.kind == "heart" ? "♥" : "안녕!";
+            bool attack = greeting.kind == "attack";
+            string label = attack ? (greeting.received ? "냥펀치!" : $"-{greeting.damage}")
+                : greeting.kind == "heart" ? "♥" : "안녕!";
             if (guests.TryGetValue(greeting.cat, out var guest))
             {
                 guest.greeting = label;
-                guest.greetingUntil = Time.unscaledTime + 2.8f;
+                guest.greetingUntil = Time.unscaledTime + (attack ? 1.2f : 2.8f);
             }
-            Announce(greeting.received ? $"{greeting.name} 님이 보냈어요  {label}" : $"{greeting.name} 님에게 보냈어요  {label}", 3);
+            if (!attack)
+                Announce(greeting.received ? $"{greeting.name} 님이 보냈어요  {label}" : $"{greeting.name} 님에게 보냈어요  {label}", 3);
+            else if (!greeting.received) Announce($"{greeting.name} 님에게 냥펀치 · -{greeting.damage}");
+            else if (Health > 0 && !ParkQuestActive && greeting.damage is > 0 and <= WeaponDamage)
+                HitHazard(greeting.damage, $"{greeting.name} 님의 냥펀치");
         }
     }
 
@@ -125,7 +185,7 @@ public sealed partial class SkytrailGame
         bool questActive = ParkQuestActive;
         if (Time.unscaledTime >= nextParkPosition || questActive != reportedQuestActive)
         {
-            nextParkPosition = Time.unscaledTime + .27f;
+            nextParkPosition = Time.unscaledTime + PositionInterval;
             reportedQuestActive = questActive;
             var p = CatPosition;
             var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
@@ -137,7 +197,7 @@ public sealed partial class SkytrailGame
         {
             var point = new Vector3(guest.data.x, guest.data.y, guest.data.z);
             var delta = point - guest.cat.position;
-            float alpha = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 9);
+            float alpha = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 15);
             guest.cat.position = delta.sqrMagnitude > 36f ? point : Vector3.Lerp(guest.cat.position, point, alpha);
             guest.cat.rotation = Quaternion.Slerp(guest.cat.rotation, Quaternion.Euler(0, guest.data.yaw, 0), alpha);
             guest.stride += Time.unscaledDeltaTime * 16;
@@ -245,15 +305,20 @@ public sealed partial class SkytrailGame
         {
             case "shared-won" when !outcome.staked:
                 Wallet.leaves += SkytrailWallet.QuestReward;
+                Celebrate("협업 완료!");
                 Announce("협업 완료 · 간식 코인 +1", 4);
                 break;
             case "won" when !outcome.staked:
                 Wallet.leaves += SkytrailWallet.QuestReward;
+                Celebrate("대결 승리!");
                 Announce("대결 승리 · 간식 코인 +1", 4);
                 break;
             case "failed" when !outcome.staked:
                 ChangeHealth(-QuestDamage);
                 Announce($"도전 실패 · 체력 -{QuestDamage}", 4);
+                break;
+            case "draw" when !outcome.staked:
+                Announce("도전 종료 · 체력 유지", 4);
                 break;
         }
         Wallet.Save();
@@ -294,10 +359,12 @@ public sealed partial class SkytrailGame
             {
                 case "won":
                     Wallet.leaves += amount + SkytrailWallet.QuestReward;
+                    Celebrate("협업 완료!");
                     Announce($"협업 완료 · 건 코인 {amount}개 반환 · 보상 +1", 4);
                     break;
                 case "pot":
                     Wallet.leaves += amount * 2 + SkytrailWallet.QuestReward;
+                    Celebrate("대결 승리!");
                     Announce($"대결 승리 · 건 코인 {amount * 2}개 · 보상 +1", 4);
                     break;
                 case "lost":

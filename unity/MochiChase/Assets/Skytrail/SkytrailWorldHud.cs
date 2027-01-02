@@ -7,7 +7,7 @@ internal sealed partial class SkytrailHud
         "초록 스카프", "딸기 망토", "다트 장갑", "장난감 다트 ×5", "츄르 응원권"
     };
     private static readonly string[] ItemDetails = {
-        "모찌의 목에 두르는 초록 스카프", "등에 장착하는 딸기색 망토", "과녁을 맞힐 수 있는 조준 폭 증가",
+        "모찌의 목에 두르는 초록 스카프", "등에 장착하는 딸기색 망토", "과녁 조준 폭 증가 · 냥펀치 피해 2배",
         "연습 다트를 다 쓰면 사용", "미니게임 목표 점수 15% 감소"
     };
 
@@ -39,9 +39,10 @@ internal sealed partial class SkytrailHud
         {
             var social = new Rect((width - 316) / 2, height - 157, 316, 33);
             Fill(social, Ink);
-            Label(new Rect(social.x + 9, social.y, 128, social.height), guest, 14, Paper, true);
-            if (Button(new Rect(social.x + 138, social.y + 3, 83, 27), game.TouchControls ? "인사" : "인사 [F]", false)) game.GreetGuest("wave");
-            if (Button(new Rect(social.x + 225, social.y + 3, 83, 27), game.TouchControls ? "하트" : "하트 [G]", false)) game.GreetGuest("heart");
+            Label(new Rect(social.x + 9, social.y, 100, social.height), guest, 14, Paper, true);
+            if (Button(new Rect(social.x + 110, social.y + 3, 66, 27), game.TouchControls ? "인사" : "인사 F", false)) game.GreetGuest("wave");
+            if (Button(new Rect(social.x + 180, social.y + 3, 66, 27), game.TouchControls ? "하트" : "하트 G", false)) game.GreetGuest("heart");
+            if (Button(new Rect(social.x + 250, social.y + 3, 60, 27), $"공격 {game.PunchDamage}", true)) game.AttackNearbyGuest();
         }
         if (game.RidingCatWheel)
         {
@@ -67,7 +68,13 @@ internal sealed partial class SkytrailHud
         {
             string name = SkytrailWorld.Regions[game.Nearby].Quest;
             string key = game.TouchControls ? "" : "  [Enter]";
-            if (Button(new Rect((width - 264) / 2, height - 116, 264, 34), name + key, true)) game.Interact();
+            var prompt = new Rect((width - 264) / 2, height - 116, 264, 34);
+            if (game.Wallet.Cleared(game.Nearby))
+            {
+                Fill(prompt, Ink);
+                Label(prompt, $"완료한 퀘스트  ·  {name}", 15, Jade, true, true);
+            }
+            else if (Button(prompt, name + key, true)) game.Interact();
         }
     }
 
@@ -149,8 +156,10 @@ internal sealed partial class SkytrailHud
             bool found = !summit && game.Wallet.Found(i);
             Fill(new Rect(list, rowY, right - list, 1), Line);
             var marker = new Rect(list + 2, rowY + 14, 8, 8);
-            Fill(marker, summit && game.SummitLit || game.Wallet.Cleared(i) ? Jade : RegionColour(region));
+            Fill(marker, game.Wallet.Cleared(i) ? Jade : RegionColour(region));
             Label(new Rect(list + 15, rowY + 4, right - list - 82, 28), region.Name, 15, Paper, true);
+            if (i > 0 && game.Wallet.Cleared(i))
+                Label(new Rect(right - 118, rowY + 4, 52, 28), "완료", 13, Jade, true, true);
             if (found)
             {
                 if (Button(new Rect(right - 61, rowY + 8, 61, 26), "이동", false)) game.Travel(i);
@@ -158,7 +167,7 @@ internal sealed partial class SkytrailHud
             else
                 Label(new Rect(right - 82, rowY + 4, 82, 28), summit ? (game.SummitLit ? "점화 완료" : "등반 경로") : "미방문", 13, Mist, false, true);
         }
-        Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), "◆ 내 위치     ■ 퀘스트 지역", 12, Mist);
+        Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), "◆ 내 위치     ■ 퀘스트 지역     깃발 완료", 12, Mist);
     }
 
     private void DrawWorldMap(Rect view, bool compact)
@@ -184,6 +193,7 @@ internal sealed partial class SkytrailHud
             float size = compact ? 5 : 10;
             Fill(new Rect(point.x - size / 2, point.y - size / 2, size, size),
                 game.Wallet.Cleared(i) ? Jade : RegionColour(region));
+            if (!compact && i > 0 && game.Wallet.Cleared(i)) DrawFlag(new Vector2(point.x + 2, point.y - 14));
         }
         var entry = Plot(SkytrailWorld.ClimbEntrance);
         if (!compact) Fill(new Rect(entry.x - 3, entry.y - 3, 6, 6), Paper);
@@ -239,6 +249,12 @@ internal sealed partial class SkytrailHud
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
         return texture;
+    }
+
+    private static void DrawFlag(Vector2 foot)
+    {
+        Fill(new Rect(foot.x, foot.y, 2, 14), Paper);
+        Fill(new Rect(foot.x + 2, foot.y, 9, 6), Flag);
     }
 
     private static Color RegionColour(SkytrailWorld.Region region) =>
