@@ -71,6 +71,7 @@
     let releaseTouch = () => {};
     let sitePaused = false;
     let villageDrag = null;
+    let villageHover = null;
     if (embedded) {
       window.addEventListener('keydown', (event) => {
         if (skytrail && event.code === 'KeyT' && !event.repeat) window.parent.postMessage({ type: 'park-talk-open' }, location.origin);
@@ -84,6 +85,7 @@
         if (event.data?.type === 'mini-game-pause' && !partyMode && typeof event.data.paused === 'boolean') {
           const resume = sitePaused && !event.data.paused;
           sitePaused = event.data.paused;
+          villageHover = null;
           if (controlsReady) instance.SendMessage(receiver, 'SetBrowserPaused', sitePaused ? '1' : '0');
           if (resume) canvas.focus({ preventScroll: true });
         }
@@ -98,6 +100,7 @@
       cancelAnimationFrame(orbitFrame);
       orbitFrame = orbitX = orbitY = 0;
       villageDrag = null;
+      villageHover = null;
       releaseTouch();
       if (!skytrail || sceneReady) instance?.SendMessage(receiver, 'PauseFromBrowser');
     }
@@ -175,6 +178,7 @@
     });
     canvas.addEventListener('pointerdown', (event) => {
       canvas.focus({ preventScroll: true });
+      if (skytrail) villageHover = null;
       if (event.button === 2 || skytrail && event.button === 0) {
         if (skytrail) {
           if (villageDrag) return;
@@ -187,8 +191,23 @@
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     if (skytrail) {
+      canvas.addEventListener('pointerleave', () => { villageHover = null; });
       canvas.addEventListener('pointermove', (event) => {
-        if (event.pointerId !== villageDrag?.id) return;
+        if (event.pointerId !== villageDrag?.id) {
+          // Browsers report clickless trackpad movement as mouse pointer movement.
+          if (event.pointerType !== 'mouse' || event.buttons !== 0 || !controlsReady || sitePaused) {
+            villageHover = null;
+            return;
+          }
+          const previous = villageHover;
+          villageHover = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          if (event.pointerId === previous?.id) {
+            const dx = event.clientX - previous.x;
+            const dy = previous.y - event.clientY;
+            if (dx || dy) queueOrbit(dx, dy);
+          }
+          return;
+        }
         const dx = event.clientX - villageDrag.x;
         const dy = villageDrag.y - event.clientY;
         if (!villageDrag.orbiting && Math.hypot(dx, dy) < 6) return;
