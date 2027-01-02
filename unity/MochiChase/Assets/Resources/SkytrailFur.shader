@@ -57,6 +57,13 @@ Shader "Sseudam/SkytrailFur"
                 return smoothstep(.48 - width, .48 + width, sin(angle));
             }
 
+            // 가장자리가 물결치는 둥근 얼룩
+            half patch(float3 p, float3 centre, float3 radius)
+            {
+                float wave = .10 * sin(p.x * 17 + p.z * 11) + .08 * sin(p.y * 19 - p.z * 13);
+                return smoothstep(1.06, .94, length((p - centre) / radius) + wave);
+            }
+
             fixed4 frag(Pixel input) : SV_Target
             {
                 float3 localPosition = input.local;
@@ -76,6 +83,29 @@ Shader "Sseudam/SkytrailFur"
                         * smoothstep(.01, .09, abs(localPosition.x) - .035 - max(0, .16 - localPosition.y) * .42);
 
                 half3 coat = lerp(_Color.rgb, _Accent.rgb, marked);
+                if (_Pattern > 5.5)
+                {
+                    // 삼색: 흰 바탕에 _Accent(주황)와 검은 얼룩을 서로 어긋나게 얹는다.
+                    half orange, black;
+                    if (_Pattern < 6.5)
+                    {
+                        orange = max(patch(localPosition, float3(-.30, .30, .16), float3(.34, .36, .24)),
+                            patch(localPosition, float3(.26, .34, -.27), float3(.34, .36, .20)));
+                        black = max(patch(localPosition, float3(.34, .26, .10), float3(.26, .32, .17)),
+                            patch(localPosition, float3(-.28, .28, -.28), float3(.32, .36, .17)));
+                    }
+                    else if (_Pattern < 7.5)
+                    {
+                        orange = patch(localPosition, float3(.33, .34, .06), float3(.30, .40, .52));
+                        black = patch(localPosition, float3(-.34, .36, .02), float3(.29, .34, .50));
+                    }
+                    else
+                    {
+                        orange = smoothstep(.20, .25, input.along);
+                        black = smoothstep(.58, .63, input.along);
+                    }
+                    coat = lerp(lerp(_Color.rgb, _Accent.rgb, orange), half3(.075, .064, .060), black);
+                }
                 float grain = dot(localPosition, float3(94, 172, 79)) + 1.7 * sin(dot(localPosition, float3(45, -25, 53)));
                 half fineFur = sin(grain) * (1 - saturate(fwidth(grain) * .38)) * (1 - _Gloss);
                 coat *= 1 + fineFur * .028;

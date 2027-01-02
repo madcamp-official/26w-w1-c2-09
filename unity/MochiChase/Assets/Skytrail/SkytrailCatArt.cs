@@ -6,23 +6,25 @@ internal static class SkytrailCatArt
 {
     internal const int BreedCount = 8;
 
-    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask, RagdollMask }
+    private enum FurPattern { Solid, TabbyBack, TabbyHead, TabbyTail, SiameseMask, RagdollMask, CalicoBody, CalicoHead, CalicoTail }
 
     // 색만 바꾸지 않고 체형, 귀, 눈, 털 길이까지 품종마다 따로 둔다. 순서는 웹의 parkCats와 같다.
     private sealed class Look
     {
         internal uint Coat, Chin, Ears, Points, Marking, Iris, Paws, Tail;
+        // 양쪽 귀 색이 다를 때 왼쪽 귀 색. 0이면 Ears와 같다.
+        internal uint OtherEar;
         internal uint InnerEar = 0xDD9386u, Nose = 0xA86B6Bu;
         internal Vector3 Body = new(.56f, .48f, .79f), Head = new(.55f, .50f, .49f), TailSize = Vector3.one;
         internal Vector2 Ear = new(.174f, .236f);
         internal float EarSpread = .176f, EarTilt = 19, EyeSize = 1, LegLength = .06f, LegWidth = 1;
         internal float FaceDepth;
-        internal bool Tabby, LongHair, FoldedEars;
+        internal bool Tabby, Calico, LongHair, FoldedEars, BobTail;
         internal FurPattern Mask = FurPattern.Solid;
     }
 
     private static readonly Look[] Looks = {
-        // 코리안 숏헤어: 치즈 무늬
+        // 치즈냥이(코리안 숏헤어)
         new() { Coat = 0xEDA45A, Chin = 0xFBE4BE, Ears = 0xD58744, Points = 0xE19A55, Marking = 0xB35F26, Iris = 0xD2AA58,
             Paws = 0xFBE4BE, Tail = 0xEDA45A, Tabby = true },
         // 샴: 마른 몸과 긴 다리, 큰 귀
@@ -30,23 +32,21 @@ internal static class SkytrailCatArt
             Paws = 0x684940, Tail = 0x684940, InnerEar = 0xA6766D, Nose = 0x513139, Mask = FurPattern.SiameseMask,
             Body = new(.46f, .42f, .79f), Head = new(.48f, .48f, .47f), TailSize = new(.76f, 1.12f, 1.14f),
             Ear = new(.174f, .284f), LegLength = .08f },
-        // 러시안 블루
+        // 회색냥이(러시안 블루)
         new() { Coat = 0x8997A6, Chin = 0xA5ADB7, Ears = 0x768391, Points = 0x788796, Marking = 0x6E7887, Iris = 0x9ABD6F,
             Paws = 0x788796, Tail = 0x8997A6, TailSize = new(1.03f, .9f, .88f) },
         // 랙돌: 크고 긴 몸, 긴 털, 파란 눈, 얼굴 가운데와 발이 흰 포인트 무늬
         new() { Coat = 0xF3E9DB, Chin = 0xFFFBF4, Ears = 0x7D6358, Points = 0x8B7165, Marking = 0x8B7165, Iris = 0x5AA2E0,
             Paws = 0xFFFBF4, Tail = 0x84695D, InnerEar = 0xC99A8E, Nose = 0xD08D8C, Mask = FurPattern.RagdollMask, LongHair = true,
             Body = new(.60f, .50f, .86f), Head = new(.56f, .50f, .49f), Ear = new(.172f, .215f), EyeSize = 1.06f },
-        // 페르시안: 납작하고 넓은 얼굴, 작고 벌어진 귀, 짧고 굵은 다리
-        new() { Coat = 0xE9C79C, Chin = 0xF8E8CF, Ears = 0xDDB483, Points = 0xE3BE90, Marking = 0xD8AA76, Iris = 0xD98228,
-            Paws = 0xF3DCBB, Tail = 0xE6C193, Nose = 0xB8716A, LongHair = true, FaceDepth = -.042f,
-            Body = new(.62f, .50f, .74f), Head = new(.62f, .53f, .47f), TailSize = new(1.08f, .95f, .80f),
-            Ear = new(.142f, .150f), EarSpread = .212f, EarTilt = 30, EyeSize = 1.18f, LegLength = .04f, LegWidth = 1.14f },
-        // 아메리칸 숏헤어: 은색 바탕에 검은 줄무늬, 넓은 가슴
+        // 삼색냥이(재패니즈 밥테일): 흰 바탕에 주황·검정 얼룩, 양쪽 다른 귀 색, 짧고 동그란 꼬리
+        new() { Coat = 0xFFFAF1, Chin = 0xFFFFFF, Ears = 0xE58F3C, OtherEar = 0x3A3331, Points = 0xFFFAF1, Marking = 0xE58F3C, Iris = 0xB7BE55,
+            Paws = 0xFFFFFF, Tail = 0xFFFAF1, Nose = 0xDD8F8C, Calico = true, BobTail = true },
+        // 고등어냥이(아메리칸 숏헤어): 은색 바탕에 검은 줄무늬, 넓은 가슴
         new() { Coat = 0xC3C7CB, Chin = 0xECEDEC, Ears = 0x92979D, Points = 0xB4B9BE, Marking = 0x3C4046, Iris = 0xA3BE62,
             Paws = 0xDFE1E1, Tail = 0xB9BEC3, Nose = 0xB0665F, Tabby = true,
             Body = new(.58f, .49f, .80f), Head = new(.56f, .50f, .49f), LegWidth = 1.06f },
-        // 터키시 앙고라
+        // 흰색냥이(터키시 앙고라)
         new() { Coat = 0xFDFCF9, Chin = 0xFFFFFF, Ears = 0xFAF7F3, Points = 0xFDFCF9, Marking = 0xFDFCF9, Iris = 0xE5B23C,
             Paws = 0xFFFFFF, Tail = 0xFDFCF9, InnerEar = 0xF3B5B0, Nose = 0xE79A9A,
             Body = new(.53f, .46f, .79f), Ear = new(.172f, .250f) },
@@ -74,13 +74,13 @@ internal static class SkytrailCatArt
         // 다리가 길어진 만큼 몸을 들어 발바닥은 그대로 땅에 닿게 한다.
         var upper = Group(root, "다리 위", Vector3.up * legLength);
         Piece(upper, "몸통", round, new Vector3(0, .335f, -.018f), look.Body, look.Coat,
-            look.Tabby ? FurPattern.TabbyBack : FurPattern.Solid, look.Marking);
+            look.Tabby ? FurPattern.TabbyBack : look.Calico ? FurPattern.CalicoBody : FurPattern.Solid, look.Marking);
         Piece(upper, "가슴 털", round, new Vector3(0, .314f, .249f), new Vector3(look.Body.x * .76f, .37f, .33f), look.Chin);
         var neck = new Vector3(0, .46f, .30f);
         headJoint = Group(upper, "머리 관절", neck);
         var face = Group(headJoint, "얼굴", -neck);
         Piece(face, "머리", round, new Vector3(0, .516f, .345f), look.Head, look.Coat,
-            look.Tabby ? FurPattern.TabbyHead : look.Mask, look.Marking);
+            look.Tabby ? FurPattern.TabbyHead : look.Calico ? FurPattern.CalicoHead : look.Mask, look.Marking);
         tongue = Piece(face, "혀", detail, new Vector3(0, .411f, .643f + look.FaceDepth), new Vector3(.074f, .038f, .090f), 0xE57E95u);
         tongue.localRotation = Quaternion.Euler(20, 0, 0);
         tongue.gameObject.SetActive(false);
@@ -105,8 +105,15 @@ internal static class SkytrailCatArt
         }
 
         var tail = Group(upper, "꼬리 관절", new Vector3(0, .342f, -.341f));
+        if (look.BobTail)
+        {
+            // 토끼 꼬리처럼 짧고 동그란 방울 꼬리
+            Piece(tail, "방울 꼬리", detail, new Vector3(0, .050f, -.075f), new Vector3(.175f, .185f, .185f), look.Tail,
+                look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking);
+            return tail;
+        }
         Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
-            look.Tabby ? FurPattern.TabbyTail : FurPattern.Solid, look.Marking);
+            look.Tabby ? FurPattern.TabbyTail : look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking);
         return tail;
     }
 
@@ -137,7 +144,8 @@ internal static class SkytrailCatArt
         }
         else
         {
-            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .132f), look.Ears);
+            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, .132f),
+                side < 0 && look.OtherEar != 0 ? look.OtherEar : look.Ears);
             Piece(ear, "귀 안쪽", pointedEar, new Vector3(0, -.018f, .047f),
                 new Vector3(look.Ear.x * .69f, height * .71f, .055f), look.InnerEar);
         }
@@ -151,6 +159,7 @@ internal static class SkytrailCatArt
         var eye = Group(parent, "눈 관절", surface - normal * .02f);
         eye.localRotation = Quaternion.LookRotation(normal, Vector3.up);
         float size = look.EyeSize;
+        // 첫 조각은 눈을 감아도 남는 외곽이고, 그 뒤 조각은 눈을 감으면 숨는다(SetSquint).
         Piece(eye, "눈 외곽", detail, Vector3.zero,
             new Vector3(.104f * size, .112f * size, .05f), 0x302721u, gloss: .45f);
         Piece(eye, "홍채", detail, new Vector3(-side * .004f, -.001f, .021f),

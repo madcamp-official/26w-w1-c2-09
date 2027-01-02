@@ -55,7 +55,7 @@ export function StartScreen({
 
   const park = mode.id === 'skytrail';
   return (
-    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
+    <GameIntro mode={mode} face={park ? '>o<' : undefined} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
       catImage={park ? findParkCat(parkCat).image : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} backLabel={backLabel} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();

@@ -241,7 +241,13 @@ internal sealed partial class MochiModel
     private void SetSquint(float amount)
     {
         var size = new Vector3(1, Mathf.Lerp(1, .10f, amount), 1);
-        foreach (var eye in eyes) eye.localScale = size;
+        // 눈을 거의 감으면 눈동자를 숨기고 눈 외곽만 선처럼 남긴다.
+        bool open = amount < .6f;
+        foreach (var eye in eyes)
+        {
+            eye.localScale = size;
+            for (int part = 1; part < eye.childCount; part++) eye.GetChild(part).gameObject.SetActive(open);
+        }
     }
 
     private static void TurnJoint(Transform joint, Vector3 angles, float weight) =>

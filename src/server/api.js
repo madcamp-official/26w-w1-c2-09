@@ -179,7 +179,7 @@ export async function createApi() {
 
   api.get('/api/rankings', async (req, res) => {
     const mode = findRankingMode(req.query.mode ?? 'classic');
-    const roleBoard = mode?.hasCatPlayer && !mode.targetPetMs;
+    const roleBoard = mode?.hasCatPlayer;
     const division = roleBoard ? req.query.division ?? 'sitter' : 'all';
     if (!mode || (roleBoard && division !== 'sitter' && division !== 'cat')
         || (req.query.catId != null && req.query.catId !== '1')) {
