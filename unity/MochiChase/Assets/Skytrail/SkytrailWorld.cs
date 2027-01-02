@@ -214,7 +214,7 @@ internal sealed class SkytrailWorld
             var disc = Part(target, "과녁 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.04f, .046f, 1.04f), 0x354D53u);
             disc.localRotation = Quaternion.Euler(90, 0, 0);
             disc.gameObject.layer = ObstacleLayer;
-            disc.gameObject.AddComponent<MeshCollider>().sharedMesh = disc.GetComponent<MeshFilter>().sharedMesh;
+            BlockRound(disc);
             for (int ring = 0; ring < diameters.Length; ring++)
             {
                 var surface = Part(target, "과녁 원", PrimitiveType.Cylinder, Vector3.forward * (.051f + ring * .004f),
