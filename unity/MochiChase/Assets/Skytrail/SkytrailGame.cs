@@ -36,7 +36,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private bool waterContact, thornContact;
     private float elapsed;
     private bool touchJump;
-    private bool cameraDrag;
+    private bool cameraDrag, backpedaling;
     private Vector3 lastPointer;
     private int checkpoint;
     private int puzzleProgress;
@@ -291,11 +291,17 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
-        var direction = Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
+        backpedaling = z < 0;
+        var direction = backpedaling ? Vector2.down : Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
         if (direction.sqrMagnitude > .015f)
         {
             clickDestination = null;
-            direction = SteerFromCamera(direction);
+            if (backpedaling)
+            {
+                steeringInput = Vector2.zero;
+                cameraYawVelocity = 0;
+            }
+            else direction = SteerFromCamera(direction);
         }
         else
         {
@@ -347,7 +353,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
         airTime = motor.isGrounded ? .10f : Mathf.Max(0, airTime - dt);
         jumpBuffer = jump ? .13f : Mathf.Max(0, jumpBuffer - dt);
         var heading = Quaternion.Euler(0, yaw, 0) * new Vector3(direction.x, 0, direction.y);
-        var horizontal = Vector3.MoveTowards(new Vector3(velocity.x, 0, velocity.z),
+        var horizontal = new Vector3(velocity.x, 0, velocity.z);
+        if (backpedaling) horizontal = heading * Mathf.Max(0, Vector3.Dot(horizontal, heading));
+        horizontal = Vector3.MoveTowards(horizontal,
             heading * (sprint ? Speed * 1.31f : Speed), (motor.isGrounded ? 48f : 30f) * dt);
         float vertical = motor.isGrounded && velocity.y < 0 ? -2f : velocity.y;
         if (jumpBuffer > 0 && airTime > 0)
@@ -360,11 +368,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var contact = motor.Move(velocity * dt);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
-        if (heading.sqrMagnitude > .015f)
+        if (!backpedaling && heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
 
-        stride += dt * (horizontal.magnitude * 3.25f + 2);
+        stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
         mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
         AnimateRelics(dt);
@@ -595,7 +603,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         airTime = jumpBuffer = 0;
         waterContact = thornContact = false;
         clickDestination = null;
-        touchJump = cameraDrag = false;
+        touchJump = cameraDrag = backpedaling = false;
         lastPlate = -1;
         NearPuzzle = false;
         yaw = steeringYaw = cameraYawVelocity = manualViewUntil = 0;
@@ -638,7 +646,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         if (!rangeActive && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
-            && !cameraDrag && Time.unscaledTime >= manualViewUntil && dt > 0)
+            && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
             yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
                 ref cameraYawVelocity, .23f, 520f, dt), 360f);
@@ -703,7 +711,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         stick = steeringInput = Vector2.zero;
         jumpBuffer = 0;
         clickDestination = null;
-        touchJump = cameraDrag = false;
+        touchJump = cameraDrag = backpedaling = false;
     }
 
     [Preserve]
