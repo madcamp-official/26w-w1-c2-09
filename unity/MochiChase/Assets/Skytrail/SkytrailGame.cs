@@ -310,7 +310,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
             steeringInput = Vector2.zero;
             if (!TouchControls)
             {
-                if (Input.GetMouseButtonDown(0)) ReadClickDestination();
+#if !UNITY_WEBGL || UNITY_EDITOR
+                if (Input.GetMouseButtonDown(0)) ReadClickDestination(Input.mousePosition);
+#endif
                 if (clickDestination is Vector3 target)
                 {
                     var offset = target - motor.transform.position;
@@ -639,9 +641,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
-    private void ReadClickDestination()
+    private void ReadClickDestination(Vector2 pointer)
     {
-        var pointer = Input.mousePosition;
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
         if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
         if (Nearby != -1 && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
@@ -745,6 +746,16 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         var parts = value.Split(' ');
         if (parts.Length == 2 && Parse(parts[0], out float x) && Parse(parts[1], out float y)) Orbit(x, y);
+    }
+
+    [Preserve]
+    public void MoveToBrowserPoint(string value)
+    {
+        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || TouchControls) return;
+        var parts = value.Split(' ');
+        if (parts.Length != 2 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)
+            || x < 0 || x > 1 || y < 0 || y > 1) return;
+        ReadClickDestination(new Vector2(x * Screen.width, y * Screen.height));
     }
 
     [Preserve]
