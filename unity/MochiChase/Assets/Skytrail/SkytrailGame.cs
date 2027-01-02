@@ -22,6 +22,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private SkytrailRoute route;
     private CharacterController motor;
     private MochiModel mochi;
+    private SkytrailFlowers flowers;
     private Camera view;
     private Transform shadow;
     private Vector3 velocity;
@@ -114,6 +115,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.minMoveDistance = 0;
         mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
+        flowers = new SkytrailFlowers(transform, cat);
         shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
             new Vector3(.6f, .015f, .88f), 0x526957);
 
@@ -392,7 +394,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
-        mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
+        if (flowers.Advance(CatPosition, view, dt)) Announce("꽃향기가 좋아요 ♥");
+        mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0, flowers.Nearby);
         AnimateRelics(dt);
         CheckRoute(dt);
     }
@@ -633,6 +636,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void Teleport()
     {
+        flowers.Clear();
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(spawn + Vector3.up * .05f, Quaternion.identity);
         motor.enabled = true;
