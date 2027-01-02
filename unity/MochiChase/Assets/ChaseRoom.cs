@@ -206,6 +206,13 @@ internal static class ChaseRoom
         return part;
     }
 
+    // 둥근 받침은 기본 캡슐 모양 대신 보이는 모양 그대로 막는다.
+    internal static Transform BlockRound(Transform part)
+    {
+        part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;
+        return part;
+    }
+
     internal static void Paint(MeshRenderer renderer, uint rgb)
     {
         if (!prototypeMaterial) prototypeMaterial = new Material(Resources.Load<Shader>("MochiPrototype"));

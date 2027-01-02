@@ -1,0 +1,51 @@
+.guide-sheet { display: grid; gap: 20px; word-break: keep-all; }
+.guide-column { display: grid; align-content: start; gap: 18px; min-width: 0; }
+.guide-sheet h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 9px; font-size: 17px; font-weight: 900; letter-spacing: -.04em; }
+.guide-sheet h3 span { color: var(--accent); font-size: 13px; }
+.guide-line { margin: 0; font-family: Jua, 'Apple SD Gothic Neo', sans-serif; font-size: 20px; line-height: 1.35; }
+
+.guide-score { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.guide-score:has(> :nth-child(1):last-child) { grid-template-columns: 1fr; }
+.guide-score:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
+.guide-score li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 9px 5px 10px; border: 2px solid #35271f; border-radius: 10px; background: #fff3c4; text-align: center; }
+.guide-score .guide-bad { background: #fbdcd0; }
+.guide-art { width: 46px; height: 46px; object-fit: contain; }
+.guide-art--text { display: grid; place-items: center; font-size: 36px; line-height: 1; }
+.guide-score strong { color: #ffc933; font-family: Jua, 'Apple SD Gothic Neo', sans-serif; font-size: 29px; font-weight: 400; line-height: 1.1; -webkit-text-stroke: 5px #35271f; paint-order: stroke fill; }
+.guide-score .guide-bad strong { color: #ff7d5c; }
+.guide-score li > span:last-child { font-size: 12.5px; font-weight: 750; line-height: 1.3; }
+
+.guide-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; margin: 0; padding: 0; list-style: none; }
+.guide-controls li { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 750; }
+.guide-keys { display: flex; align-items: flex-end; gap: 5px; }
+.guide-cluster { display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; }
+.guide-cluster kbd:first-child { grid-column: 2; }
+.guide-cluster kbd:nth-child(2) { grid-column: 1; }
+.guide-sheet kbd { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border: 2px solid #35271f; border-bottom-width: 4px; border-radius: 7px; background: #fff; font: 800 14px/1 inherit; font-family: inherit; }
+.guide-cluster kbd { padding: 0; }
+.guide-gesture { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 2px solid #35271f; border-radius: 99px; background: #fff; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+
+.guide-notes { display: grid; gap: 10px; margin: 0; font-size: 14.5px; line-height: 1.5; }
+.guide-notes dt { font-weight: 900; }
+.guide-notes dd { margin: 1px 0 0; color: #5b4b40; }
+.guide-end { padding: 13px 14px; border: 2px dashed #d9a33c; border-radius: 12px; background: #fffaeb; }
+
+/* 내용이 길면 안쪽만 스크롤하고 버튼은 아래에 그대로 둔다. */
+.dialog.dialog-mode[open] { display: flex; }
+.dialog.dialog-mode .dialog-body { display: flex; flex-direction: column; width: 100%; min-height: 0; padding: 22px 0 16px; }
+.dialog.dialog-mode h2 { margin: 0 62px 12px 22px; }
+.dialog.dialog-mode .guide-scroll { min-height: 0; padding: 2px 22px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.dialog.dialog-mode .dialog-description { margin: 16px 0 0; }
+.dialog.dialog-mode .mode-guide-confirm { flex: none; width: calc(100% - 44px); margin: 12px 22px 0; }
+
+/* 노트북: 책을 펼친 것처럼 두 쪽으로 나눈다. */
+@media (min-width: 800px) {
+  .dialog.dialog-mode { width: min(940px, 100% - 48px); max-height: min(92dvh, 820px); }
+  .dialog.dialog-mode .dialog-body { padding: 26px 8px 22px; }
+  .dialog.dialog-mode h2 { font-size: 28px; }
+  .guide-sheet--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
+  .guide-sheet--wide .mode-guide-cover { aspect-ratio: 3.9; }
+  .guide-sheet--wide .guide-notes { font-size: 15.5px; gap: 13px; }
+  .guide-sheet--wide .guide-column + .guide-column { padding-left: 30px; border-left: 1px solid var(--line); }
+  .dialog.dialog-mode .mode-guide-confirm { width: 320px; margin-inline: auto; }
+}

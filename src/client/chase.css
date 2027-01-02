@@ -126,9 +126,6 @@
   font-weight: 700;
 }
 
-.dialog-village-guide .dialog-description { margin-block: 1rem 0; }
-.dialog-village-guide .mode-guide-confirm { position: static; }
-
 @media (max-width: 380px) {
   .skytrail-toolbar { gap: .25rem; padding-inline: .375rem; }
   .skytrail-toolbar .game-display-icon:not(.skytrail-labeled-icon) { width: 38px; }
