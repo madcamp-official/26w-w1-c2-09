@@ -6,7 +6,15 @@ export function requestGameFullscreen() {
   return document.documentElement.requestFullscreen?.().catch(() => {}) ?? Promise.resolve();
 }
 
-export function exitGameFullscreen() {
+// 시작 화면도 전체화면으로 보이는 경우에는 게임에서 나가거나 시작에 실패해도 전체화면을 그대로 둔다.
+let stayFullscreen = false;
+export function keepFullscreenOutsideGames(keep) {
+  stayFullscreen = keep;
+}
+
+// leaving은 게임 화면을 떠나는 경우다. Esc나 축소 버튼으로 줄이는 경우는 언제나 빠져나온다.
+export function exitGameFullscreen(leaving = false) {
+  if (leaving && stayFullscreen) return;
   if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
 }
 
@@ -97,7 +105,7 @@ export function useGameDisplay(active, onPause, onResume) {
       document.removeEventListener('fullscreenchange', fullscreenChanged);
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('message', message);
-      exitGameFullscreen();
+      exitGameFullscreen(true);
     };
   }, [active]);
 

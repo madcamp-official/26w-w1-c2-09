@@ -6,7 +6,7 @@ import { ChuruCatch } from './ChuruCatch.jsx';
 import { WaterDodge } from './WaterDodge.jsx';
 import { ArcadeGame } from './ArcadeGame.jsx';
 import { MochiChase } from './MochiChase.jsx';
-import { exitGameFullscreen, GameDisplay, requestGameFullscreen, useGameDisplay } from './GameDisplay.jsx';
+import { exitGameFullscreen, GameDisplay, keepFullscreenOutsideGames, requestGameFullscreen, useGameDisplay } from './GameDisplay.jsx';
 import { findBackground, loadBackground, saveBackground } from './backgrounds.js';
 import { StartScreen } from './StartScreen.jsx';
 import { Party, PartyArena } from './Party.jsx';
@@ -50,6 +50,8 @@ const MUSIC_KEY = 'sseudam.music';
 // 쓰담쓰담 마을을 메인으로 쓴다. 사이트를 열면 마을 시작 화면이 나오고, 위쪽 메뉴와 게임 목록은 보이지 않는다.
 // VITE_VILLAGE_HOME=0을 두면 예전처럼 게임 목록에서 시작한다.
 const VILLAGE_HOME = import.meta.env.VITE_VILLAGE_HOME !== '0';
+// 마을에서 시작할 때는 시작 화면도 주소창 없이 전체화면으로 보여 준다.
+keepFullscreenOutsideGames(VILLAGE_HOME);
 
 function MusicToggle({ on, onToggle, floating = false }) {
   const label = on ? '배경 음악 끄기' : '배경 음악 켜기';
@@ -248,7 +250,7 @@ export function App() {
       setScreen('skytrail');
       window.scrollTo({ top: 0 });
     } catch (error) {
-      void fullscreen.then(exitGameFullscreen);
+      void fullscreen.then(() => exitGameFullscreen(true));
       setStartError(error.message);
     } finally {
       startingRef.current = false;
@@ -273,7 +275,7 @@ export function App() {
       setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore, ...settings });
       setScreen('play');
     } catch (error) {
-      if (!run) void fullscreen.then(exitGameFullscreen);
+      if (!run) void fullscreen.then(() => exitGameFullscreen(true));
       setStartError(error.message);
     } finally {
       startingRef.current = false;
@@ -335,6 +337,20 @@ export function App() {
 
   const Game = run?.mode.arcade ? ArcadeGame : { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
   const showingStart = playing && !run;
+  // 브라우저는 사용자가 누르기 전에는 전체화면을 허락하지 않으므로, 시작 화면에서 처음 누르거나 키를 칠 때 바꾼다.
+  useEffect(() => {
+    if (!VILLAGE_HOME || !showingStart) return;
+    function enter(event) {
+      if (document.fullscreenElement || event.key === 'Escape') return;
+      void requestGameFullscreen();
+    }
+    window.addEventListener('pointerdown', enter, true);
+    window.addEventListener('keydown', enter, true);
+    return () => {
+      window.removeEventListener('pointerdown', enter, true);
+      window.removeEventListener('keydown', enter, true);
+    };
+  }, [showingStart]);
   const introMode = introId && findSoloMode(introId);
   const pageClass = (showingStart || party) ? 'page page--arcade' : (playing || unityMode) ? 'page page--game' : 'page';
   return (
