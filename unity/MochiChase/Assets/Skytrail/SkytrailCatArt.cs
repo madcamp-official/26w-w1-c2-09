@@ -100,9 +100,10 @@ internal static class SkytrailCatArt
         }
 
         // 등선이 꼬리로 이어지게 엉덩이 위쪽, 몸통 안에서 시작한다.
-        var tail = Group(upper, "꼬리 관절", new Vector3(0, .335f + look.Body.y * .08f, -.018f - look.Body.z * .34f));
-        Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
+        var tail = Group(upper, "꼬리 관절", new Vector3(0, .335f + look.Body.y * .06f, -.018f - look.Body.z * .34f));
+        var curve = Piece(tail, "굽은 꼬리", look.LongHair ? plume : curledTail, Vector3.zero, look.TailSize, look.Tail,
             look.Tabby ? FurPattern.TabbyTail : look.Calico ? FurPattern.CalicoTail : FurPattern.Solid, look.Marking, root: look.Coat);
+        Settle(curve, new Vector3(0, .335f, -.018f) - tail.localPosition, look.Body * .5f, .36f);
         return tail;
     }
 
@@ -134,9 +135,11 @@ internal static class SkytrailCatArt
         else
         {
             // 삼색냥이는 귀가 얼룩 위에 놓여서 몸 털색으로 번지게 하지 않는다.
-            Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, look.Ear.x),
+            var shell = Piece(ear, "귓바퀴", pointedEar, Vector3.zero, new Vector3(look.Ear.x, height, look.Ear.x),
                 side < 0 && look.OtherEar != 0 ? look.OtherEar : look.Ears,
                 FurPattern.InnerEar, look.InnerEar, root: look.Calico ? null : look.Coat);
+            var headCentre = Quaternion.Inverse(ear.localRotation) * (new Vector3(0, .516f, .345f) - ear.localPosition);
+            Settle(shell, headCentre, Vector3.one * (look.Head.y * .5f), .62f);
         }
 
         float depth = look.FaceDepth;
@@ -230,6 +233,20 @@ internal static class SkytrailCatArt
         return piece.transform;
     }
 
+    // 뿌리의 음영을 붙어 있는 몸 곡면과 맞춰 꽂힌 자국이 보이지 않게 한다.
+    // centre와 half는 조각의 부모 기준으로 잰 몸 타원체이고, reach는 음영이 제 모양으로 돌아오는 길이다.
+    private static void Settle(Transform piece, Vector3 centre, Vector3 half, float reach)
+    {
+        var size = piece.localScale;
+        var renderer = piece.GetComponent<MeshRenderer>();
+        var appearance = new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(appearance);
+        appearance.SetVector("_RootCentre", new Vector4(centre.x / size.x, centre.y / size.y, centre.z / size.z, reach));
+        appearance.SetVector("_RootCurve", new Vector4(size.x * size.x / (half.x * half.x),
+            size.y * size.y / (half.y * half.y), size.z * size.z / (half.z * half.z), 0));
+        renderer.SetPropertyBlock(appearance);
+    }
+
     private static Color32 Colour(uint color) => new((byte)(color >> 16), (byte)(color >> 8), (byte)color, 255);
 
     // 얼굴 기준 (x, y) 자리에서 머리 타원체 앞면의 점과 바깥을 향하는 방향. 머리는 "머리" 조각과 같은 크기다.
@@ -280,14 +297,17 @@ internal static class SkytrailCatArt
         // 한 바퀴의 시작을 뒤통수 쪽에 두어 앞면 가운데가 uv 0이 되게 한다.
         float across = -Mathf.Cos(angle);
         float side = Mathf.Sin(angle);
-        float depth = across < 0 ? across * .62f : -across * .36f;
+        // 뿌리로 갈수록 뒤가 두툼해져 칼날처럼 서지 않고 머리로 완만하게 내려앉는다.
+        float foot = (1 - height) * (1 - height);
+        float depth = across < 0 ? across * (.66f + .42f * foot) : -across * .40f;
         return new Vector3(side * width, height - .5f, depth * width + curl);
     }
 
     private static Vector3 TailPoint(float angle, float length)
     {
-        float radius = .043f + .012f * (1 - length) + .026f * Mathf.Exp(-length * 7);
-        return TailSurface(angle, length, radius * RoundTip(length, .07f));
+        // 엉덩이에서 넓게 퍼져 나와 끝으로 갈수록 고르게 가늘어진다.
+        float radius = Mathf.Lerp(.058f, .036f, length) + .030f * Mathf.Exp(-length * length * 20);
+        return TailSurface(angle, length, radius * RoundTip(length, .13f));
     }
 
     private static Vector3 PlumePoint(float angle, float length)
@@ -319,8 +339,8 @@ internal static class SkytrailCatArt
 
     private static Vector3 TailHeading(float length)
     {
-        float rise = Mathf.Lerp(14, 74, Mathf.SmoothStep(0, 1, length / .54f))
-            - 62 * Mathf.SmoothStep(0, 1, (length - .55f) / .45f);
+        float rise = Mathf.Lerp(16, 68, Mathf.SmoothStep(0, 1, length / .62f))
+            - 52 * Mathf.SmoothStep(0, 1, (length - .48f) / .52f);
         return new Vector3(0, Mathf.Sin(rise * Mathf.Deg2Rad), -Mathf.Cos(rise * Mathf.Deg2Rad));
     }
 

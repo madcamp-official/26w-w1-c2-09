@@ -8,6 +8,8 @@ Shader "Sseudam/SkytrailFur"
         _Gloss ("Gloss", Float) = 0
         _Root ("Root color", Color) = (1, 1, 1, 1)
         _RootBlend ("Root blend", Float) = 0
+        _RootCentre ("Root body centre and reach", Vector) = (0, 0, 0, 0)
+        _RootCurve ("Root body curvature", Vector) = (1, 1, 1, 0)
         _Bend ("Tail bend in radians", Float) = 0
     }
     SubShader
@@ -25,6 +27,7 @@ Shader "Sseudam/SkytrailFur"
             fixed4 _Color, _Accent, _Root;
             half _Pattern, _Gloss, _RootBlend;
             float _Bend;
+            float4 _RootCentre, _RootCurve;
 
             struct Vertex
             {
@@ -46,8 +49,14 @@ Shader "Sseudam/SkytrailFur"
             Pixel vert(Vertex input)
             {
                 Pixel output;
+                if (_RootCentre.w > 0)
+                {
+                    // 뿌리에서는 붙어 있는 몸 타원체의 방향을 쓰고 끝으로 가며 제 방향으로 돌아온다.
+                    float3 body = normalize(_RootCurve.xyz * (input.position.xyz - _RootCentre.xyz));
+                    input.normal = lerp(body, normalize(input.normal), smoothstep(_RootCentre.w * .35, _RootCentre.w, input.uv.y));
+                }
                 // 꼬리는 뿌리를 두고 끝으로 갈수록 더 돌려 채찍처럼 휘게 한다.
-                float turn = _Bend * input.uv.y, s = sin(turn), c = cos(turn);
+                float turn = _Bend * input.uv.y * (.35 + .65 * input.uv.y), s = sin(turn), c = cos(turn);
                 input.position.xz = float2(c * input.position.x + s * input.position.z, c * input.position.z - s * input.position.x);
                 input.normal.xz = float2(c * input.normal.x + s * input.normal.z, c * input.normal.z - s * input.normal.x);
                 output.position = UnityObjectToClipPos(input.position);
@@ -92,7 +101,7 @@ Shader "Sseudam/SkytrailFur"
 
                 else if (_Pattern == 9)
                     // 귓바퀴 앞면 안쪽만 살색이고 테두리로 갈수록 털색이 된다.
-                    marked = smoothstep(.37, .23, input.along.x) * smoothstep(.93, .66, input.along.y);
+                    marked = smoothstep(.42, .14, input.along.x) * smoothstep(.95, .62, input.along.y) * smoothstep(.30, .62, input.along.y);
 
                 half3 fur = lerp(_Root.rgb, _Color.rgb, max(1 - _RootBlend, smoothstep(.10, .52, input.along.y)));
                 half3 coat = lerp(fur, _Accent.rgb, marked);
