@@ -152,11 +152,13 @@ public sealed partial class SkytrailGame
         AutoStartClimb(position);
     }
 
-    // 구름길은 첫 발판 앞에 오면 따로 수락하지 않아도 시작한다. 그 자리를 벗어났다가 다시 와야 또 시작한다.
+    // 구름길은 첫 발판 앞 입장 게이트에 바짝 붙으면 따로 수락하지 않아도 시작한다. 그 자리를 벗어났다가 다시 와야 또 시작한다.
+    // 광장 캣휠·캣타워 곁을 지나다 잘못 시작되지 않게 게이트 폭(좌우 1.6m)과 바로 앞 1m쯤만 본다.
     private bool climbArmed = true;
     private void AutoStartClimb(Vector3 position)
     {
-        bool atStart = !summitActive && Within(position, SkytrailWorld.ClimbStart, 2f);
+        var gate = position - SkytrailWorld.ClimbStart;
+        bool atStart = !summitActive && Mathf.Abs(gate.y) < 1.25f && Mathf.Abs(gate.x) <= 1.6f && gate.z >= -1.2f && gate.z <= 1f;
         if (!atStart)
         {
             climbArmed = true;

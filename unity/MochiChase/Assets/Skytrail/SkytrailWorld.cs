@@ -34,44 +34,44 @@ internal sealed class SkytrailWorld
     internal static readonly Vector3 Shop = new(-2.6f, 0, -.75f);
     internal static readonly Region[] Regions = {
         new("고양이 광장", Vector3.zero, 0xE6B577u),
-        new("물방울 마당", new Vector3(21.6f, 0, 5.1f), 0x82C9B9u,
+        new("물방울 마당", new Vector3(17.6f, 0, 4.2f), 0x82C9B9u,
             "물 피하기 도전", "water", "woods", "물방울을 피해 마른 시간을 쌓으세요.", 110),
-        new("고양이 카페", new Vector3(17f, 0, 22f), 0xF2A576u,
+        new("고양이 카페", new Vector3(10f, 0, 20f), 0xF2A576u,
             "미니게임 오락실", "arcade", "cafe", "11가지 미니게임 중 하나를 골라 목표 점수를 채워요.", 100),
-        new("낮잠방", new Vector3(-23f, 0, 24f), 0xB9A9E2u,
+        new("낮잠방", new Vector3(-19f, 0, 22f), 0xB9A9E2u,
             "졸린 모찌 쓰다듬기", "pet", "moonroom", "고양이가 돌아보기 전에 손을 떼며 점수를 모으세요.", 32),
-        new("간식 마당", new Vector3(-21.6f, 0, 5.1f), 0xB1D081u,
+        new("간식 마당", new Vector3(-17.6f, 0, 4.2f), 0xB1D081u,
             "모찌 간식 배달", "treat", "woods", "빠르게 떨어지는 츄르와 물고기를 받아요.", 70),
-        new("장난감 놀이터", new Vector3(0, 0, -23f), 0xF3CB79u,
+        new("장난감 놀이터", new Vector3(0, 0, -18.8f), 0xF3CB79u,
             "다트 던지기", "range", "", "시점을 돌려 조준하고 다트를 던져 과녁 세 개를 모두 맞혀요.", 3),
         new("구름길 입구", new Vector3(2.1f, 9, 57.55f), 0xFFF1A4u,
             "모찌의 구름길", "summit", "", "발판을 올라 간식 6개와 체크 도장 3개를 모아 결승에 닿아요.", 1),
         new("바람마루 정상", SkytrailTerrain.Peak, 0xFFAE75u,
             "정상의 간식 배달", "treat-fast", "woods", "바람에 실려 빠르게 떨어지는 간식을 받아요.", 150),
         // 넓힌 땅의 미니게임 안내소. mode가 arcade-게임id면 웹 미니게임으로 퀘스트를 한다.
-        new("햇살 모래언덕", new Vector3(-44, 0, -20), 0xF2C66Du,
+        new("햇살 모래언덕", new Vector3(-35.9f, 0, -16.3f), 0xF2C66Du,
             "레이저 잡기", "arcade-laser", "sunroom", "고양이를 달려 보내 레이저 점에 닿으면 잡아요.", 30),
-        new("선인장 길", new Vector3(-66, 0, -20), 0x7FB069u,
+        new("선인장 길", new Vector3(-53.9f, 0, -16.3f), 0x7FB069u,
             "점프냥", "arcade-jump", "woods", "오이를 점프로 넘고 생선을 먹어요.", 60),
-        new("모래바람 협곡", new Vector3(-66, 0, 2), 0xD9A066u,
+        new("모래바람 협곡", new Vector3(-53.9f, 0, 1.6f), 0xD9A066u,
             "오이 피하기", "arcade-lanes", "woods", "갈수록 빨라지는 오이를 세 줄 사이로 피해요.", 75),
-        new("꽃잎 들판", new Vector3(-66, 0, 30), 0xF29EC4u,
+        new("꽃잎 들판", new Vector3(-53.9f, 0, 24.5f), 0xF29EC4u,
             "색깔 냥", "arcade-colors", "sunroom", "글자 뜻이 아니라 글자 색을 골라요.", 75),
-        new("나비 정원", new Vector3(-50, 0, 44), 0xC3A5F0u,
+        new("나비 정원", new Vector3(-40.8f, 0, 35.9f), 0xC3A5F0u,
             "고양이 짝 맞추기", "arcade-memory", "sunroom", "같은 고양이 카드 두 장을 찾아요.", 45),
-        new("도토리 숲", new Vector3(-22, 0, -42), 0xC98B4Eu,
+        new("도토리 숲", new Vector3(-18f, 0, -34.3f), 0xC98B4Eu,
             "쥐 잡기", "arcade-mice", "woods", "구멍에서 나온 쥐를 잡고 호랑이는 피해요.", 90),
-        new("단풍 창고", new Vector3(22, 0, -42), 0xE0733Cu,
+        new("단풍 창고", new Vector3(18f, 0, -34.3f), 0xE0733Cu,
             "나무 탑 쌓기", "arcade-stack", "cafe", "움직이는 나무 토막을 떨어뜨려 탑을 쌓아요.", 60),
-        new("돌담 마을", new Vector3(48, 0, -32), 0x9AA39Au,
+        new("돌담 마을", new Vector3(39.2f, 0, -26.1f), 0x9AA39Au,
             "상자 속 고양이", "arcade-shell", "cafe", "섞인 상자 중 고양이가 숨은 상자를 골라요.", 40),
-        new("바위 동굴", new Vector3(68, 0, -26), 0x7E8A99u,
+        new("바위 동굴", new Vector3(55.5f, 0, -21.2f), 0x7E8A99u,
             "쥐 세기", "arcade-counting", "moonroom", "잠깐 보인 쥐가 몇 마리인지 맞혀요.", 40),
         // 퀘스트 없이 쉬어 가는 곳. 방문·완료 기록이 지역 순서로 저장되므로 자리를 지우지 않는다.
-        new("바람개비 언덕", new Vector3(84, 0, -4), 0x8FD1C7u),
-        new("호수 섬", new Vector3(60, 0, 16), 0x5FB8D9u,
+        new("바람개비 언덕", new Vector3(68.6f, 0, -3.3f), 0x8FD1C7u),
+        new("호수 섬", new Vector3(48, 0, 12), 0x5FB8D9u,
             "생선 낚시", "arcade-fishing", "woods", "바늘이 초록 칸에 왔을 때 낚아채요.", 80),
-        new("얼음 호숫가", new Vector3(84, 0, 26), 0xA8D8F0u,
+        new("얼음 호숫가", new Vector3(68.6f, 0, 24f), 0xA8D8F0u,
             "냥냥 따라하기", "arcade-simon", "moonroom", "반짝인 발바닥 순서를 따라 눌러요.", 40),
         // 리스폰 장소 왼쪽. 거실 술래잡기 60초 라운드를 마을 퀘스트로 한다.
         new("광장 술래잡기터", Shop, 0xE9A26Bu,
@@ -79,15 +79,15 @@ internal sealed class SkytrailWorld
     };
     internal const int ChaseId = 20;
 
-    private static readonly Vector3 WestCrossing = new(-16, 0, 32);
-    private static readonly Vector3 EastCrossing = new(8, 0, 32);
-    private static readonly Vector3 PeakApproach = new(0, 0, 40);
+    private static readonly Vector3 WestCrossing = new(-13, 0, 26);
+    private static readonly Vector3 EastCrossing = new(6.5f, 0, 26);
+    private static readonly Vector3 PeakApproach = new(0, 0, SkytrailTerrain.Peak.z);
     internal static readonly Vector3[][] Paths = {
         new[] { Regions[0].Centre, Regions[1].Centre, Regions[2].Centre, EastCrossing,
             WestCrossing, Regions[3].Centre, Regions[4].Centre, Regions[0].Centre },
         new[] { Regions[4].Centre, Regions[5].Centre, Regions[1].Centre },
         new[] { Regions[0].Centre, Regions[5].Centre },
-        new[] { EastCrossing, new Vector3(0, 0, 32), PeakApproach, Regions[PeakId].Centre },
+        new[] { EastCrossing, new Vector3(0, 0, 26), PeakApproach, Regions[PeakId].Centre },
         // 서쪽 사막과 꽃밭: 장난감 놀이터 → 도토리 숲 → 햇살 모래언덕 → 선인장 길 → 모래바람 협곡 → 꽃잎 들판 → 나비 정원
         new[] { Regions[5].Centre, Regions[13].Centre, Regions[8].Centre, Regions[9].Centre, Regions[10].Centre, Regions[11].Centre, Regions[12].Centre },
         new[] { Regions[4].Centre, Regions[8].Centre },
@@ -98,16 +98,16 @@ internal sealed class SkytrailWorld
     };
     internal readonly Transform[] Markers = new Transform[Regions.Length];
     internal readonly Transform[] ClearFlags = new Transform[Regions.Length];
-    // 광장 가운데 하나와, 광장에서 약 40m 떨어진 서쪽·동쪽·남쪽 꼭짓점에 하나씩 놓는다.
+    // 광장 가운데 하나와, 광장에서 약 32m 떨어진 서쪽·동쪽·남쪽 꼭짓점에 하나씩 놓는다.
     private static readonly (Vector3 at, string name)[] TowerSpots =
     {
-        (new Vector3(4.15f, 0, 1.30f), "광장 캣타워"), (new Vector3(-42, 0, 4), "서쪽 캣타워"),
-        (new Vector3(34, 0, 4), "동쪽 캣타워"), (new Vector3(-4, 0, -40), "남쪽 캣타워"),
+        (new Vector3(4.15f, 0, 1.30f), "광장 캣타워"), (new Vector3(-35, 0, 3.3f), "서쪽 캣타워"),
+        (new Vector3(27, 0, 3.3f), "동쪽 캣타워"), (new Vector3(-4, 0, -32.7f), "남쪽 캣타워"),
     };
     private static readonly (Vector3 at, string name)[] WheelSpots =
     {
-        (new Vector3(-4.2f, 0, 2.60f), "광장 캣휠"), (new Vector3(-34, 0, 4), "서쪽 캣휠"),
-        (new Vector3(42, 0, 4), "동쪽 캣휠"), (new Vector3(4, 0, -40), "남쪽 캣휠"),
+        (new Vector3(-4.2f, 0, 2.60f), "광장 캣휠"), (new Vector3(-27, 0, 3.3f), "서쪽 캣휠"),
+        (new Vector3(35, 0, 3.3f), "동쪽 캣휠"), (new Vector3(4, 0, -32.7f), "남쪽 캣휠"),
     };
     internal readonly SkytrailCatTower[] CatTowers;
     internal readonly SkytrailCatWheel[] CatWheels;
@@ -131,7 +131,7 @@ internal sealed class SkytrailWorld
         foreach (var path in Paths)
             for (int i = 1; i < path.Length; i++)
                 if (path[i].y == 0) MakeTrail(path[i - 1], path[i]);
-        foreach (var point in new Vector2[] { new(0, -7), new(7.5f, 1.77f), new(-8, 1.89f), new(20.35f, 9.7f) })
+        foreach (var point in new Vector2[] { new(0, -7), new(7.5f, 1.77f), new(-8, 1.89f), new(16.6f, 7.9f) })
             Thorns.Add(SkytrailRoute.MakeThorns(root, new Vector3(point.x, SkytrailTerrain.Height(point.x, point.y), point.y)));
         MakeChaseBooth();
         var entrance = Group(root, "구름길 접수대", ClimbEntrance);
@@ -153,7 +153,7 @@ internal sealed class SkytrailWorld
         Markers[PeakId] = Box(post, "정상 퀘스트 수정", Vector3.up * 1.13f, new Vector3(.48f, .54f, .48f), 0xFFAE75u);
         Markers[PeakId].localRotation = Quaternion.Euler(28, 38, 33);
         ClearFlags[PeakId] = MakeClearFlag(post, Vector3.up * .76f);
-        for (int x = 0; x < 32; x += 4)
+        for (int x = 0; x < SkytrailTerrain.Peak.x; x += 4)
         {
             float top = SkytrailTerrain.Height(x, PeakApproach.z);
             Box(root, "바람마루 산길", new Vector3(x, top + .02f, PeakApproach.z),
@@ -273,8 +273,8 @@ internal sealed class SkytrailWorld
     private static Vector2[] PlantFlowerBeds()
     {
         var beds = new System.Collections.Generic.List<Vector2>();
-        for (int gz = -50; gz <= 44; gz += 9)
-        for (int gx = -84; gx <= 84; gx += 9)
+        for (int gz = -41; gz <= 37; gz += 9)
+        for (int gx = -69; gx <= 69; gx += 9)
         {
             int hash = Mathf.Abs(gx * 73 + gz * 151) % 97;
             if (hash % 3 == 0) continue;

@@ -136,8 +136,8 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         float width = panel.width - 56;
         Label(new Rect(x, panel.y + 17, width, 25), "퀘스트 일지", 15, Amber, true);
         Label(new Rect(x, panel.y + 44, width, 43), "모찌의 구름길", 31, Paper, true);
-        JournalRow(x, panel.y + 103, width, "간식 조각 모으기", "구름길에 흩어진 금빛 씨앗을 줍기", $"{game.SeedCount} / 6", game.SeedCount == 6);
-        JournalRow(x, panel.y + 165, width, "간식 쉼터 발견", "청록 표식에 닿아 돌아올 곳을 기록하기", $"{game.SealCount} / 3", game.SealCount == 3);
+        JournalRow(x, panel.y + 103, width, "간식 조각 모으기", "구름길에 흩어진 노란 생선 과자 줍기", $"{game.SeedCount} / 6", game.SeedCount == 6);
+        JournalRow(x, panel.y + 165, width, "체크 도장 찍기", "민트색 발바닥 도장에 닿아 돌아올 곳을 기록하기", $"{game.SealCount} / 3", game.SealCount == 3);
         JournalRow(x, panel.y + 227, width, "숫자 발판 풀기", "두 번째 쉼터에서 눈금 순서대로 돌을 밟기", $"{game.PuzzleProgress} / 3", game.PuzzleSolved);
         JournalRow(x, panel.y + 289, width, "결승점 도착", "수집을 마치고 끝 발판에 도착하기",
             game.SummitLit ? "완료" : game.SeedCount == 6 && game.SealCount == 3 ? "진행 가능" : "대기 중", game.SummitLit);
