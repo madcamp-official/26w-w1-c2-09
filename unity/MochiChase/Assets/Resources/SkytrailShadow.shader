@@ -26,7 +26,7 @@ Shader "Sseudam/SkytrailShadow"
             // 꼬리는 고양이 셰이더(SkytrailFur)와 똑같이 휜다.
             float4 vert(float4 position : POSITION, float2 uv : TEXCOORD0) : SV_POSITION
             {
-                float turn = _Bend * uv.y, s = sin(turn), c = cos(turn);
+                float turn = _Bend * uv.y * (.35 + .65 * uv.y), s = sin(turn), c = cos(turn);
                 position.xz = float2(c * position.x + s * position.z, c * position.z - s * position.x);
                 return UnityObjectToClipPos(position);
             }

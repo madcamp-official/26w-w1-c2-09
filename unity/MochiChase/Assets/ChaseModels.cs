@@ -160,7 +160,7 @@ internal sealed partial class MochiModel
         tail.localRotation = Quaternion.Euler(resting ? -10 : 0,
             Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 26 : 13), 0);
         // 끝은 뿌리보다 한 박자 늦게 따라온다.
-        BendTail(Mathf.Sin(phase * (pleased ? 1.7f : .47f) - 1.1f) * (pleased ? 44 : 30));
+        BendTail(Mathf.Sin(phase * (pleased ? 1.7f : .47f) - 1.1f) * (pleased ? 52 : 38));
         body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
         if (head) ResetExpressivePose();
