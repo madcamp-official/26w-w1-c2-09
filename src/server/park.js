@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PARK_TALK } from '../game/parkTalk.js';
 
 const MAX_VISITORS = 48;
 const VISITOR_TIMEOUT = 12_000;
@@ -49,7 +50,7 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     const visitor = {
       token: randomUUID(), id: randomUUID(), seen: performance.now(), checkedAt: performance.now(),
       name: account.nickname, playerId: account.id, accountToken,
-      greetings: [], nextGreeting: 0, nextAttack: 0, availableAt: null, inQuest: true, health: 0,
+      greetings: [], nextGreeting: 0, talk: null, nextTalk: 0, nextAttack: 0, availableAt: null, inQuest: true, health: 0,
       position: { x: 0, y: .08, z: -.8, yaw: 0, coat: 0 },
     };
     visitors.set(visitor.token, visitor);
@@ -68,6 +69,17 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     if (now < sender.nextGreeting) return res.status(204).end();
     sender.nextGreeting = now + 1_100;
     deliver(sender, friend, { kind });
+    return res.status(204).end();
+  });
+
+  api.post('/api/park/say', authorize, (req, res) => {
+    const { visitor } = res.locals;
+    const { kind } = req.body ?? {};
+    if (typeof kind !== 'string' || !Object.hasOwn(PARK_TALK, kind)) return res.status(400).json({ message: '보낼 말을 골라 주세요.' });
+    const now = performance.now();
+    if (now < visitor.nextTalk) return res.status(429).json({ message: '조금 천천히 말해 주세요.' });
+    visitor.nextTalk = now + 1_100;
+    visitor.talk = { sayId: randomUUID(), say: PARK_TALK[kind], until: now + 4_000 };
     return res.status(204).end();
   });
 
@@ -123,7 +135,9 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
       games: games.list(visitor.playerId, available),
       greetings: visitor.greetings.map(({ until, ...entry }) => entry),
       wagers: resolveWagers ? await resolveWagers(p?.wagers) : [],
-      players: active.filter((other) => other !== visitor).map(({ id, name, position }) => ({ id, name, ...position })),
+      players: active.filter((other) => other !== visitor).map(({ id, name, position, talk }) => ({
+        id, name, ...position, ...(talk && talk.until > now && { sayId: talk.sayId, say: talk.say }),
+      })),
     });
   });
 

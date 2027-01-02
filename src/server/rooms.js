@@ -5,6 +5,7 @@ import {
   applyChaseInput, chaseMatchWinner, chasePhase, chaseRoundResult, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound,
 } from '../game/partyChase.js';
 import { teamScore } from '../game/partyCoop.js';
+import { applyRaceScore, createRaceRound, leaveRace, racePhase, stepRace } from '../game/partyRace.js';
 import { canEscape, rescueState } from '../game/partyRescue.js';
 import { standoffState, standoffWarning, playStandoffSkill } from '../game/partyStandoff.js';
 import { installPark } from './park.js';
@@ -65,6 +66,17 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     };
   }
 
+  const raceMode = (room) => Boolean(findPartyMode(room.mode).race);
+
+  function matchWinners(room) {
+    if (room.mode === CHASE_VERSUS) {
+      const last = chaseRoundResult(room.round);
+      const winner = room.firstHeat && last.winnerId ? chaseMatchWinner(room.firstHeat, last) : null;
+      return winner ? [winner] : [];
+    }
+    return standoffMatch(room)?.winners ?? room.round.result.winners;
+  }
+
   function coopState(round, now) {
     if (!round?.coop) return null;
     const { aim, pressAt, touching, lives } = round.coop;
@@ -88,7 +100,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const catViewer = round?.players.some(({ role, id }) => role === 'cat' && id === viewer.id);
     const hideHands = catViewer && round.rules.targetPetMs;
     const chase = room.mode === CHASE_VERSUS;
-    const phase = round ? (chase ? chasePhase(round, now) : roundPhase(round, now)) : 'waiting';
+    const phase = round ? (chase ? chasePhase : raceMode(room) ? racePhase : roundPhase)(round, now) : 'waiting';
     const rules = findPartyMode(room.mode);
     return {
       code: room.code, mode: room.mode, character: room.character, background: room.background,
@@ -103,6 +115,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
         chase: { ...chaseSnapshot(round), ready: round.ready.has(viewer.id) },
         chaseMatch: chaseMatchState(room, viewer),
       } : {}),
+      ...(round?.rules.race ? { race: { seed: round.seed } } : {}),
       match: standoffMatch(room), petGoal: round?.petGoal ?? null,
       standoff: standoffState(round, now), rescue: rescueState(round?.rescue, now),
       ...(room.wager ? { wager: { id: room.wager.id, amount: room.wager.amount } } : {}),
@@ -119,7 +132,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
           role: player?.role ?? (rules.hasCatPlayer && member.id === room.hostId ? 'cat'
             : room.mode === 'shared' ? (member.id === room.hostId ? 'guide' : 'press') : 'sitter'),
           score: Math.floor((player?.score ?? 0) + 0.00001),
-          survived: player?.survived ?? true, stopped: player?.stopped ?? '',
+          done: player?.done ?? false, survived: player?.survived ?? true, stopped: player?.stopped ?? '',
           touching: !hideHands && (player?.touching ?? false),
           petMs: !player ? 0 : Math.floor(hideHands && standoffWarning(round, now) ? round.standoff.shownPetMs : player.totalHeldMs),
           hand: !hideHands && hand?.down && now - hand.at < 950 && phase !== 'finished'
@@ -164,9 +177,11 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const players = members.map(({ id }, index) => ({
       id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
     }));
-    room.round = room.mode === CHASE_VERSUS ? createChaseRound(findPartyMode(room.mode), players, now)
-      : createRound(room.mode, players, now);
-    if (room.park) {
+    const rules = findPartyMode(room.mode);
+    room.round = room.mode === CHASE_VERSUS ? createChaseRound(rules, players, now)
+      : rules.race ? createRaceRound(rules, players, now, randomInt(2 ** 32))
+        : createRound(room.mode, players, now);
+    if (room.park && room.mode !== CHASE_VERSUS && !rules.race) {
       room.round.deadline = Infinity;
       if (room.mode === 'shared') room.round.rules = { ...room.round.rules, teamGoal: 180 };
     }
@@ -235,7 +250,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
   function settleParkQuest(room, now) {
     const round = room.round;
     const { reason } = round.result;
-    const winners = standoffMatch(room)?.winners ?? round.result.winners;
+    const winners = matchWinners(room);
     const members = round.players.filter(({ id, stopped }) => {
       const member = room.players.get(id);
       return member && !member.left && stopped !== 'left';
@@ -289,6 +304,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       return;
     }
     const chase = room.mode === CHASE_VERSUS;
+    const race = raceMode(room);
     const gone = room.round.players.filter((state) => {
       const member = room.players.get(state.id);
       return state.stopped !== 'left' && (member.left || (!member.stream && wallTime - member.lastSeen > DISCONNECT_MS));
@@ -299,18 +315,23 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     }
     const now = roundTime(room, wallTime);
     for (const state of gone) {
-      if (chase) state.survived = false;
+      if (chase) Object.assign(state, { survived: false, stopped: 'left' });
+      else if (race) leaveRace(state);
       else stopPlayer(room.round, state, now, 'left');
     }
     if (chase) stepChaseRound(room.round, now);
+    else if (race) stepRace(room.round, now);
     else stepRound(room.round, now);
     if (room.round.result) {
       if (room.park && room.round.rules.targetPetMs && !room.firstHeat
           && room.round.players.every(({ stopped }) => stopped !== 'left')) {
         room.firstHeat = room.round.result;
         beginRound(room, [...room.players.values()], room.firstHeat.sitter, wallTime);
+      } else if (room.park && chase && !room.firstHeat && room.round.result.winner) {
+        room.firstHeat = chaseRoundResult(room.round);
+        beginRound(room, [...room.players.values()], room.firstHeat.sitterId, wallTime);
       } else if (room.park) settleParkQuest(room, wallTime);
-      else if (!chase) persistRanking(room, room.round);
+      else if (room.round.rules.ranked !== false) persistRanking(room, room.round);
       if (room.players.get(room.hostId)?.left) electActiveHost(room);
     }
   }
@@ -493,7 +514,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       } else if (action === 'resume' && room.pausedBy === player.id) resumeRoom(room, now);
     } else if (room.pausedAt != null && action !== 'chase-ready') {
       return fail(res, 409, '경기를 먼저 계속해 주세요.');
-    } else if (action === 'cat-move' && room.mode !== CHASE_VERSUS && roundId === room.roundId && player.stream && room.round) {
+    } else if (action === 'cat-move' && room.mode !== CHASE_VERSUS && !raceMode(room) && roundId === room.roundId && player.stream && room.round) {
       const { x, y } = req.body;
       const actor = room.round.players.find(({ id }) => id === player.id);
       if (!actor?.survived || (room.round.rules.hasCatPlayer && actor.role !== 'cat')
@@ -514,7 +535,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
         && room.round && !room.round.result) {
       tickRoom(room, now);
       if (!room.round.result) readyChasePlayer(room.round, player.id, roundTime(room, now));
-    } else if ((action === 'chase-next' || action === 'chase-replay') && room.mode === CHASE_VERSUS && player.stream) {
+    } else if ((action === 'chase-next' || action === 'chase-replay') && !room.park && room.mode === CHASE_VERSUS && player.stream) {
       if (roundId !== room.roundId) return res.status(204).end();
       if (!room.round?.result?.winner || Boolean(room.firstHeat) !== (action === 'chase-replay')) {
         return fail(res, 409, '지금은 다음 경기를 시작할 수 없어요.');
@@ -562,13 +583,15 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   api.post('/api/rooms/:code/input', roomAuth, (req, res) => {
     const { room, player } = res.locals;
-    const { x, y, z, seq, down, sprint, roundId, pauseVersion = 0 } = req.body ?? {};
+    const { x, y, z, score, seq, down, sprint, roundId, pauseVersion = 0 } = req.body ?? {};
+    const race = raceMode(room);
     const chase = room.mode === CHASE_VERSUS;
     const validPoint = chase ? Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= 1 && Math.abs(z) <= 1 && typeof sprint === 'boolean'
-      : Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+      : race ? Number.isSafeInteger(score) && score >= 0
+        : Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
     if (!validPoint
         || !Number.isSafeInteger(seq) || seq < 0 || typeof down !== 'boolean') {
-      return fail(res, 400, chase ? '이동 입력을 확인해 주세요.' : '손 위치를 확인해 주세요.');
+      return fail(res, 400, chase ? '이동 입력을 확인해 주세요.' : race ? '점수를 확인해 주세요.' : '손 위치를 확인해 주세요.');
     }
     const now = performance.now();
     const round = room.round;
@@ -582,6 +605,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       const state = round.players.find(({ id }) => id === player.id);
       if ((state?.survived || canEscape(round, state)) && !round.result) {
         if (chase) applyChaseInput(state, { x, z, down, sprint }, at);
+        else if (race) applyRaceScore(round, state, score, down, at);
         else applyRoundInput(round, state, { x, y }, down, at);
       }
     }

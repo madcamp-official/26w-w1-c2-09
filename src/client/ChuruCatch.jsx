@@ -16,7 +16,7 @@ const treatImages = [
 const STANDING_FRAME = 1;
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function ChuruCatch({ character, background, mode, onFinish, children, paused = false }) {
+export function ChuruCatch({ character, background, mode, onFinish, onScore, children, paused = false }) {
   const clock = useGameClock(paused);
   const [game] = useState(() => new ChuruGame(mode));
   const [cat] = useState(() => new ChuruCat());
@@ -30,6 +30,8 @@ export function ChuruCatch({ character, background, mode, onFinish, children, pa
   const grab = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
+  const report = useRef(onScore);
+  report.current = onScore;
 
   // 손가락보다 한 박자 늦지 않도록 React 렌더링을 기다리지 않고 바로 옮긴다.
   const placeCat = useCallback(() => {
@@ -58,6 +60,7 @@ export function ChuruCatch({ character, background, mode, onFinish, children, pa
   useLayoutEffect(() => {
     let animationFrame;
     let last = clock.now();
+    let reported = 0;
     const board = scene.current;
 
     function draw() {
@@ -84,6 +87,7 @@ export function ChuruCatch({ character, background, mode, onFinish, children, pa
         ? previous : { frame, angle, destination, pose });
       setState((previous) => previous.bonus === latest.bonus && previous.result === latest.result
         && previous.seconds === latest.seconds ? previous : latest);
+      if (latest.score !== reported) report.current?.(reported = latest.score);
       if (latest.result) finish.current(latest.result);
       else animationFrame = requestAnimationFrame(draw);
     }

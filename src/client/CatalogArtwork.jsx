@@ -147,7 +147,7 @@ const covers = {
 };
 
 export function CatalogArtwork({ modeId }) {
-  const coverId = { [CHASE_VERSUS]: 'chase', 'treat-timed': 'treat', 'water-timed': 'water' }[modeId] ?? modeId;
+  const coverId = { [CHASE_VERSUS]: 'chase', 'treat-timed': 'treat', 'water-timed': 'water', 'treat-versus': 'treat', 'water-versus': 'water' }[modeId] ?? modeId;
   const { color, accent = color, scene, sprites } = covers[coverId] ?? covers.classic;
   return (
     <span className="catalog-artwork" aria-hidden="true" style={{ '--cover-color': color, '--cover-accent': accent }}>
