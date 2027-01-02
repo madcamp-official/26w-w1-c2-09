@@ -42,6 +42,7 @@ internal sealed class SkytrailWallet
     public int discovered = 1;
     public int cleared;
     public int shelter, bestSeconds;
+    public float wheelMeters;
     public SummitRun summit;
     public int[] best = new int[SkytrailWorld.Regions.Length];
 

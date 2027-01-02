@@ -75,6 +75,9 @@
     if (embedded) {
       window.addEventListener('keydown', (event) => {
         if (skytrail && event.code === 'KeyT' && !event.repeat) window.parent.postMessage({ type: 'park-talk-open' }, location.origin);
+        // 숫자 1~9와 0은 말하기 1~10번을 창 없이 바로 보낸다.
+        const digit = skytrail && !event.repeat && /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
+        if (digit) window.parent.postMessage({ type: 'park-talk-key', number: digit === '0' ? 10 : Number(digit) }, location.origin);
         if (event.code !== 'Escape') return;
         event.preventDefault();
         event.stopImmediatePropagation();
