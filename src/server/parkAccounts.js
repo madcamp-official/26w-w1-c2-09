@@ -69,9 +69,16 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
 
     const key = nickname.toLowerCase();
     const token = randomUUID();
-    if (action === 'register') {
-      const duplicate = () => res.status(409).json({ message: '이미 쓰고 있는 닉네임이에요. 다른 닉네임을 골라 주세요.' });
-      if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
+    const mismatch = () => res.status(401).json({
+      message: '닉네임과 확인번호를 다시 확인해 주세요. 처음이면 새 집사 등록을 먼저 눌러 주세요.',
+    });
+    const duplicate = () => res.status(409).json({
+      message: '이미 쓰고 있는 닉네임이에요. 내 닉네임이면 확인번호를 확인하고, 아니면 다른 닉네임을 골라 주세요.',
+    });
+    const [account] = await db.all(`SELECT id, nickname, pin_salt AS salt, pin_hash AS hash
+      FROM park_accounts WHERE nickname_key = ?`, key);
+    // 이미 있는 닉네임으로 등록을 눌러도 확인번호가 맞으면 아래에서 그대로 접속한다.
+    if (action === 'register' && !account) {
       const salt = randomBytes(24).toString('hex');
       const hash = (await pinHash(pin, salt)).toString('hex');
       const legacyId = identifyLegacy(req);
@@ -94,18 +101,16 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
       return res.status(201).json({ id, nickname, token, revision: 0, saveId: null, progress: null });
     }
 
-    const [account] = await db.all(`SELECT id, nickname, pin_salt AS salt, pin_hash AS hash
-      FROM park_accounts WHERE nickname_key = ?`, key);
     if (!account) {
       await pinHash(pin, key);
-      return unavailable(res);
+      return mismatch();
     }
     const attempt = await db.run(`UPDATE park_accounts SET login_tries = CASE WHEN login_until <= ? THEN 1 ELSE login_tries + 1 END,
       login_until = CASE WHEN login_until <= ? THEN ? ELSE login_until END
       WHERE id = ? AND (login_until <= ? OR login_tries < 5)`, now, now, now + cooldown, account.id, now);
     if (!attempt.changes) return limited(res);
     const matches = timingSafeEqual(await pinHash(pin, account.salt), Buffer.from(account.hash, 'hex'));
-    if (!matches || account.nickname !== nickname) return unavailable(res);
+    if (!matches || account.nickname !== nickname) return action === 'register' ? duplicate() : mismatch();
     await db.run('UPDATE park_accounts SET session_id = ?, login_tries = 0, login_until = 0 WHERE id = ?', token, account.id);
     const [snapshot] = await db.all('SELECT revision, save_id AS saveId, progress FROM park_accounts WHERE session_id = ?', token);
     if (!snapshot) return unavailable(res);

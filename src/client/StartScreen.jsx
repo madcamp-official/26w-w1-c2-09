@@ -55,7 +55,7 @@ export function StartScreen({
       cat={park ? parkCat : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
-        onStart(event.nativeEvent.submitter?.value === 'register' ? 'register' : 'login');
+        onStart('login');
       }}>
         {mode.group && <ModePicker mode={mode} onChange={onModeChange} disabled={busy} />}
         {park && <fieldset className="mode-picker park-cat-picker" disabled={busy}>
@@ -78,15 +78,17 @@ export function StartScreen({
           </div>
           {park ? <div className="catalog-field">
             <label htmlFor="park-pin">확인번호 네 자리</label>
-            <input id="park-pin" name="pin" type="password" inputMode="numeric" autoComplete="off"
+            <input id="park-pin" name="pin" type="password" inputMode="numeric" autoComplete="off" placeholder="확인번호 네 자리"
               value={parkPin} onChange={(event) => onParkPinChange(event.target.value.replace(/[^0-9]/g, ''))}
               pattern="[0-9]{4}" minLength={4} maxLength={4} required disabled={busy} />
           </div> : <GamePreferences backgroundId={backgroundId} onBackgroundChange={onBackgroundChange} />}
         </>}
         {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
         <div className="intro-buttons">
-          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : park ? '이어서 접속' : '게임 시작'}</button>
-          {park && <button className="button" value="register" disabled={busy}>새 집사 등록</button>}
+          {/* 위에 있어도 Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
+          {park && <button type="button" className="button" disabled={busy}
+            onClick={(event) => { if (event.currentTarget.form.reportValidity()) onStart('register'); }}>새 집사 등록</button>}
+          <button className="intro-start" disabled={busy}>{busy ? '준비 중…' : '게임 시작'}</button>
         </div>
       </form>}>
       {children}
