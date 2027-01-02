@@ -11,6 +11,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal const int MaxHealth = 100;
     internal const float RecoveryDelay = 10;
     private const int WaterDamage = 20;
+    private const float WaterDamageInterval = 1;
     private const int ThornDamage = 10;
     private const int QuestDamage = 30;
     private const int FruitHealing = 30;
@@ -32,11 +33,11 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
-    private float recoveryTick, recoverySaveTime;
-    private bool waterContact, thornContact;
+    private float recoveryTick, recoverySaveTime, submergedSeconds;
+    private bool thornContact;
     private float elapsed;
     private bool touchJump;
-    private bool cameraDrag;
+    private bool cameraDrag, backpedaling;
     private Vector3 lastPointer;
     private int checkpoint;
     private int puzzleProgress;
@@ -94,6 +95,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         WebGLInput.captureAllKeyboardInput = false;
 #endif
         Application.targetFrameRate = 60;
+        QualitySettings.antiAliasing = 2;
         RenderSettings.fog = true;
         RenderSettings.fogColor = SkytrailRoute.Sky;
         RenderSettings.fogMode = FogMode.Linear;
@@ -109,7 +111,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.skinWidth = .025f;
         motor.stepOffset = .17f;
         motor.minMoveDistance = 0;
-        mochi = new MochiModel(cat);
+        mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
         shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
             new Vector3(.6f, .015f, .88f), 0x526957);
@@ -143,7 +145,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (profile.breed is 1 or 2)
         {
             mochi.Remove();
-            mochi = new MochiModel(motor.transform, profile.breed);
+            mochi = new MochiModel(motor.transform, profile.breed, detailed: true);
         }
         Wallet = saved;
         profileLoaded = true;
@@ -291,18 +293,26 @@ public sealed partial class SkytrailGame : MonoBehaviour
         ReadLook();
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
-        var direction = Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
+        backpedaling = z < 0;
+        var direction = backpedaling ? Vector2.down : Vector2.ClampMagnitude(new Vector2(x, z) + stick, 1);
         if (direction.sqrMagnitude > .015f)
         {
             clickDestination = null;
-            direction = SteerFromCamera(direction);
+            if (backpedaling)
+            {
+                steeringInput = Vector2.zero;
+                cameraYawVelocity = 0;
+            }
+            else direction = SteerFromCamera(direction);
         }
         else
         {
             steeringInput = Vector2.zero;
             if (!TouchControls)
             {
-                if (Input.GetMouseButtonDown(0)) ReadClickDestination();
+#if !UNITY_WEBGL || UNITY_EDITOR
+                if (Input.GetMouseButtonDown(0)) ReadClickDestination(Input.mousePosition);
+#endif
                 if (clickDestination is Vector3 target)
                 {
                     var offset = target - motor.transform.position;
@@ -347,7 +357,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
         airTime = motor.isGrounded ? .10f : Mathf.Max(0, airTime - dt);
         jumpBuffer = jump ? .13f : Mathf.Max(0, jumpBuffer - dt);
         var heading = Quaternion.Euler(0, yaw, 0) * new Vector3(direction.x, 0, direction.y);
-        var horizontal = Vector3.MoveTowards(new Vector3(velocity.x, 0, velocity.z),
+        var horizontal = new Vector3(velocity.x, 0, velocity.z);
+        if (backpedaling) horizontal = heading * Mathf.Max(0, Vector3.Dot(horizontal, heading));
+        horizontal = Vector3.MoveTowards(horizontal,
             heading * (sprint ? Speed * 1.31f : Speed), (motor.isGrounded ? 48f : 30f) * dt);
         float vertical = motor.isGrounded && velocity.y < 0 ? -2f : velocity.y;
         if (jumpBuffer > 0 && airTime > 0)
@@ -357,35 +369,50 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
         vertical = Mathf.Max(-27, vertical - Gravity * dt);
         velocity = horizontal + Vector3.up * vertical;
+        var nextFeet = motor.transform.position + velocity * dt;
+        if (dt > 0 && nextFeet.y < SkytrailTerrain.SeaMaxDepth && SkytrailTerrain.TouchesWater(nextFeet, out bool swimmingAtSea) && swimmingAtSea)
+            velocity.y += (SkytrailTerrain.SeaMaxDepth - nextFeet.y) / dt;
         var contact = motor.Move(velocity * dt);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
-        if (heading.sqrMagnitude > .015f)
+        if (!backpedaling && heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
 
-        stride += dt * (horizontal.magnitude * 3.25f + 2);
+        stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
         mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
         AnimateRelics(dt);
-        CheckRoute();
+        CheckRoute(dt);
     }
 
-    private void CheckRoute()
+    private void CheckRoute(float dt)
     {
         var feet = motor.transform.position;
-        bool inWater = SkytrailTerrain.TouchesWater(feet, out bool atSea);
-        bool fell = feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaReturnDepth);
-        if ((inWater || fell) && !waterContact)
-            HitHazard(WaterDamage, atSea ? "바다에 빠졌어요 · 쉼터로 이동" : fell ? "추락 · 쉼터로 이동" : "물에 닿았어요");
-        waterContact = inWater;
-        if (Health == 0) return;
-        if (fell || inWater && atSea)
+        if (SkytrailTerrain.TouchesWater(feet, out bool atSea))
         {
-            EndRange();
-            Teleport();
-            return;
+            submergedSeconds += dt;
+            if (submergedSeconds >= WaterDamageInterval)
+            {
+                submergedSeconds -= WaterDamageInterval;
+                if (atSea)
+                {
+                    ReturnToShelterAfterDamage("바다에 빠졌어요 · 쉼터로 이동");
+                    return;
+                }
+                HitHazard(WaterDamage, "물에 빠졌어요");
+            }
         }
+        else
+        {
+            submergedSeconds = 0;
+            if (feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaMaxDepth))
+            {
+                ReturnToShelterAfterDamage("추락 · 쉼터로 이동");
+                return;
+            }
+        }
+        if (Health == 0) return;
 
         var centre = feet + Vector3.up * .3f;
         bool onThorns = TouchesThorns(world.Thorns, centre) || summitActive && TouchesThorns(route.Thorns, centre);
@@ -530,12 +557,20 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (Health > 0) Announce($"{message} · 체력 -{damage}");
     }
 
+    private void ReturnToShelterAfterDamage(string message)
+    {
+        HitHazard(WaterDamage, message);
+        if (Health == 0) return;
+        EndRange();
+        Teleport();
+    }
+
     private void AdvanceRecovery(float dt)
     {
         if (Health <= 0 || Health >= MaxHealth) return;
         float blocked = Mathf.Min(Wallet.recoveryDelay, dt);
         Wallet.recoveryDelay -= blocked;
-        recoveryTick += dt - blocked;
+        if (submergedSeconds <= 0) recoveryTick += dt - blocked;
         int ticks = Mathf.FloorToInt(recoveryTick);
         recoveryTick -= ticks;
         Wallet.health = Mathf.Min(Health + ticks * .5f, MaxHealth);
@@ -593,9 +628,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
         velocity = Vector3.zero;
         stick = Vector2.zero;
         airTime = jumpBuffer = 0;
-        waterContact = thornContact = false;
+        submergedSeconds = 0;
+        thornContact = false;
         clickDestination = null;
-        touchJump = cameraDrag = false;
+        touchJump = cameraDrag = backpedaling = false;
         lastPlate = -1;
         NearPuzzle = false;
         yaw = steeringYaw = cameraYawVelocity = manualViewUntil = 0;
@@ -605,9 +641,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
-    private void ReadClickDestination()
+    private void ReadClickDestination(Vector2 pointer)
     {
-        var pointer = Input.mousePosition;
         float scale = Mathf.Min(Screen.width / 588f, Screen.height / 430f, 1.55f);
         if (pointer.y < 76 * scale || pointer.y > Screen.height - 156 * scale) return;
         if (Nearby != -1 && pointer.y >= 82 * scale && pointer.y <= 116 * scale &&
@@ -638,7 +673,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         if (!rangeActive && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
-            && !cameraDrag && Time.unscaledTime >= manualViewUntil && dt > 0)
+            && !cameraDrag && !backpedaling && Time.unscaledTime >= manualViewUntil && dt > 0)
         {
             yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
                 ref cameraYawVelocity, .23f, 520f, dt), 360f);
@@ -703,7 +738,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         stick = steeringInput = Vector2.zero;
         jumpBuffer = 0;
         clickDestination = null;
-        touchJump = cameraDrag = false;
+        touchJump = cameraDrag = backpedaling = false;
     }
 
     [Preserve]
@@ -711,6 +746,16 @@ public sealed partial class SkytrailGame : MonoBehaviour
     {
         var parts = value.Split(' ');
         if (parts.Length == 2 && Parse(parts[0], out float x) && Parse(parts[1], out float y)) Orbit(x, y);
+    }
+
+    [Preserve]
+    public void MoveToBrowserPoint(string value)
+    {
+        if (!profileLoaded || JournalOpen || Cleared || Health == 0 || AdventureBlocksInput || rangeActive || TouchControls) return;
+        var parts = value.Split(' ');
+        if (parts.Length != 2 || !Parse(parts[0], out float x) || !Parse(parts[1], out float y)
+            || x < 0 || x > 1 || y < 0 || y > 1) return;
+        ReadClickDestination(new Vector2(x * Screen.width, y * Screen.height));
     }
 
     [Preserve]

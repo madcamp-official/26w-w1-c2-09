@@ -10,6 +10,7 @@
     #status { position: absolute; top: 45%; width: 100%; text-align: center; font: 17px system-ui; }
     #status[hidden] { display: none; }
     .touch-layout canvas { height: calc(100% - 100px); touch-action: none; }
+    .skytrail-layout canvas { touch-action: none; }
     .touch-layout.target-range canvas { height: 100%; }
     .target-range .touch-controls { display: none; }
     .touch-controls {
@@ -55,6 +56,7 @@
     const receiver = skytrail ? 'Skytrail' : 'Mochi Chase';
     if (skytrail) {
       document.title = '쓰담쓰담 마을';
+      document.body.classList.add('skytrail-layout');
       canvas.setAttribute('aria-label', '쓰담쓰담 마을 3D 게임');
       document.querySelector('.touch-hint').innerHTML = '화면을 밀어<br>시점 바꾸기';
     }
@@ -68,6 +70,7 @@
     let orbitY = 0;
     let releaseTouch = () => {};
     let sitePaused = false;
+    let villageDrag = null;
     if (embedded) {
       window.addEventListener('keydown', (event) => {
         if (event.code !== 'Escape') return;
@@ -93,6 +96,7 @@
       lostFocus = true;
       cancelAnimationFrame(orbitFrame);
       orbitFrame = orbitX = orbitY = 0;
+      villageDrag = null;
       releaseTouch();
       if (!skytrail || sceneReady) instance?.SendMessage(receiver, 'PauseFromBrowser');
     }
@@ -165,12 +169,42 @@
     });
     canvas.addEventListener('pointerdown', (event) => {
       canvas.focus({ preventScroll: true });
-      if (event.button === 2) canvas.setPointerCapture(event.pointerId);
+      if (event.button === 2 || skytrail && event.button === 0) {
+        if (skytrail) {
+          if (villageDrag) return;
+          villageDrag = {
+            id: event.pointerId, x: event.clientX, y: event.clientY, orbiting: event.button === 2,
+          };
+        }
+        canvas.setPointerCapture(event.pointerId);
+      }
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-    if (skytrail) canvas.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'mouse' && (event.buttons & 2)) queueOrbit(event.movementX, -event.movementY);
-    });
+    if (skytrail) {
+      canvas.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== villageDrag?.id) return;
+        const dx = event.clientX - villageDrag.x;
+        const dy = villageDrag.y - event.clientY;
+        if (!villageDrag.orbiting && Math.hypot(dx, dy) < 6) return;
+        villageDrag.orbiting = true;
+        villageDrag.x = event.clientX;
+        villageDrag.y = event.clientY;
+        queueOrbit(dx, dy);
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        canvas.addEventListener(type, (event) => {
+          if (event.pointerId !== villageDrag?.id) return;
+          const { orbiting, x, y } = villageDrag;
+          villageDrag = null;
+          if (!controlsReady || sitePaused || type !== 'pointerup' || orbiting || event.pointerType === 'touch'
+            || Math.hypot(event.clientX - x, event.clientY - y) >= 6) return;
+          const bounds = canvas.getBoundingClientRect();
+          const viewX = (event.clientX - bounds.left) / bounds.width;
+          const viewY = (bounds.bottom - event.clientY) / bounds.height;
+          instance.SendMessage(receiver, 'MoveToBrowserPoint', `${viewX} ${viewY}`);
+        });
+      }
+    }
     function queueOrbit(dx, dy) {
       if (!controlsReady) return;
       const degreesPerPixel = 175 / Math.max(1, canvas.clientHeight);
@@ -260,19 +294,21 @@
         resetAction();
         send();
       });
-      canvas.addEventListener('pointerdown', event => {
-        if (event.pointerType !== 'touch' || cameraPointer) return;
-        canvas.setPointerCapture(event.pointerId);
-        cameraPointer = event;
-      });
-      canvas.addEventListener('pointermove', event => {
-        if (event.pointerId !== cameraPointer?.pointerId) return;
-        queueOrbit(event.clientX - cameraPointer.clientX, cameraPointer.clientY - event.clientY);
-        cameraPointer = event;
-      });
-      bindRelease(canvas, event => {
-        if (event.pointerId === cameraPointer?.pointerId) cameraPointer = null;
-      });
+      if (!skytrail) {
+        canvas.addEventListener('pointerdown', event => {
+          if (event.pointerType !== 'touch' || cameraPointer) return;
+          canvas.setPointerCapture(event.pointerId);
+          cameraPointer = event;
+        });
+        canvas.addEventListener('pointermove', event => {
+          if (event.pointerId !== cameraPointer?.pointerId) return;
+          queueOrbit(event.clientX - cameraPointer.clientX, cameraPointer.clientY - event.clientY);
+          cameraPointer = event;
+        });
+        bindRelease(canvas, event => {
+          if (event.pointerId === cameraPointer?.pointerId) cameraPointer = null;
+        });
+      }
       releaseTouch = () => {
         resetStick();
         resetAction();

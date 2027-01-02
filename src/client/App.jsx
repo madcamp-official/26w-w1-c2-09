@@ -282,7 +282,11 @@ export function App() {
   const playing = screen === 'play';
   const party = screen === 'party';
   const unityMode = screen === 'chase' || screen === 'skytrail';
+  const village = screen === 'skytrail';
+  const villageGuideOpen = village && guide?.modeId === 'skytrail';
   const display = useGameDisplay(Boolean(run) || unityMode);
+  const openModeGuide = () => setGuide({ modeId: screen });
+  const closeGuide = () => setGuide(null);
   function changeBackground(id) {
     setBackgroundId(id);
     saveBackground(id);
@@ -324,12 +328,14 @@ export function App() {
           <Party nickname={nickname} onNickname={setNickname} background={backgroundId} onBackgroundChange={changeBackground} onRank={openRankings} initialMode={partyMode} visit={partyVisit}
             onHelp={() => setGuide({ section: 'party' })} />
         ) : unityMode ? (
-          <GameDisplay display={display} controls={screen !== 'skytrail'}>
+          <GameDisplay display={display} controls={!village}
+            pausedActions={village && <button type="button" className="button" onClick={openModeGuide}>게임 방법</button>}
+            dialog={villageGuideOpen && <ModeGuide modeId="skytrail" onClose={closeGuide} inVillage />}>
             <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena}
               parkBreed={characters.findIndex(({ id }) => id === parkCat)}
               paused={display.paused} onPause={display.pause} onLobby={(id) => id ? openIntro(id) : returnToLobby()}
               onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
-              onHelp={() => setGuide({ modeId: screen })} />
+              onHelp={openModeGuide} />
           </GameDisplay>
         ) : showingStart ? (
           <StartScreen backgroundId={backgroundId} onBackgroundChange={changeBackground}
@@ -407,9 +413,9 @@ export function App() {
         )}
       </main>
 
-      {guide && (guide.modeId
-        ? <ModeGuide modeId={guide.modeId} onClose={() => setGuide(null)} onStart={guide.starting ? startFromGuide : undefined} />
-        : <GameGuide section={guide.section} onClose={() => setGuide(null)} />)}
+      {guide && !villageGuideOpen && (guide.modeId
+        ? <ModeGuide modeId={guide.modeId} onClose={closeGuide} onStart={guide.starting ? startFromGuide : undefined} />
+        : <GameGuide section={guide.section} onClose={closeGuide} />)}
     </div>
   );
 }

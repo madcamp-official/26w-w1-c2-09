@@ -4,7 +4,7 @@ using static ChaseRoom;
 internal static class SkytrailTerrain
 {
     private const int Step = 4;
-    internal const float SeaReturnDepth = -1.05f;
+    internal const float SeaMaxDepth = -1.05f;
     private const float SeaSurface = -.32f;
     private const float RiverSurface = -.18f;
     internal const float MapHalfWidth = 52;
@@ -39,7 +39,7 @@ internal static class SkytrailTerrain
         atSea = false;
         if (feet.y > RiverSurface) return false;
         float bed = Height(feet.x, feet.z);
-        atSea = bed < SeaReturnDepth;
+        atSea = bed < SeaMaxDepth;
         return bed < 0 && feet.y <= (atSea ? SeaSurface : RiverSurface);
     }
 

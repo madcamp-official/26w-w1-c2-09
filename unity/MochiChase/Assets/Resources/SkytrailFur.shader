@@ -1,0 +1,93 @@
+Shader "Sseudam/SkytrailFur"
+{
+    Properties
+    {
+        _Color ("Coat color", Color) = (1, 1, 1, 1)
+        _Accent ("Marking color", Color) = (.4, .25, .15, 1)
+        _Pattern ("Coat pattern", Float) = 0
+        _Gloss ("Gloss", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #include "UnityCG.cginc"
+
+            fixed4 _Color, _Accent;
+            half _Pattern, _Gloss;
+
+            struct Vertex
+            {
+                float4 position : POSITION;
+                float3 normal : NORMAL;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct Pixel
+            {
+                float4 position : SV_POSITION;
+                float3 local : TEXCOORD0;
+                float3 world : TEXCOORD1;
+                half3 normal : TEXCOORD2;
+                half along : TEXCOORD3;
+                UNITY_FOG_COORDS(4)
+            };
+
+            Pixel vert(Vertex input)
+            {
+                Pixel output;
+                output.position = UnityObjectToClipPos(input.position);
+                output.local = input.position.xyz;
+                output.world = mul(unity_ObjectToWorld, input.position).xyz;
+                output.normal = UnityObjectToWorldNormal(input.normal);
+                output.along = input.uv.y;
+                UNITY_TRANSFER_FOG(output, output.position);
+                return output;
+            }
+
+            half band(float angle)
+            {
+                half width = max(.22, fwidth(angle) * .4);
+                return smoothstep(.48 - width, .48 + width, sin(angle));
+            }
+
+            fixed4 frag(Pixel input) : SV_Target
+            {
+                float3 localPosition = input.local;
+                half marked = 0;
+                if (_Pattern == 1)
+                    marked = band(localPosition.z * 31 + localPosition.x * localPosition.x * 20 + localPosition.y * 2)
+                        * smoothstep(-.30, .26, localPosition.y);
+                else if (_Pattern == 2)
+                    marked = band(localPosition.x * 27 + localPosition.y * 3) * smoothstep(.04, .33, localPosition.y) * .73;
+                else if (_Pattern == 3)
+                    marked = max(band(input.along * 35) * .68, smoothstep(.83, .98, input.along) * .44);
+                else if (_Pattern == 4)
+                    marked = smoothstep(.16, .48, localPosition.z - abs(localPosition.x) * .24 - max(0, localPosition.y) * .52);
+
+                half3 coat = lerp(_Color.rgb, _Accent.rgb, marked);
+                float grain = dot(localPosition, float3(94, 172, 79)) + 1.7 * sin(dot(localPosition, float3(45, -25, 53)));
+                half fineFur = sin(grain) * (1 - saturate(fwidth(grain) * .38)) * (1 - _Gloss);
+                coat *= 1 + fineFur * .028;
+
+                half3 normal = normalize(input.normal);
+                half3 eye = normalize(_WorldSpaceCameraPos.xyz - input.world);
+                const half3 key = half3(-.42, .83, .36);
+                const half3 fill = half3(.42, .30, -.86);
+                half diffuse = .57 + .34 * saturate(dot(normal, key)) + .17 * saturate(dot(normal, fill));
+                half rim = 1 - saturate(dot(normal, eye));
+                half gloss = pow(saturate(dot(normal, normalize(key + eye))), lerp(13, 28, _Gloss)) * lerp(.045, .34, _Gloss);
+                fixed4 color = fixed4(coat * (diffuse + .12 * rim * rim) + gloss * half3(1, .91, .79), 1);
+                UNITY_APPLY_FOG(input.fogCoord, color);
+                return color;
+            }
+            ENDCG
+        }
+    }
+}
