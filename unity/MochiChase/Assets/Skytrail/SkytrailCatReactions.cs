@@ -204,6 +204,7 @@ internal sealed partial class MochiModel
         TurnJoint(legs[1], new Vector3(16 * (1 - pose.y), 0, -12 - 66 * pose.y), weight);
         TurnJoint(legs[3], new Vector3(16 * (1 - pose.z), 0, 12 + 66 * pose.z), weight);
         TurnJoint(tail, new Vector3(13f, lean * -1.5f, lean), weight);
+        BendTail(lean * -2.5f, weight);
         // 춤추는 동안 박자마다 눈을 살짝 감았다 뜬다. 박자는 한 번 추는 동안 여덟 번이라 이어서 춰도 끊기지 않는다.
         if (weight > .5f && !Angry && Mathf.Repeat(time * 8 / HappyDuration, 1) < .55f) SetEyes(SkytrailCatArt.EyeShape.Soft);
     }
@@ -234,6 +235,7 @@ internal sealed partial class MochiModel
         legs[1].localPosition += new Vector3(.073f, .039f + .077f * wash, .075f - legLength) * (lift * weight);
 
         TurnJoint(tail, new Vector3(-30, 37 + 4 * Mathf.Sin(time * 2.5f), 0), weight);
+        BendTail(34 + 14 * Mathf.Sin(time * 2.5f - 1.1f), weight);
         if (Angry) return;
         SetSquint(weight * lift * .96f);
         float tongueAmount = weight * lick;

@@ -20,7 +20,8 @@ public static class SkytrailCatPortraits
         var camera = new GameObject("사진기").AddComponent<Camera>();
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0, 0, 0, 0);
-        camera.fieldOfView = 22;
+        // 샴의 긴 꼬리 끝까지 들어온다. 이 값이나 고양이 크기를 바꾸면 intro.css의 .cat-turntable-box canvas 위치도 다시 맞춘다.
+        camera.fieldOfView = 26;
         // 고양이 왼쪽 앞, 조금 위에서 온몸이 여백과 함께 들어오게 찍는다.
         camera.transform.position = new Vector3(-2.19f, 1.36f, 2.75f);
         camera.transform.LookAt(new Vector3(.02f, .40f, .02f));
