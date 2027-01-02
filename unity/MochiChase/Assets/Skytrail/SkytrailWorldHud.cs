@@ -81,6 +81,12 @@ internal sealed partial class SkytrailHud
             }
             else if (Button(prompt, name + key, true)) game.Interact();
         }
+        else if (game.NearCatTower)
+        {
+            var prompt = new Rect((width - 300) / 2, height - 116, 300, 34);
+            Fill(prompt, Ink);
+            Label(prompt, game.TouchControls ? "계단 밟고 점프로 올라가요" : "계단 밟고 Space로 올라가요", 15, Amber, true, true);
+        }
     }
 
     private void DrawRangeStatus(float width, float height)
