@@ -402,7 +402,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
             }} />}
         </>
       ) : (
-        <p role="status">{status === 'loading' ? `${mode.name} 불러오는 중…` : `${mode.name} 게임을 실행하려면 최신 Unity Web 빌드가 필요해요.`}</p>
+        status === 'missing' && <p role="status">{`${mode.name} 게임을 실행하려면 최신 Unity Web 빌드가 필요해요.`}</p>
       )}
     </section>
   );
