@@ -51,8 +51,8 @@ public sealed partial class SkytrailGame
         motor.enabled = true;
         velocity = Vector3.zero;
         clickDestination = null;
-        stick = steeringInput = Vector2.zero;
-        touchJump = cameraDrag = backpedaling = false;
+        stick = Vector2.zero;
+        touchJump = cameraDrag = false;
         flowers.Clear();
         catReactions.Reset();
         mochi.Pose(0, 0, false, 0);

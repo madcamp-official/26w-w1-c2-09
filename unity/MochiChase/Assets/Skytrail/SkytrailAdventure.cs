@@ -118,7 +118,7 @@ public sealed partial class SkytrailGame
         JournalOpen = false;
         clickDestination = null;
         Panel = Panel == panel ? AdventurePanel.None : panel;
-        stick = steeringInput = Vector2.zero;
+        stick = Vector2.zero;
         touchJump = false;
         cameraDrag = false;
     }

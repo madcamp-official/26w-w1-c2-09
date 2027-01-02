@@ -71,7 +71,6 @@
     let releaseTouch = () => {};
     let sitePaused = false;
     let villageDrag = null;
-    let villageHover = null;
     if (embedded) {
       window.addEventListener('keydown', (event) => {
         if (skytrail && event.code === 'KeyT' && !event.repeat) window.parent.postMessage({ type: 'park-talk-open' }, location.origin);
@@ -88,7 +87,6 @@
         if (event.data?.type === 'mini-game-pause' && !partyMode && typeof event.data.paused === 'boolean') {
           const resume = sitePaused && !event.data.paused;
           sitePaused = event.data.paused;
-          villageHover = null;
           if (controlsReady) instance.SendMessage(receiver, 'SetBrowserPaused', sitePaused ? '1' : '0');
           if (resume) canvas.focus({ preventScroll: true });
         }
@@ -103,7 +101,6 @@
       cancelAnimationFrame(orbitFrame);
       orbitFrame = orbitX = orbitY = 0;
       villageDrag = null;
-      villageHover = null;
       releaseTouch();
       if (!skytrail || sceneReady) instance?.SendMessage(receiver, 'PauseFromBrowser');
     }
@@ -189,7 +186,6 @@
     });
     canvas.addEventListener('pointerdown', (event) => {
       canvas.focus({ preventScroll: true });
-      if (skytrail) villageHover = null;
       if (event.button === 2 || skytrail && event.button === 0) {
         if (skytrail) {
           if (villageDrag || joystickTouch(event)) return;
@@ -202,23 +198,9 @@
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     if (skytrail) {
-      canvas.addEventListener('pointerleave', () => { villageHover = null; });
       canvas.addEventListener('pointermove', (event) => {
-        if (event.pointerId !== villageDrag?.id) {
-          // Browsers report clickless trackpad movement as mouse pointer movement.
-          if (event.pointerType !== 'mouse' || event.buttons !== 0 || !controlsReady || sitePaused) {
-            villageHover = null;
-            return;
-          }
-          const previous = villageHover;
-          villageHover = { id: event.pointerId, x: event.clientX, y: event.clientY };
-          if (event.pointerId === previous?.id) {
-            const dx = event.clientX - previous.x;
-            const dy = previous.y - event.clientY;
-            if (dx || dy) queueOrbit(dx, dy);
-          }
-          return;
-        }
+        // 시점은 누른 채 끌 때만 돈다. 버튼을 누르지 않은 마우스(트랙패드) 움직임은 무시한다.
+        if (event.pointerId !== villageDrag?.id) return;
         const dx = event.clientX - villageDrag.x;
         const dy = villageDrag.y - event.clientY;
         if (!villageDrag.orbiting && Math.hypot(dx, dy) < 6) return;
@@ -254,9 +236,11 @@
         });
       }
     }
+    // 마을에서는 휠(트랙패드 두 손가락 스크롤)로 시점을 돌리지 않고, 페이지가 대신 스크롤되지 않게만 막는다.
     canvas.addEventListener('wheel', (event) => {
-      if (!instance || event.ctrlKey || !document.hasFocus()) return;
+      if (!instance || event.ctrlKey) return;
       event.preventDefault();
+      if (skytrail || !document.hasFocus()) return;
       const mode = event.deltaMode;
       const height = Math.max(1, canvas.clientHeight);
       const xUnits = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientWidth : 1;
