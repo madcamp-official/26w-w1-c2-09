@@ -10,6 +10,7 @@ internal sealed class SkytrailCatWheel
     private float speed;
 
     internal readonly Vector3 Entrance;
+    private readonly Vector3 centre;
     internal readonly Vector3 RunningPosition;
     internal readonly Vector3 ViewFocus;
     internal float Pace => speed / MaxSpeed;
@@ -17,6 +18,7 @@ internal sealed class SkytrailCatWheel
     internal SkytrailCatWheel(Transform parent)
     {
         var basePosition = new Vector3(-4.2f, 0, 2.60f);
+        centre = basePosition;
         var stand = Group(parent, "광장 캣휠", basePosition);
         Entrance = basePosition + Vector3.back * 1.37f;
         RunningPosition = basePosition + new Vector3(-.12f, AxleHeight - RunningRadius + .01f, 0);
@@ -49,10 +51,11 @@ internal sealed class SkytrailCatWheel
         }
     }
 
-    internal bool IsNearEntrance(Vector3 position)
+    // 받침(2.8m × 1.37m) 둘레로 1m쯤 안이면 앞, 옆, 뒤 어디서든 탈 수 있다. 내릴 때는 앞쪽 입구에 내린다.
+    internal bool IsNear(Vector3 position)
     {
-        var offset = position - Entrance;
-        return Mathf.Abs(offset.y) < .65f && offset.x * offset.x + offset.z * offset.z < 1.44f;
+        var offset = position - centre;
+        return Mathf.Abs(offset.y) < .9f && Mathf.Abs(offset.x) <= 2.4f && Mathf.Abs(offset.z) <= 2.0f;
     }
 
     // 질주하면 최고 속도가 두 배가 되고, 돌아간 만큼 달린 거리(m)를 돌려준다.
