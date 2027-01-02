@@ -10,7 +10,8 @@ Shader "Sseudam/SkytrailFur"
         _RootBlend ("Root blend", Float) = 0
         _RootCentre ("Root body centre and reach", Vector) = (0, 0, 0, 0)
         _RootCurve ("Root body curvature", Vector) = (1, 1, 1, 0)
-        _Bend ("Tail bend in radians", Float) = 0
+        _Bend ("Tail bend in radians", Vector) = (0, 0, 0, 0)
+        _Wave ("Tail wave size and phase", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -23,10 +24,10 @@ Shader "Sseudam/SkytrailFur"
             #pragma fragment frag
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
+            #include "SkytrailTail.cginc"
 
             fixed4 _Color, _Accent, _Root;
             half _Pattern, _Gloss, _RootBlend;
-            float _Bend;
             float4 _RootCentre, _RootCurve;
 
             struct Vertex
@@ -34,6 +35,7 @@ Shader "Sseudam/SkytrailFur"
                 float4 position : POSITION;
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
+                float4 spine : TEXCOORD1;
             };
 
             struct Pixel
@@ -55,10 +57,7 @@ Shader "Sseudam/SkytrailFur"
                     float3 body = normalize(_RootCurve.xyz * (input.position.xyz - _RootCentre.xyz));
                     input.normal = lerp(body, normalize(input.normal), smoothstep(_RootCentre.w * .35, _RootCentre.w, input.uv.y));
                 }
-                // 꼬리는 뿌리를 두고 끝으로 갈수록 더 돌려 채찍처럼 휘게 한다.
-                float turn = _Bend * input.uv.y * (.35 + .65 * input.uv.y), s = sin(turn), c = cos(turn);
-                input.position.xz = float2(c * input.position.x + s * input.position.z, c * input.position.z - s * input.position.x);
-                input.normal.xz = float2(c * input.normal.x + s * input.normal.z, c * input.normal.z - s * input.normal.x);
+                BendTail(input.position.xyz, input.normal, input.uv.y, input.spine);
                 output.position = UnityObjectToClipPos(input.position);
                 output.local = input.position.xyz;
                 output.world = mul(unity_ObjectToWorld, input.position).xyz;
