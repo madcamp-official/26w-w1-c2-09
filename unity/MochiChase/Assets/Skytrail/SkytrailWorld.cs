@@ -43,7 +43,7 @@ internal sealed class SkytrailWorld
         new("간식 마당", new Vector3(-17.6f, 0, 4.2f), 0xB1D081u,
             "모찌 간식 배달", "treat", "woods", "빠르게 떨어지는 츄르와 물고기를 받아요.", 70),
         new("장난감 놀이터", new Vector3(0, 0, -18.8f), 0xF3CB79u,
-            "다트 던지기", "range", "", "시점을 돌려 조준하고 다트를 던져 과녁 세 개를 모두 맞혀요.", 3),
+            "다트 던지기", "range", "", "좌우로 오가고 오르내리는 과녁 다섯 개를 움직임을 읽어 모두 맞혀요.", 5),
         new("구름길 입구", new Vector3(2.1f, 9, 57.55f), 0xFFF1A4u,
             "모찌의 구름길", "summit", "", "발판을 올라 간식 6개와 체크 도장 3개를 모아 결승에 닿아요.", 1),
         new("바람마루 정상", SkytrailTerrain.Peak, 0xFFAE75u,
@@ -114,8 +114,16 @@ internal sealed class SkytrailWorld
     internal readonly Vector2[] FlowerBeds;
     internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
-    internal readonly Transform[] Targets = new Transform[3];
-    internal readonly Transform[] DartHitMarkers = new Transform[3];
+    // 다트 과녁 자리. 앞줄 셋과, 그 사이 뒤쪽에 더 높고 먼 둘이 선다.
+    private static readonly Vector3[] TargetSpots =
+    {
+        new(-1.92f, .98f, -2.95f), new(0, .98f, -2.95f), new(1.92f, .98f, -2.95f),
+        new(-1.15f, 2.05f, -4.45f), new(1.15f, 2.05f, -4.45f),
+    };
+    internal readonly Transform[] Targets = new Transform[TargetSpots.Length];
+    // 과녁판은 받침 기둥을 따라 오르내리고, 과녁 전체는 바닥 레일을 따라 좌우로 오간다.
+    private readonly Transform[] targetFaces = new Transform[TargetSpots.Length];
+    internal readonly Transform[] DartHitMarkers = new Transform[TargetSpots.Length];
     private readonly Transform root;
 
     internal SkytrailWorld(Transform parent)
@@ -249,24 +257,58 @@ internal sealed class SkytrailWorld
         Box(stage, "다트 투척선", new Vector3(0, .022f, .54f), new Vector3(1.54f, .023f, .083f), 0xF4D49Cu);
         for (int i = 0; i < Targets.Length; i++)
         {
-            var target = Group(stage, $"다트 과녁 {i + 1}", new Vector3((i - 1) * 1.92f, .98f, -2.95f));
+            var rest = TargetSpots[i];
+            Box(stage, "과녁 레일", new Vector3(rest.x, .02f, rest.z - .09f), new Vector3(TargetSlide * 2 + .3f, .04f, .2f), 0x7B5A40u);
+            var target = Group(stage, $"다트 과녁 {i + 1}", rest);
             Targets[i] = target;
-            Block(Box(target, "과녁 받침", new Vector3(0, -.49f, -.09f), new Vector3(.16f, .98f, .17f), 0x956C4Cu));
-            var disc = Part(target, "과녁 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.04f, .046f, 1.04f), 0x354D53u);
+            // 받침 기둥은 땅에서 과녁 가운데까지 닿는다.
+            Block(Box(target, "과녁 받침", new Vector3(0, -rest.y / 2, -.09f), new Vector3(.16f, rest.y, .17f), 0x956C4Cu));
+            var face = Group(target, "과녁 판 묶음", Vector3.zero);
+            targetFaces[i] = face;
+            var disc = Part(face, "과녁 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.04f, .046f, 1.04f), 0x354D53u);
             disc.localRotation = Quaternion.Euler(90, 0, 0);
             disc.gameObject.layer = ObstacleLayer;
             BlockRound(disc);
             for (int ring = 0; ring < diameters.Length; ring++)
             {
-                var surface = Part(target, "과녁 원", PrimitiveType.Cylinder, Vector3.forward * (.051f + ring * .004f),
+                var surface = Part(face, "과녁 원", PrimitiveType.Cylinder, Vector3.forward * (.051f + ring * .004f),
                     new Vector3(diameters[ring], .0035f, diameters[ring]), colors[ring]);
                 surface.localRotation = disc.localRotation;
             }
-            var marker = Box(target, "명중 표시", new Vector3(0, .66f, .045f), new Vector3(.17f, .17f, .065f), 0xA8E9ACu);
+            var marker = Box(face, "명중 표시", new Vector3(0, .66f, .045f), new Vector3(.17f, .17f, .065f), 0xA8E9ACu);
             marker.localRotation = Quaternion.Euler(0, 0, 45);
             marker.gameObject.SetActive(false);
             DartHitMarkers[i] = marker;
         }
+    }
+
+    // 과녁 하나가 좌우로 오가는 폭(한쪽)과 판이 오르내리는 폭. 같은 줄 이웃 과녁(1.92m·2.3m 간격, 지름 1.04m)과 닿지 않는다.
+    private const float TargetSlide = .42f;
+    private const float TargetBob = .25f;
+    // 오른쪽 과녁일수록 빠르고, 좌우와 위아래 박자를 서로 다르게 해 움직임을 읽기 어렵게 한다.
+    private static readonly float[] SlidePace = { 2.0f, 2.8f, 3.6f, 2.4f, 3.2f };
+    private static readonly float[] BobPace = { 2.4f, 1.7f, 3.1f, 2.0f, 2.7f };
+
+    // 다트 도전 중 time초째 과녁 자리. stopped 비트의 과녁(이미 맞힌 것)은 그 자리에 멈춘다.
+    internal void MoveTargets(float time, int stopped)
+    {
+        for (int i = 0; i < Targets.Length; i++)
+        {
+            if ((stopped & (1 << i)) != 0) continue;
+            Targets[i].localPosition = TargetSpots[i] + Vector3.right * (TargetSlide * Mathf.Sin(time * SlidePace[i] + i * 2.1f));
+            targetFaces[i].localPosition = Vector3.up * (TargetBob * Mathf.Sin(time * BobPace[i] + i * 1.3f));
+        }
+        Physics.SyncTransforms();
+    }
+
+    internal void ResetTargets()
+    {
+        for (int i = 0; i < Targets.Length; i++)
+        {
+            Targets[i].localPosition = TargetSpots[i];
+            targetFaces[i].localPosition = Vector3.zero;
+        }
+        Physics.SyncTransforms();
     }
 
     // 꽃밭은 마을 전체 평지에 9m 격자로 흩어 심는다. 길·안내소·놀이기구·물은 피하고, 칸마다 조금씩 비껴 심는다.
