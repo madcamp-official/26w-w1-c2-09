@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 const derive = promisify(scrypt);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const cooldown = 5 * 60_000;
+const SAME_NICKNAMES = 5;
 const integer = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 
 function validHealth(wallet) {
@@ -70,50 +71,58 @@ export function installParkAccounts(api, db, normalizeNickname, secret, identify
     if (ip.count >= 24) return limited(res);
     ip.count += 1;
 
-    const key = nickname.toLowerCase();
+    // 확인번호가 다르면 같은 닉네임도 따로 등록할 수 있다. 줄바꿈은 닉네임에 쓸 수 없어 다른 닉네임의 열쇠와 겹치지 않는다.
+    const base = nickname.toLowerCase();
+    const keys = Array.from({ length: SAME_NICKNAMES }, (_, i) => i ? `${base}\n${i + 1}` : base);
     const token = randomUUID();
-    const mismatch = () => res.status(401).json({
-      message: '닉네임과 확인번호를 다시 확인해 주세요. 처음이면 새 집사 등록을 먼저 눌러 주세요.',
-    });
-    const duplicate = () => res.status(409).json({
-      message: '이미 쓰고 있는 닉네임이에요. 내 닉네임이면 확인번호를 확인하고, 아니면 다른 닉네임을 골라 주세요.',
-    });
-    const [account] = await db.all(`SELECT id, nickname, pin_salt AS salt, pin_hash AS hash
-      FROM park_accounts WHERE nickname_key = ?`, key);
-    // 이미 있는 닉네임으로 등록을 눌러도 확인번호가 맞으면 아래에서 그대로 접속한다.
-    if (action === 'register' && !account) {
+    const findAll = () => db.all(`SELECT id, nickname, nickname_key AS nicknameKey, pin_salt AS salt, pin_hash AS hash
+      FROM park_accounts WHERE nickname_key IN (${keys.map(() => '?').join(', ')}) ORDER BY nickname_key`, ...keys);
+    const matching = async (accounts) => {
+      const matches = await Promise.all(accounts.map(async ({ salt, hash }) =>
+        timingSafeEqual(await pinHash(pin, salt), Buffer.from(hash, 'hex'))));
+      return accounts.find((entry, i) => matches[i] && entry.nickname === nickname);
+    };
+
+    let accounts = await findAll();
+    if (accounts.length) {
+      // 같은 닉네임끼리는 시도 횟수를 함께 세어 확인번호를 맞혀 보지 못하게 한다.
+      const attempt = await db.run(`UPDATE park_accounts SET login_tries = CASE WHEN login_until <= ? THEN 1 ELSE login_tries + 1 END,
+        login_until = CASE WHEN login_until <= ? THEN ? ELSE login_until END
+        WHERE id = ? AND (login_until <= ? OR login_tries < 5)`, now, now, now + cooldown, accounts[0].id, now);
+      if (!attempt.changes) return limited(res);
+    } else if (action === 'login') await pinHash(pin, base);
+    let account = await matching(accounts);
+
+    // 등록을 눌러도 닉네임과 확인번호가 모두 맞는 집사가 있으면 아래에서 그대로 접속한다.
+    for (let tries = 0; action === 'register' && !account && tries < SAME_NICKNAMES; tries++) {
+      const key = keys.find((candidate) => !accounts.some(({ nicknameKey }) => nicknameKey === candidate));
+      if (!key) break;
       const salt = randomBytes(24).toString('hex');
       const hash = (await pinHash(pin, salt)).toString('hex');
       const legacyId = identifyLegacy(req);
-      let id = legacyId && !(await db.all('SELECT id FROM park_accounts WHERE id = ?', legacyId)).length
+      const id = legacyId && !(await db.all('SELECT id FROM park_accounts WHERE id = ?', legacyId)).length
         ? legacyId : randomUUID();
-      const insert = () => db.run(`INSERT INTO park_accounts (id, nickname, nickname_key, pin_salt, pin_hash, session_id)
-        VALUES (?, ?, ?, ?, ?, ?)`, id, nickname, key, salt, hash, token);
       try {
-        await insert();
+        await db.run(`INSERT INTO park_accounts (id, nickname, nickname_key, pin_salt, pin_hash, session_id)
+          VALUES (?, ?, ?, ?, ?, ?)`, id, nickname, key, salt, hash, token);
+        ip.count -= 1;
+        return res.status(201).json({ id, nickname, token, revision: 0, saveId: null, progress: null });
       } catch (error) {
-        if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
-        if (id !== legacyId || !(await db.all('SELECT id FROM park_accounts WHERE id = ?', id)).length) throw error;
-        id = randomUUID();
-        try { await insert(); } catch (retryError) {
-          if ((await db.all('SELECT id FROM park_accounts WHERE nickname_key = ?', key)).length) return duplicate();
-          throw retryError;
-        }
+        // 동시에 들어온 등록이 먼저 저장됐으면 다시 찾아본다.
+        const before = accounts.length;
+        accounts = await findAll();
+        if (accounts.length === before && !(await db.all('SELECT id FROM park_accounts WHERE id = ?', id)).length) throw error;
+        account = await matching(accounts);
       }
-      ip.count -= 1;
-      return res.status(201).json({ id, nickname, token, revision: 0, saveId: null, progress: null });
     }
-
     if (!account) {
-      await pinHash(pin, key);
-      return mismatch();
+      return action === 'register'
+        ? res.status(409).json({ message: '이 닉네임은 더 등록할 수 없어요. 다른 닉네임을 골라 주세요.' })
+        : res.status(401).json({ message: accounts.length
+          ? '확인번호가 달라요. 새 집사 등록을 누르면 이 번호로 새로 시작해요.'
+          : '처음 쓰는 닉네임이에요. 새 집사 등록을 먼저 눌러 주세요.' });
     }
-    const attempt = await db.run(`UPDATE park_accounts SET login_tries = CASE WHEN login_until <= ? THEN 1 ELSE login_tries + 1 END,
-      login_until = CASE WHEN login_until <= ? THEN ? ELSE login_until END
-      WHERE id = ? AND (login_until <= ? OR login_tries < 5)`, now, now, now + cooldown, account.id, now);
-    if (!attempt.changes) return limited(res);
-    const matches = timingSafeEqual(await pinHash(pin, account.salt), Buffer.from(account.hash, 'hex'));
-    if (!matches || account.nickname !== nickname) return action === 'register' ? duplicate() : mismatch();
+    if (account.id !== accounts[0].id) await db.run('UPDATE park_accounts SET login_tries = 0, login_until = 0 WHERE id = ?', accounts[0].id);
     await db.run('UPDATE park_accounts SET session_id = ?, login_tries = 0, login_until = 0 WHERE id = ?', token, account.id);
     const [snapshot] = await db.all('SELECT revision, save_id AS saveId, progress FROM park_accounts WHERE session_id = ?', token);
     if (!snapshot) return unavailable(res);

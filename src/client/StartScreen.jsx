@@ -17,6 +17,9 @@ const VILLAGE = SOLO_MODES.find(({ id }) => id === 'skytrail');
 const OTHER_GAMES = SOLO_MODES.filter(({ id, group }) => id !== VILLAGE.id && group !== 'petting'
   && (!group || modesInGroup(group)[0].id === id));
 
+// 낮은 화면에서도 안내와 아래 버튼이 함께 보이도록 안내가 뜰 때 그 자리로 옮긴다.
+const showError = (element) => element?.scrollIntoView({ block: 'center' });
+
 // 모드가 둘뿐이면 그림이 같아서 이름만 보여준다.
 function ModePicker({ mode, onChange, disabled }) {
   const modes = modesInGroup(mode.group);
@@ -83,7 +86,7 @@ export function StartScreen({
               pattern="[0-9]{4}" minLength={4} maxLength={4} required disabled={busy} />
           </div> : <GamePreferences backgroundId={backgroundId} onBackgroundChange={onBackgroundChange} />}
         </>}
-        {error && <p id="start-error" className="form-error" role="alert">{error}</p>}
+        {error && <p id="start-error" ref={showError} className="form-error" role="alert">{error}</p>}
         <div className={`intro-buttons${park ? ' park-buttons' : ''}`}>
           {/* 위에 있어도 Enter는 게임 시작으로 가도록 제출 버튼으로 두지 않는다. */}
           {park && <button type="button" className="button" disabled={busy}
