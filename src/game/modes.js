@@ -1,3 +1,5 @@
+import { ARCADE_SOLO_MODES } from '../minigames/index.js';
+
 // group이 같은 모드는 목록에서 카드 하나로 묶고, 시작 화면에서 tab 이름으로 고른다. 카드 이름은 첫 모드의 이름이다.
 // cat은 모드마다 정해진 고양이다. 목록 카드 그림에 나오는 고양이와 맞춘다.
 export const SOLO_MODES = [
@@ -9,6 +11,8 @@ export const SOLO_MODES = [
   { id: 'timed', name: '30초 타임어택', group: 'petting', tab: '30초', cat: 'gray', detail: '들켜도 다시 시작해서 30초 동안 점수를 모아요.', seconds: 30, lives: Infinity },
   { id: 'tiger', name: '호랑이 출몰', group: 'petting', tab: '호랑이', cat: 'siamese', detail: '고양이는 쓰다듬고 호랑이는 피해요. 닿으면 즉시 끝!' },
   { id: 'hearts', name: '세 목숨', group: 'petting', tab: '세 목숨', cat: 'siamese', detail: '두 번 들켜도 같은 단계에 다시 도전할 수 있어요.', lives: 3 },
+  // 미니게임 런타임으로 도는 게임들. src/minigames/index.js에서 늘린다.
+  ...ARCADE_SOLO_MODES,
   { id: 'skytrail', name: '쓰담쓰담 마을', cat: 'mochi', detail: '블록 마을을 돌아다니며 모찌의 구름길과 함께하기 퀘스트를 골라요.', direct: true },
   { id: 'chase', name: '모찌 술래잡기', cat: 'mochi', detail: '3인칭 거실에서 모찌를 따라가며 60초 동안 점수를 모아요.', direct: true },
 ];

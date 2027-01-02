@@ -212,7 +212,7 @@
   .catalog-secondary svg { width: 15px; height: 15px; }
 }
 @media (max-width: 475px) {
-  .header-inner { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+  .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; }
   .wordmark { white-space: nowrap; }
   .site-nav { justify-self: end; }
 }

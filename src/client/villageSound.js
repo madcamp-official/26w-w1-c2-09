@@ -137,8 +137,76 @@ export function composeSpin() {
   return finish(track, 3.2);
 }
 
-const COMPOSERS = { happy: composeHappy, spin: composeSpin };
+// 버즈 섞인 카주 소리. from이 있으면 그 음에서 미끄러져 오고, wah면 '와와' 하고 울린다.
+function kazoo(track, start, seconds, note, { from, wah = false, volume = .3 } = {}) {
+  const target = pitch(note);
+  const origin = from ? pitch(from) : target;
+  let phase = 0;
+  add(track, start, seconds, (t, x) => {
+    const glide = Math.min(1, t / .07);
+    const frequency = (origin + (target - origin) * glide) * (1 + .012 * Math.sin(TAU * 5.5 * t));
+    phase += frequency / SAMPLE_RATE;
+    const open = wah ? .5 + .5 * Math.sin(TAU * 4.2 * t - Math.PI / 2) : 1;
+    let value = 0;
+    for (let k = 1; k <= 9; k++) value += Math.sin(TAU * k * phase) / k * (k <= 2 ? 1 : open * (k % 2 ? .9 : .55));
+    return value * volume * envelope(x, .03, .18);
+  });
+}
+
+// 튜바처럼 둥글고 낮은 음
+const tuba = (track, start, note, seconds, volume = .42) => add(track, start, seconds, (t, x) => {
+  const p = TAU * pitch(note) * t;
+  return volume * (Math.sin(p) + .45 * Math.sin(2 * p) + .2 * Math.sin(3 * p)) * Math.exp(-t * 3.2) * envelope(x, .02, .2);
+});
+
+const woodblock = (track, start, high) => add(track, start, .06, (t, x) =>
+  .22 * Math.sin(TAU * (high ? 1900 : 1450) * t) * Math.exp(-t * 80) * (1 - x));
+
+// 사이트 테마 "바보 고양이 산책". 원곡이다. 112BPM 8마디를 반복하고, 끝은 '와와와' 하고 김빠지게 내려간다.
+export function composeTheme() {
+  const eighth = 60 / 112 / 2;
+  const track = new Float32Array(Math.round(eighth * 64 * SAMPLE_RATE));
+  const random = steadyRandom();
+  // [시작(8분음표), 길이, 음, 꾸밈]
+  const melody = [
+    [0, 1, 67], [1, 1, 64], [2, 2, 67], [4, 1, 69], [5, 1, 67], [6, 2, 64],
+    [8, 1, 62], [9, 1, 62], [10, 1, 64], [11, 1, 65], [12, 2, 67], [14, 2, 62, { from: 67 }],
+    [16, 1, 67], [17, 1, 64], [18, 2, 67], [20, 1, 72], [21, 1, 71], [22, 2, 69],
+    [24, 1, 69], [25, 1, 67], [26, 1, 65], [27, 1, 64], [28, 2, 62], [30, 2, 67, { from: 55 }],
+    [32, 1, 72], [33, 1, 72], [34, 1, 71], [35, 1, 69], [36, 2, 67], [38, 1, 64], [39, 1, 65],
+    [40, 2, 69], [42, 1, 65], [43, 1, 69], [44, 2, 72], [46, 2, 70, { from: 72 }],
+    [48, 1, 71], [49, 1, 67], [50, 1, 65], [51, 1, 62], [52, 1, 59], [53, 1, 62], [54, 2, 55, { from: 59 }],
+    [56, 2, 64, { wah: true }], [58, 2, 63, { wah: true }], [60, 4, 60, { wah: true, from: 62 }],
+  ];
+  melody.forEach(([at, length, note, style]) => kazoo(track, at * eighth, length * eighth * .92, note, style));
+  // 마디마다 [앞 반 베이스, 뒤 반 베이스, 화음]
+  const bars = [
+    [36, 43, [60, 64, 67]], [43, 38, [59, 62, 67]], [36, 43, [60, 64, 67]], [41, 43, [57, 60, 65]],
+    [36, 43, [60, 64, 67]], [41, 36, [57, 60, 65]], [43, 38, [59, 62, 67]], [36, 31, [60, 64, 67]],
+  ];
+  bars.forEach(([low, high, chord], bar) => {
+    const at = bar * 8 * eighth;
+    for (let beat = 0; beat < 4; beat++) {
+      const when = at + beat * 2 * eighth;
+      if (beat % 2 === 0) {
+        tuba(track, when, beat === 0 ? low : high, eighth * 1.7);
+        kick(track, when);
+      } else {
+        for (const note of chord) pluck(track, when, note, .07, .12);
+        noise(track, when, .03, .06, random);
+      }
+      woodblock(track, when + eighth, beat % 2 === 1);
+    }
+  });
+  return finish(track);
+}
+
+const COMPOSERS = { happy: composeHappy, spin: composeSpin, theme: composeTheme };
 const VOLUME = .45;
+const MUSIC_VOLUME = .16;
+// 고양이 춤이나 회전 소리가 나는 동안에는 배경 음악을 줄인다.
+const MUSIC_DUCKED = .06;
+let music;
 const buffers = {};
 let context;
 let playing;
@@ -169,6 +237,7 @@ export function playVillageSound(kind) {
     source.stop(context.currentTime + .3);
     playing = null;
   }
+  music?.gain.gain.setTargetAtTime(kind ? MUSIC_DUCKED : MUSIC_VOLUME, context.currentTime, .15);
   if (!kind) return;
   const source = context.createBufferSource();
   const gain = context.createGain();
@@ -178,4 +247,27 @@ export function playVillageSound(kind) {
   source.connect(gain).connect(context.destination);
   source.start();
   playing = { kind, source, gain };
+}
+
+// 사이트 배경 음악. 메인 화면부터 사이트를 나갈 때까지 반복하고, on이 false면 천천히 줄이며 멈춘다.
+// 브라우저는 사용자가 누르기 전에는 소리를 막아 두므로, 먼저 틀어 두고 처음 누를 때 wakeVillageSound로 깨운다.
+export function playMusic(on) {
+  if (on) wakeVillageSound();
+  if (!context || Boolean(music) === on) return;
+  if (!on) {
+    const { source, gain } = music;
+    gain.gain.setTargetAtTime(0, context.currentTime, .25);
+    source.stop(context.currentTime + 1.2);
+    music = null;
+    return;
+  }
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  source.buffer = bufferFor('theme');
+  source.loop = true;
+  gain.gain.value = 0;
+  gain.gain.setTargetAtTime(playing ? MUSIC_DUCKED : MUSIC_VOLUME, context.currentTime, .4);
+  source.connect(gain).connect(context.destination);
+  source.start();
+  music = { source, gain };
 }

@@ -180,7 +180,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
     private void RestoreShelter()
     {
-        spawn = Shelter(Wallet.shelter == SkytrailWorld.SummitId ? 0 : Mathf.Clamp(Wallet.shelter, 0, SkytrailWorld.PeakId));
+        spawn = Shelter(Wallet.shelter == SkytrailWorld.SummitId ? 0 : Mathf.Clamp(Wallet.shelter, 0, SkytrailWorld.Regions.Length - 1));
         if (Wallet.summit is { active: true } run)
         {
             ReturnFromSummit = SkytrailWorld.ClimbEntrance - Vector3.forward * .55f;

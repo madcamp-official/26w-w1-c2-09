@@ -45,10 +45,9 @@ const drawings = {
 };
 
 function GuideArt({ name }) {
-  if (name === 'anger') return <span className="guide-art guide-art--text">💢</span>;
-  return images[name]
-    ? <img className="guide-art" src={images[name]} alt="" draggable="false" />
-    : <svg className="guide-art" viewBox="0 0 64 64">{drawings[name]}</svg>;
+  if (images[name]) return <img className="guide-art" src={images[name]} alt="" draggable="false" />;
+  if (drawings[name]) return <svg className="guide-art" viewBox="0 0 64 64">{drawings[name]}</svg>;
+  return <span className="guide-art guide-art--text">{name}</span>;
 }
 
 const arrows = ['↑', '←', '↓', '→'];

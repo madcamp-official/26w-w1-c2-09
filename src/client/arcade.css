@@ -1,0 +1,102 @@
+.arcade-scene {
+    cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.arcade-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--arcade-color, #8a6a52) 22%, transparent);
+}
+
+.arcade-box,
+.arcade-emoji,
+.arcade-text,
+.arcade-cat {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.arcade-emoji {
+  line-height: 1;
+  filter: drop-shadow(0 calc(var(--arcade-unit) * .4) calc(var(--arcade-unit) * .6) rgb(0 0 0 / .35));
+}
+
+.arcade-emoji[style*='--arcade-tint'] {
+  filter: drop-shadow(0 0 calc(var(--arcade-unit) * 1.2) var(--arcade-tint)) drop-shadow(0 calc(var(--arcade-unit) * .4) calc(var(--arcade-unit) * .6) rgb(0 0 0 / .35));
+}
+
+.arcade-text {
+  color: #fff8ec;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 calc(var(--arcade-unit) * .3) calc(var(--arcade-unit) * .8) rgb(0 0 0 / .55);
+}
+
+.arcade-tone--good { color: #ffe066; }
+.arcade-tone--bad { color: #ffb0a6; }
+
+.arcade-cat {
+  width: auto;
+  filter: drop-shadow(0 calc(var(--arcade-unit) * .6) calc(var(--arcade-unit) * .8) rgb(0 0 0 / .35));
+}
+
+.arcade-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffdd33;
+  font-size: calc(var(--arcade-unit) * 30);
+  font-weight: 900;
+  text-shadow: 0 calc(var(--arcade-unit) * 1) calc(var(--arcade-unit) * 2) rgb(0 0 0 / .5);
+  pointer-events: none;
+}
+
+.catalog-artwork--arcade .catalog-artwork-icon {
+  position: absolute;
+  left: 32%;
+  top: 46%;
+  translate: -50% -50%;
+  font-size: clamp(2.4rem, 9vw, 4.2rem);
+  line-height: 1;
+  filter: drop-shadow(0 .3rem .4rem rgb(0 0 0 / .3));
+}
+
+.arcade-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: .7rem;
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.arcade-picker button {
+  display: grid;
+  gap: .25rem;
+  justify-items: center;
+  width: 100%;
+  padding: .9rem .6rem;
+  border: 2px solid color-mix(in srgb, var(--arcade-color) 55%, #fff);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--arcade-color) 18%, #fffaf2);
+  color: #3f271e;
+  font: inherit;
+  cursor: pointer;
+}
+
+.arcade-picker button:hover,
+.arcade-picker button:focus-visible {
+  border-color: var(--arcade-color);
+  outline: none;
+  transform: translateY(-2px);
+}
+
+.arcade-picker-icon { font-size: 2.2rem; line-height: 1; }
+.arcade-picker span:last-child { font-size: .85rem; color: #7a5a48; }

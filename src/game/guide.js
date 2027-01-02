@@ -3,20 +3,21 @@ import { WATER_SOAK_MS, WATER_STAGE_MS, WATER_TIMED_STAGE_MS, WATER_ZIGZAG_STAGE
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
 import { STANDOFF } from './partyStandoff.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
+import { ARCADE_GAMES, arcadeModeId } from '../minigames/index.js';
 
 const { timed, hearts } = Object.fromEntries(['timed', 'hearts'].map((id) => [id, findSoloMode(id)]));
 const { duel, hunt, rescue, standoff, shared } = Object.fromEntries(
   ['duel', 'hunt', 'rescue', 'standoff', 'shared'].map((id) => [id, findPartyMode(id)]),
 );
 
-// 게임 방법 창에 모드별로 보여줄 내용. 모드를 추가하면 여기에도 같은 id로 적는다.
+// 게임 방법 창에 모드별로 보여줄 내용. 모드를 추가하면 여기에도 같은 id로 적는다. 미니게임은 각 게임 파일의 guide에 적는다.
 // line: 게임을 한마디로, score: 그림과 함께 크게 보여줄 점수, keys: 조작, how: [소제목, 설명], end: 승패나 끝나는 조건.
 // 기기마다 다른 내용은 { keyboard, touch }로 적는다. 컴퓨터와 휴대폰 중 지금 기기의 내용만 나온다.
-// scoreTitle을 주면 점수 가이드 대신 그 제목을 쓴다. score의 bad는 잃거나 끝나는 것이고, art는 GuideSheet.jsx의 그림 이름이다.
+// scoreTitle을 주면 점수 가이드 대신 그 제목을 쓴다. score의 bad는 잃거나 끝나는 것이고, art는 GuideSheet.jsx의 그림 이름이나 이모지다.
 const PET_KEY = { act: '쓰다듬기', keyboard: ['마우스 꾹'], touch: ['손가락 꾹'] };
 const PET_SCORE = [
   { art: 'hand', big: '+10', text: '1초 쓰다듬기' },
-  { art: 'anger', big: '+20', text: '💢 중에 1초 더' },
+  { art: '💢', big: '+20', text: '💢 중에 1초 더' },
   { art: 'clock', big: `+${MAX_NEAR_MISS_BONUS}`, text: '아슬아슬 손 떼면 최대' },
 ];
 const PET_RULES = [
@@ -45,6 +46,7 @@ const CAT_KEYS = [
 const STAMINA = ['체력 조절', '달리면 체력이 쭉 줄고, 걸으면 다시 차올라요. 잡을 수 있을 때 달리세요!'];
 
 export const MODE_GUIDE = {
+  ...Object.fromEntries(ARCADE_GAMES.map((game) => [arcadeModeId(game), game.guide])),
   classic: {
     line: '고양이가 돌아보기 직전까지, 간 크게 쓰다듬기!',
     score: PET_SCORE,
@@ -165,7 +167,7 @@ export const MODE_GUIDE = {
       { act: '위쪽 버튼 누르기', touch: ['말하기 · 상점 · 가방 · 지도'] },
     ],
     how: [
-      ['퀘스트', '안내소에 떠 있는 노란 수정을 찾아가세요. 츄르 먹기, 물 피하기, 쓰다듬기, 다트 던지기가 기다려요. 깬 퀘스트는 2분 뒤에 또 할 수 있어요.'],
+      ['퀘스트', '안내소에 떠 있는 노란 수정을 찾아가세요. 다트 던지기부터 쥐 잡기, 생선 낚시까지 미니게임이 잔뜩! 고양이 카페에서는 하고 싶은 걸 골라요. 깬 퀘스트는 2분 뒤에 또 할 수 있어요.'],
       ['더 벌고 싶다면', '미니게임을 깨고 계속하기를 누르면 레벨이 올라요. 어려워지는 만큼 코인도 많이! 실패하면 첫 보상만 받아요.'],
       ['모찌의 구름길', '발판을 뛰어올라 노란 간식 조각 6개와 초록 체크 도장 3개를 모아 결승점으로! 빨간 열매는 다쳤을 때 먹을 수 있어요.'],
       ['코인 쓰기', '모찌네 가게에서 스카프, 망토, 다트 장갑, 츄르 응원권으로 바꿔요. 다트 장갑을 끼면 냥펀치가 2배!'],
@@ -271,7 +273,7 @@ export const MODE_GUIDE = {
     line: '속이는 고양이, 버티는 집사. 눈치 싸움 두 판!',
     score: [
       { art: 'hand', big: `${standoff.targetPetMs / 1_000}초`, text: '쓰다듬으면 집사 승리' },
-      { art: 'anger', big: `×${STANDOFF.riskRate}`, text: '💢에도 버티면 시간' },
+      { art: '💢', big: `×${STANDOFF.riskRate}`, text: '💢에도 버티면 시간' },
       { art: 'heart', big: '-1', text: `들키면 목숨과 ${STANDOFF.penaltyMs / 1_000}초`, bad: true },
     ],
     keys: [...CAT_KEYS, { act: '집사 츄르', keyboard: ['Space'], touch: ['츄르 버튼'] }],

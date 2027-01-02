@@ -1,4 +1,6 @@
 // 마을 미니게임 퀘스트를 깬 뒤 이어서 하는 레벨. 레벨 1은 원래 퀘스트이고, 레벨 2부터는 제한시간 안에 목표를 채운다.
+import { findArcadeGame } from '../minigames/index.js';
+
 export const LAST_QUEST_LEVEL = 5;
 export const QUEST_LEVEL_SECONDS = 30;
 const BLESSED = 0.85;
@@ -13,7 +15,7 @@ const goals = {
 
 export function questLevel(quest, level) {
   if (level === 1) return { goal: quest.goal, mode: { seconds: undefined, targetScore: quest.goal } };
-  const goal = Math.ceil(goals[quest.mode][level - 2] * (quest.blessed ? BLESSED : 1));
+  const goal = Math.ceil((goals[quest.mode] ?? findArcadeGame(quest.mode).questGoals)[level - 2] * (quest.blessed ? BLESSED : 1));
   const harder = 0.9 ** (level - 1);
   return {
     goal,
