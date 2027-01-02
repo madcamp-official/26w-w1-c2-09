@@ -44,8 +44,9 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
   }));
   const [hallOpen, setHallOpen] = useState(false);
   const wagerAck = useRef(null);
-  const park = useSkytrailPark(parkReady ? parkAccount : null, position, ({ players, wagers, greetings, games }) => {
+  const park = useSkytrailPark(parkReady ? parkAccount : null, position, ({ players, wagers, greetings, games, drops }) => {
     sendQuestMessage('park-players', { players });
+    if (drops) sendQuestMessage('park-drops', { drops });
     if (wagers?.length) sendQuestMessage('park-wagers', { wagers });
     if (greetings?.length) sendQuestMessage('park-greetings', { greetings });
     const match = games?.launch;
@@ -114,6 +115,19 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       park.attack(event.data.target, event.data.damage).catch((error) => {
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 공격해 주세요.' });
       });
+    }
+    if (event.data?.type === 'park-drop' && parkReady && event.data.drop) {
+      // 쓰러진 순간 지갑은 이미 비었으므로 잠깐 연결이 끊겨도 꾸러미를 몇 번 더 보낸다.
+      const send = (tries) => park.drop(event.data.drop).catch(() => {
+        if (tries > 1) setTimeout(() => send(tries - 1), 1000);
+      });
+      send(4);
+    }
+    if (event.data?.type === 'park-pickup' && parkReady) {
+      park.pickup(event.data.id)
+        .then(({ id, name, loot }) => sendQuestMessage('park-pickup-result', { pickup: { id, name, loot } }))
+        .catch((error) => sendQuestMessage('park-pickup-result', { pickup: { id: event.data.id, failed: true,
+          message: error.status === 404 ? error.message : '' } }));
     }
     if (event.data?.type === 'skytrail-quest' && !parkRoom && !gamesOpen && !hallOpen && !catalogOpen && !paused && questRun.current === null
       && validSkytrailQuest(event.data.quest)) {

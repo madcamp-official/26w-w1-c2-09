@@ -25,6 +25,12 @@ mergeInto(LibraryManager.library, {
   MochiParkAttack: function (target, damage) {
     window.parent.postMessage({ type: 'park-attack', target: UTF8ToString(target), damage: damage }, location.origin);
   },
+  MochiParkDrop: function (payload) {
+    window.parent.postMessage({ type: 'park-drop', drop: JSON.parse(UTF8ToString(payload)) }, location.origin);
+  },
+  MochiParkPickup: function (id) {
+    window.parent.postMessage({ type: 'park-pickup', id: UTF8ToString(id) }, location.origin);
+  },
   MochiSkytrailQuest: function (payload) {
     if (window.parent === window) return 0;
     window.parent.postMessage({ type: 'skytrail-quest', quest: JSON.parse(UTF8ToString(payload)) }, location.origin);

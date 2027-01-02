@@ -138,6 +138,14 @@
         instance.SendMessage(receiver, 'ApplyParkGreetings', JSON.stringify({ greetings: event.data.greetings }));
         return;
       }
+      if (type === 'park-drops' && Array.isArray(event.data.drops)) {
+        instance.SendMessage(receiver, 'ApplyParkDrops', JSON.stringify({ drops: event.data.drops }));
+        return;
+      }
+      if (type === 'park-pickup-result' && event.data.pickup) {
+        instance.SendMessage(receiver, 'ApplyParkPickup', JSON.stringify(event.data.pickup));
+        return;
+      }
       if (type === 'park-greeting-message' && typeof event.data.message === 'string') {
         instance.SendMessage(receiver, 'ShowParkGreetingMessage', event.data.message);
         return;

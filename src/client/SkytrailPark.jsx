@@ -95,6 +95,8 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
     game: (action, fields) => parkRequest('games', { action, ...fields }, token.current),
     greet: (target, kind) => parkRequest('greet', { target, kind }, token.current),
     attack: (target, damage) => parkRequest('attack', { target, damage }, token.current),
+    drop: (drop) => parkRequest('drop', drop, token.current),
+    pickup: (id) => parkRequest('pickup', { id }, token.current),
   };
 }
 

@@ -8,9 +8,22 @@ const ACCOUNT_CHECK_MS = 5_000;
 const ATTACK_DAMAGE = [10, 20];
 const NEAR_DISTANCE = 3.65;
 const NEAR_HEIGHT = 1.35;
+// 쓰러진 고양이가 떨어뜨린 꾸러미는 누군가 주울 때까지 마을에 남는다.
+const MAX_DROPS = 64;
+const PICKUP_DISTANCE = 1.6;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const count = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
+
+function readLoot(loot) {
+  if (!loot || !count(loot.leaves) || !count(loot.arrows) || !Number.isSafeInteger(loot.clothes)
+    || loot.clothes < 0 || loot.clothes > 3 || typeof loot.bow !== 'boolean' || typeof loot.blessing !== 'boolean') return null;
+  const { leaves, arrows, clothes, bow, blessing } = loot;
+  return { leaves, arrows, clothes, bow, blessing };
+}
 
 export function installPark(api, accounts, games, hall, resolveWagers) {
   const visitors = new Map();
+  const drops = new Map();
 
   function activeVisitors() {
     const now = performance.now();
@@ -88,6 +101,34 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     return res.status(204).end();
   });
 
+  api.post('/api/park/drop', authorize, (req, res) => {
+    const visitor = res.locals.visitor;
+    const { id, x, y, z } = req.body ?? {};
+    const loot = readLoot(req.body?.loot);
+    if (typeof id !== 'string' || !uuid.test(id) || !loot || ![x, y, z].every(Number.isFinite)
+      || Math.abs(x) > 88 || y < -6 || y > 18 || z < -52 || z > 80) {
+      return res.status(400).json({ message: '떨어뜨린 꾸러미 형식이 올바르지 않아요.' });
+    }
+    if (drops.has(id)) return res.status(204).end();
+    if (!loot.leaves && !loot.arrows && !loot.clothes && !loot.bow && !loot.blessing) return res.status(204).end();
+    while (drops.size >= MAX_DROPS) drops.delete(drops.keys().next().value);
+    drops.set(id, { id, x, y, z, name: visitor.name, loot });
+    return res.status(204).end();
+  });
+
+  api.post('/api/park/pickup', authorize, (req, res) => {
+    const visitor = res.locals.visitor;
+    const drop = drops.get(req.body?.id);
+    if (!drop) return res.status(404).json({ message: '이미 누군가 주운 꾸러미예요.' });
+    if (visitor.inQuest || visitor.health <= 0) return res.status(409).json({ message: '지금은 꾸러미를 주울 수 없어요.' });
+    const { position } = visitor;
+    if (Math.hypot(drop.x - position.x, drop.z - position.z) > PICKUP_DISTANCE || Math.abs(drop.y - position.y) > NEAR_HEIGHT) {
+      return res.status(409).json({ message: '꾸러미 가까이 가서 주워 주세요.' });
+    }
+    drops.delete(drop.id);
+    return res.json({ id: drop.id, name: drop.name, loot: drop.loot });
+  });
+
   function nearbyFriend(sender, target) {
     const friend = activeVisitors().find(({ id }) => id === target && id !== sender.id);
     if (!friend || Math.hypot(friend.position.x - sender.position.x, friend.position.z - sender.position.z) > NEAR_DISTANCE
@@ -124,6 +165,7 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
       greetings: visitor.greetings.map(({ until, ...entry }) => entry),
       wagers: resolveWagers ? await resolveWagers(p?.wagers) : [],
       players: active.filter((other) => other !== visitor).map(({ id, name, position }) => ({ id, name, ...position })),
+      drops: [...drops.values()].map(({ id, x, y, z, name }) => ({ id, x, y, z, name })),
     });
   });
 
