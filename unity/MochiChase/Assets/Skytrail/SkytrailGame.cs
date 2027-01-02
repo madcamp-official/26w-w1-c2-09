@@ -97,9 +97,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float TowerSpinDelay = .45f;
     private float towerRest;
     private bool spinningOnTower;
-    internal bool NearCatTower => !summitActive && System.Array.Exists(world.CatTowers, tower => tower.IsNear(CatPosition));
+    // 구름길 도전 중에도 광장의 캣타워와 캣휠은 그대로 쓸 수 있다.
+    internal bool NearCatTower => System.Array.Exists(world.CatTowers, tower => tower.IsNear(CatPosition));
     // 옆 안내소와 둘 다 가까우면 퀘스트 안내를 먼저 보여 준다.
-    internal bool NearCatWheel => !summitActive && nearby == -1 && WheelNearby != null;
+    internal bool NearCatWheel => nearby == -1 && WheelNearby != null;
 
     internal static bool TryOpenFromWeb()
     {

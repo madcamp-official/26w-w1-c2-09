@@ -165,7 +165,7 @@ export function installPark(api, accounts, games, hall, resolveWagers) {
     visitor.inQuest = p?.inQuest !== false;
     visitor.health = Number.isFinite(health) ? health : 0;
     if (p && [p.x, p.y, p.z, p.yaw].every(Number.isFinite)
-      // 넓힌 마을(가로 ±88, 남쪽 -56)과 바다 가장자리까지 받는다.
+      // 마을 땅(가로 ±74, 남쪽 -46)보다 넉넉하게 바다 가장자리와 구름길까지 받는다.
       && Math.abs(p.x) <= 96 && p.y >= -6 && p.y <= 18 && p.z >= -60 && p.z <= 80) {
       visitor.position = { x: p.x, y: p.y, z: p.z, yaw: p.yaw % 360,
         coat: [1, 2].includes(p.coat) ? p.coat : 0, breed: Number.isInteger(p.breed) && p.breed > 0 && p.breed < 8 ? p.breed : 0,

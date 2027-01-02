@@ -8,23 +8,24 @@ internal static class SkytrailTerrain
     internal const float SeaMaxDepth = -1.05f;
     private const float SeaSurface = -.32f;
     private const float RiverSurface = -.18f;
-    internal const float MapHalfWidth = 92;
-    internal const float MapSouth = -56;
-    internal const float MapNorth = 54;
+    // 땅은 가로 ±74m, 남북 -46~42m다. 넓혔던 마을을 면적 2/3로 줄이고, 놀이기구와 안내소 크기는 그대로 간격만 좁혔다.
+    internal const float MapHalfWidth = 76;
+    internal const float MapSouth = -44;
+    internal const float MapNorth = 46;
     internal const float PeakTier = 1.45f;
-    internal static readonly Vector3 Peak = new(32, 7 * PeakTier, 40);
+    internal static readonly Vector3 Peak = new(32, 7 * PeakTier, 36);
 
     // 마을 바깥으로 넓힌 지역마다 지형이 다르다.
     internal enum Biome { Grass, Desert, Meadow, Autumn, Stone, Snow, Island }
 
-    private static bool IsLand(int x, int z) => z >= -56 && z <= 48
-        && Mathf.Abs(x) <= 88 - Mathf.Max(0, Mathf.Abs(z - 4) - 30) * .9f;
+    private static bool IsLand(int x, int z) => z >= -44 && z <= 40
+        && Mathf.Abs(x) <= 72 - Mathf.Max(0, Mathf.Abs(z - 4) - 24) * .9f;
 
     internal static float RiverZ(float x) => x > 16 || x < -12 ? 16 : 12;
 
     // 동쪽 강이 넓어진 호수 한가운데에 섬이 있다.
-    private static bool IsIsland(int x, int z) => x >= 56 && x <= 64 && z >= 12 && z <= 20;
-    private static bool IsLake(int x, int z) => x >= 48 && x <= 72 && z >= 4 && z <= 28 && !IsIsland(x, z);
+    private static bool IsIsland(int x, int z) => x >= 44 && x <= 52 && z >= 8 && z <= 16;
+    private static bool IsLake(int x, int z) => x >= 40 && x <= 56 && z >= 4 && z <= 20 && !IsIsland(x, z);
 
     private static bool IsRiver(int x, int z) => !IsIsland(x, z)
         && (z == RiverZ(x) || z == 16 && (x == -12 || x == 16) || IsLake(x, z));
@@ -34,11 +35,11 @@ internal static class SkytrailTerrain
         int tileX = Mathf.RoundToInt(x / Step) * Step;
         int tileZ = Mathf.RoundToInt(z / Step) * Step;
         if (IsIsland(tileX, tileZ)) return Biome.Island;
-        if (x <= -38 && z < 12) return Biome.Desert;
-        if (x <= -40 && z > 20) return Biome.Meadow;
-        if (z <= -34 && Mathf.Abs(x) <= 40) return Biome.Autumn;
-        if (x >= 40 && z <= -14) return Biome.Stone;
-        if (x >= 62 && z >= 24) return Biome.Snow;
+        if (x <= -31 && z < 10) return Biome.Desert;
+        if (x <= -33 && z > 16) return Biome.Meadow;
+        if (z <= -28 && Mathf.Abs(x) <= 33) return Biome.Autumn;
+        if (x >= 33 && z <= -11) return Biome.Stone;
+        if (x >= 51 && z >= 20) return Biome.Snow;
         return Biome.Grass;
     }
 
@@ -53,7 +54,8 @@ internal static class SkytrailTerrain
         if (IsRiver(tileX, tileZ)) return -.64f;
         int peakDistance = (int)(Mathf.Abs(tileX - Peak.x) + Mathf.Abs(tileZ - Peak.z)) / Step;
         float peak = Mathf.Max(0, 7 - Mathf.Max(0, peakDistance - 1)) * PeakTier;
-        return Mathf.Max(peak, Mathf.Max(Crest(tileX, tileZ, -32, 34), Crest(tileX, tileZ, 36, -16)));
+        // 두 언덕은 안내소와 놀이기구가 모두 평지에 남는 자리에 둔다.
+        return Mathf.Max(peak, Mathf.Max(Crest(tileX, tileZ, -40, 16), Crest(tileX, tileZ, 28, -16)));
     }
 
     internal static bool TouchesWater(Vector3 feet, out bool atSea)
@@ -107,9 +109,9 @@ internal static class SkytrailTerrain
     {
         var terrain = Group(parent, "섬과 바다", Vector3.zero);
         Box(terrain, "바다", new Vector3(0, SeaSurface - .06f, 0), new Vector3(300, .12f, 240), 0x529ABD);
-        for (int z = -56; z <= 48; z += Step)
+        for (int z = -44; z <= 40; z += Step)
         {
-            for (int x = -88; x <= 88; x += Step)
+            for (int x = -72; x <= 72; x += Step)
             {
                 if (!IsLand(x, z)) continue;
                 float top = Height(x, z);
@@ -134,8 +136,8 @@ internal static class SkytrailTerrain
         }
         for (int i = 0; i < 80; i++)
         {
-            float x = (i % 2 == 0 ? -1 : 1) * (90 + i % 6 * 1.4f);
-            float z = i % 40 * 2.6f - 52;
+            float x = (i % 2 == 0 ? -1 : 1) * (74 + i % 6 * 1.4f);
+            float z = i % 40 * 2.2f - 44;
             Box(terrain, "물결", new Vector3(x, -.306f, z),
                 new Vector3(1.2f + i % 4 * .4f, .016f, .09f), 0x89C2D3);
         }
@@ -152,7 +154,7 @@ internal static class SkytrailTerrain
             case Biome.Stone when roll % 3 == 0: Rocks(terrain, spot, roll); break;
             case Biome.Snow when roll == 0 || roll == 3: SnowyPine(terrain, spot); break;
             case Biome.Island when roll % 3 == 0: Palm(terrain, spot); break;
-            case Biome.Grass when !shore && Mathf.Abs(spot.x) >= 24 && roll == 0 && (top < 4 || Mathf.Abs(spot.z - Peak.z) > 2):
+            case Biome.Grass when !shore && Mathf.Abs(spot.x) >= 20 && roll == 0 && (top < 4 || Mathf.Abs(spot.z - Peak.z) > 2):
                 SkytrailRoute.BlockTree(terrain, spot, top > .6f ? 1.15f : .9f);
                 break;
         }

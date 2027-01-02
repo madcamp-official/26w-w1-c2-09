@@ -51,22 +51,22 @@ internal sealed class SkytrailRoute
 
         int[] seedSteps = { 1, 3, 6, 8, 11, 13 };
         for (int i = 0; i < Seeds.Length; i++)
-            Seeds[i] = Relic("간식 조각", Steps[seedSteps[i]] + Vector3.up * .63f, Gold, .48f);
+            Seeds[i] = Relic("간식 조각", Steps[seedSteps[i]] + Vector3.up * .63f, Gold, .48f, RelicShape.Treat);
 
         int[] sealSteps = { 5, 10, 15 };
         for (int i = 0; i < Seals.Length; i++)
         {
             var location = Steps[sealSteps[i]];
             Checkpoints[i] = location + Vector3.back * 1.15f;
-            Seals[i] = Relic("체크 도장", location + new Vector3(-1.7f, .69f, .2f), Mint, .72f);
+            Seals[i] = Relic("체크 도장", location + new Vector3(-1.7f, .69f, .2f), Mint, .72f, RelicShape.Stamp);
             MakeShrine(location, i);
         }
 
         MakeBranch();
         MakePuzzle();
 
-        Hearts[0] = Relic("회복 열매", Steps[7] + new Vector3(-.65f, .52f, .55f), 0xF67D78u, .42f);
-        Hearts[1] = Relic("회복 열매", Steps[12] + new Vector3(.65f, .52f, .55f), 0xF67D78u, .42f);
+        Hearts[0] = Relic("회복 열매", Steps[7] + new Vector3(-.65f, .52f, .55f), 0xF67D78u, .42f, RelicShape.Berry);
+        Hearts[1] = Relic("회복 열매", Steps[12] + new Vector3(.65f, .52f, .55f), 0xF67D78u, .42f, RelicShape.Berry);
         Thorns.Add(MakeThorns(root, Steps[7] + new Vector3(.65f, 0, -.28f)));
         Thorns.Add(MakeThorns(root, Steps[9] + new Vector3(0, 0, -.62f)));
         Thorns.Add(MakeThorns(root, Steps[12] + new Vector3(-.66f, 0, -.32f)));
@@ -83,7 +83,7 @@ internal sealed class SkytrailRoute
             var fin = Block(Box(Gate, "봉화 날개", position, new Vector3(.19f, .94f, .33f), LightStone));
             fin.localRotation = Quaternion.Euler(0, i * 90 + 45, -15);
         }
-        Beacon = Relic("완주 깃발", summit + Vector3.up * 1.23f, Gold, .7f);
+        Beacon = Relic("완주 깃발", summit + Vector3.up * 1.23f, Gold, .7f, RelicShape.Flag);
         Beacon.gameObject.SetActive(false);
     }
 
@@ -96,7 +96,7 @@ internal sealed class SkytrailRoute
             Block(Box(root, "샛길 석재", position - Vector3.up * .59f, new Vector3(1.27f, .40f, 1.38f), DarkStone));
             Part(root, "길꽃", PrimitiveType.Sphere, position + new Vector3(-.47f, .14f, 0), Vector3.one * .18f, 0xC8BCF8u);
         }
-        MoonShard = Relic("숨은 츄르", positions[1] + Vector3.up * .59f, 0xC4ADEEu, .63f);
+        MoonShard = Relic("숨은 츄르", positions[1] + Vector3.up * .59f, 0xC4ADEEu, .63f, RelicShape.Churu);
     }
 
     private void MakePuzzle()
@@ -234,11 +234,60 @@ internal sealed class SkytrailRoute
         return new Bounds(location + Vector3.up * .14f, new Vector3(.93f, .28f, .75f));
     }
 
-    private Transform Relic(string name, Vector3 at, uint color, float size)
+    // 줍는 물건은 색만이 아니라 모양으로도 구분한다. 마을 안내소의 퀘스트 수정과 헷갈리지 않게 수정 모양은 쓰지 않는다.
+    private enum RelicShape { Treat, Stamp, Berry, Churu, Flag }
+
+    private Transform Relic(string name, Vector3 at, uint color, float size, RelicShape shape)
     {
         var center = Group(root, name, at);
-        var gem = Box(center, "수정", Vector3.zero, new Vector3(size * .58f, size * .76f, size * .58f), color);
-        gem.localRotation = Quaternion.Euler(32, 24, 38);
+        switch (shape)
+        {
+            case RelicShape.Treat:
+                // 생선 모양 간식 과자
+                Part(center, "생선 몸통", PrimitiveType.Sphere, Vector3.zero, new Vector3(size * .95f, size * .52f, size * .34f), color);
+                Box(center, "생선 꼬리", new Vector3(-size * .56f, 0, 0), new Vector3(size * .34f, size * .34f, size * .12f), color)
+                    .localRotation = Quaternion.Euler(0, 0, 45);
+                for (int side = -1; side <= 1; side += 2)
+                    Part(center, "생선 눈", PrimitiveType.Sphere, new Vector3(size * .28f, size * .07f, side * size * .15f),
+                        Vector3.one * size * .09f, 0x4A3222u);
+                break;
+            case RelicShape.Stamp:
+                // 양면에 발바닥이 찍힌 둥근 도장
+                Part(center, "도장 판", PrimitiveType.Cylinder, Vector3.zero, new Vector3(size * .78f, size * .06f, size * .78f), color)
+                    .localRotation = Quaternion.Euler(90, 0, 0);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Part(center, "발바닥 도장", PrimitiveType.Sphere, new Vector3(0, -size * .09f, side * size * .065f),
+                        new Vector3(size * .3f, size * .24f, size * .04f), 0xFFFFFFu);
+                    for (int toe = -1; toe <= 1; toe++)
+                        Part(center, "발가락 도장", PrimitiveType.Sphere,
+                            new Vector3(toe * size * .15f, size * (toe == 0 ? .17f : .11f), side * size * .065f),
+                            new Vector3(size * .12f, size * .12f, size * .04f), 0xFFFFFFu);
+                }
+                break;
+            case RelicShape.Berry:
+                // 잎이 달린 동그란 열매
+                Part(center, "열매", PrimitiveType.Sphere, Vector3.zero, Vector3.one * size * .62f, color);
+                Part(center, "열매 꼭지", PrimitiveType.Cylinder, Vector3.up * size * .34f, new Vector3(size * .05f, size * .08f, size * .05f), 0x6B4A2Fu);
+                Part(center, "열매 잎", PrimitiveType.Sphere, new Vector3(size * .12f, size * .37f, 0), new Vector3(size * .28f, size * .06f, size * .16f), 0x5FA84Au)
+                    .localRotation = Quaternion.Euler(0, 0, 20);
+                break;
+            case RelicShape.Churu:
+                // 비스듬히 선 츄르 스틱
+                var stick = Group(center, "츄르 스틱", Vector3.zero);
+                stick.localRotation = Quaternion.Euler(0, 0, 24);
+                Part(stick, "츄르 봉지", PrimitiveType.Cylinder, Vector3.zero, new Vector3(size * .28f, size * .45f, size * .28f), color);
+                Part(stick, "츄르 끝", PrimitiveType.Cylinder, Vector3.up * size * .5f, new Vector3(size * .2f, size * .06f, size * .2f), 0xFFFFFFu);
+                Box(stick, "츄르 띠", Vector3.zero, new Vector3(size * .29f, size * .12f, size * .29f), 0xFFF4C2u);
+                break;
+            case RelicShape.Flag:
+                // 완주하면 결승점 위에 꽂히는 발바닥 깃발
+                Part(center, "깃대", PrimitiveType.Cylinder, Vector3.zero, new Vector3(size * .07f, size * .7f, size * .07f), 0x6B4E3Au);
+                Box(center, "깃발 천", new Vector3(size * .34f, size * .42f, 0), new Vector3(size * .62f, size * .42f, size * .05f), color);
+                Part(center, "깃발 발자국", PrimitiveType.Sphere, new Vector3(size * .34f, size * .42f, 0), new Vector3(size * .2f, size * .2f, size * .07f), 0x8C3B3Fu);
+                Part(center, "깃대 꼭지", PrimitiveType.Sphere, Vector3.up * size * .72f, Vector3.one * size * .12f, 0xFFE9A3u);
+                break;
+        }
         for (int i = 0; i < 3; i++)
         {
             var angle = i * 2.094f;
