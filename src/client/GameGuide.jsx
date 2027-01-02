@@ -56,7 +56,8 @@ function Rules({ rules, className }) {
 export function ModeGuide({ modeId, onClose, onStart, inVillage = false }) {
   const confirm = useRef(null);
   const mode = findPartyMode(modeId) ?? findSoloMode(modeId);
-  const basics = WITHOUT_BASICS.includes(mode.id) ? [] : GUIDE_BASICS;
+  // 쓰다듬기 공통 규칙은 쓰다듬기 계열에만 보여 준다. 미니게임은 각자 규칙만 보인다.
+  const basics = WITHOUT_BASICS.includes(mode.id) || mode.arcade ? [] : GUIDE_BASICS;
   // 닉네임에서 엔터로 넘어온 뒤 한 번 더 누르면 바로 시작되게 한다.
   useEffect(() => {
     if (!inVillage) confirm.current.focus();

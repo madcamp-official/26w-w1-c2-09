@@ -122,7 +122,7 @@ public sealed partial class SkytrailGame
         var position = CatPosition;
         currentRegion = summitActive ? SkytrailWorld.SummitId : 0;
         nearby = -1;
-        for (int i = 1; i <= SkytrailWorld.PeakId; i++)
+        for (int i = 1; i < SkytrailWorld.Regions.Length; i++)
         {
             if (i == SkytrailWorld.SummitId) continue;
             var region = SkytrailWorld.Regions[i];
@@ -169,7 +169,7 @@ public sealed partial class SkytrailGame
 
     internal void Travel(int region)
     {
-        if (Panel != AdventurePanel.Map || region < 0 || region > SkytrailWorld.PeakId || region == SkytrailWorld.SummitId || !Wallet.Found(region)) return;
+        if (Panel != AdventurePanel.Map || region < 0 || region >= SkytrailWorld.Regions.Length || region == SkytrailWorld.SummitId || !Wallet.Found(region)) return;
         EndRange();
         if (summitActive)
         {

@@ -70,7 +70,8 @@ internal sealed class SkytrailWallet
 
     internal bool RestoreRegionRecords()
     {
-        if (best?.Length == 7) Array.Resize(ref best, SkytrailWorld.Regions.Length);
+        // 지역이 늘어난 뒤에도 예전 기록(7칸, 8칸)을 그대로 이어 쓴다.
+        if (best != null && best.Length < SkytrailWorld.Regions.Length) Array.Resize(ref best, SkytrailWorld.Regions.Length);
         if (clearedAt == null) clearedAt = new long[SkytrailWorld.Regions.Length];
         else if (clearedAt.Length != SkytrailWorld.Regions.Length) Array.Resize(ref clearedAt, SkytrailWorld.Regions.Length);
         return best?.Length == SkytrailWorld.Regions.Length;
