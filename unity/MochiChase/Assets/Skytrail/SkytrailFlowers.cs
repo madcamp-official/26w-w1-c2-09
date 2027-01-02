@@ -8,10 +8,9 @@ internal sealed class SkytrailFlowers
     private float time;
     internal bool Nearby { get; private set; }
 
-    internal SkytrailFlowers(Transform scenery, Transform cat)
+    // locations는 마을 전체에 흩어 심은 꽃밭 자리다(SkytrailWorld.FlowerBeds).
+    internal SkytrailFlowers(Transform scenery, Transform cat, Vector2[] locations)
     {
-        Vector2[] locations = { new(-1.6f, -1.4f), new(5.7f, 2.3f), new(-9.5f, 3.45f),
-            new(1.55f, -10.4f), new(18.2f, 8.0f), new(-19.5f, 22.4f) };
         uint[] colors = { 0xF093ADu, 0xFFE4A3u, 0xBCB1F0u, 0xF9E9DCu, 0xEF9D72u, 0xF0B8DEu };
         var garden = Group(scenery, "마을 꽃밭", Vector3.zero);
         beds = new Vector3[locations.Length];
