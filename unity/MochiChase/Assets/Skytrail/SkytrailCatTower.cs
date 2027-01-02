@@ -4,12 +4,15 @@ using static ChaseRoom;
 internal sealed class SkytrailCatTower
 {
     private const float PlatformHeight = 1.31f;
-    private const float PlatformHalfWidth = .75f;
+    // 가장자리에 걸쳐 선 고양이도 올라탄 것으로 본다.
+    private const float PlatformHalfWidth = .75f + .23f;
     private const float MaxSpinSpeed = 315f;
-    private const float SpinAcceleration = 102f;
-    private const float SpinDeceleration = MaxSpinSpeed / 3f;
+    private const float SpinAcceleration = 420f;
+    private const float SpinDeceleration = 300f;
+    internal const float CatSpinSpeed = 1080f;
     private readonly Transform platform;
     private float speed;
+    internal float Pace => speed / MaxSpinSpeed;
 
     internal SkytrailCatTower(Transform parent)
     {
@@ -46,11 +49,15 @@ internal sealed class SkytrailCatTower
     internal Vector3 Advance(Vector3 feet, bool riding, bool turning, float dt, out float angle)
     {
         speed = Mathf.MoveTowards(speed, turning ? MaxSpinSpeed : 0, (turning ? SpinAcceleration : SpinDeceleration) * dt);
-        angle = speed * dt;
-        if (angle == 0) return Vector3.zero;
-        platform.Rotate(0, angle, 0, Space.Self);
+        float turn = speed * dt;
+        // 고양이는 발판보다 훨씬 빠르게 제자리에서 돈다.
+        angle = Pace * CatSpinSpeed * dt;
+        if (turn == 0) return Vector3.zero;
+        platform.Rotate(0, turn, 0, Space.Self);
         if (!riding) return Vector3.zero;
         var offset = feet - platform.position;
-        return Quaternion.AngleAxis(angle, Vector3.up) * offset - offset;
+        var motion = Quaternion.AngleAxis(turn, Vector3.up) * offset - offset;
+        if (turning) motion -= new Vector3(offset.x, 0, offset.z) * Mathf.Min(1, 3 * dt);
+        return motion;
     }
 }

@@ -11,7 +11,7 @@ public sealed partial class SkytrailGame
     {
         public string id, name;
         public float x, y, z, yaw;
-        public int coat, breed;
+        public int coat, breed, act;
         public string say, sayId;
     }
 
@@ -46,7 +46,7 @@ public sealed partial class SkytrailGame
         internal Transform cat;
         internal MochiModel model;
         internal ParkPlayer data;
-        internal float stride;
+        internal float stride, danceTime, danceBlend;
         internal float greetingUntil;
         internal string greeting, heardId;
     }
@@ -68,7 +68,7 @@ public sealed partial class SkytrailGame
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern void MochiParkPosition(
-        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed);
+        float x, float y, float z, float heading, int coat, float health, int cleared, int coins, string wagers, int inRange, int inQuest, int breed, int act);
     [DllImport("__Internal")] private static extern void MochiParkWagerAck(string id, int accepted);
     [DllImport("__Internal")] private static extern void MochiParkGreet(string id, string kind);
     [DllImport("__Internal")] private static extern void MochiParkAttack(string id, int damage);
@@ -199,6 +199,10 @@ public sealed partial class SkytrailGame
     [Preserve]
     public void ShowParkGreetingMessage(string message) => Announce(message);
 
+    // 1은 해피캣 춤, 2는 캣타워 회전. 웹은 이 번호로 소리를 내고 다른 집사에게도 같은 동작을 보여 준다.
+    private int CatAct => AdventureBlocksInput || JournalOpen || Cleared || Health == 0 || rangeActive || RidingCatWheel ? 0
+        : spinningOnTower ? 2 : catReactions.Dancing ? 1 : 0;
+
     private void UpdateParkPresence()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -210,7 +214,7 @@ public sealed partial class SkytrailGame
             var p = CatPosition;
             var ids = Wallet.wagers.Count == 0 ? "" : string.Join(",", Wallet.wagers.ConvertAll(hold => hold.id));
             MochiParkPosition(p.x, p.y, p.z, motor.transform.eulerAngles.y, Wallet.equipped, Health,
-                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed);
+                Wallet.cleared, Wallet.leaves, ids, rangeActive ? 1 : 0, questActive ? 1 : 0, mochi.Breed, CatAct);
         }
 #endif
         foreach (var guest in guests.Values)
@@ -219,9 +223,20 @@ public sealed partial class SkytrailGame
             var delta = point - guest.cat.position;
             float alpha = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 15);
             guest.cat.position = delta.sqrMagnitude > 36f ? point : Vector3.Lerp(guest.cat.position, point, alpha);
-            guest.cat.rotation = Quaternion.Slerp(guest.cat.rotation, Quaternion.Euler(0, guest.data.yaw, 0), alpha);
+            if (guest.data.act == 2) guest.cat.Rotate(0, SkytrailCatTower.CatSpinSpeed * Time.unscaledDeltaTime, 0, Space.World);
+            else guest.cat.rotation = Quaternion.Slerp(guest.cat.rotation, Quaternion.Euler(0, guest.data.yaw, 0), alpha);
             guest.stride += Time.unscaledDeltaTime * 16;
             guest.model.Pose(guest.stride, delta.sqrMagnitude > .015f ? Mathf.Sin(guest.stride) * 24f : 0, false, 0);
+            guest.danceBlend = Mathf.MoveTowards(guest.danceBlend, guest.data.act == 1 ? 1 : 0, Time.unscaledDeltaTime / .25f);
+            if (guest.danceBlend == 0)
+            {
+                guest.danceTime = 0;
+                continue;
+            }
+            guest.danceTime = Mathf.Repeat(guest.danceTime + Time.unscaledDeltaTime, MochiModel.HappyDuration);
+            var towardsView = view.transform.position - guest.cat.position;
+            guest.model.PoseHappy(guest.danceTime, Mathf.DeltaAngle(guest.cat.eulerAngles.y,
+                Mathf.Atan2(towardsView.x, towardsView.z) * Mathf.Rad2Deg), Mathf.SmoothStep(0, 1, guest.danceBlend));
         }
     }
 

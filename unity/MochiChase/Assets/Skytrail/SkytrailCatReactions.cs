@@ -8,6 +8,8 @@ internal sealed class SkytrailCatReactions
     private bool happyRequested;
     private float idleTime, time, blend, facing;
 
+    internal bool Dancing => reaction == Reaction.Happy && blend > .3f;
+
     internal void Advance(MochiModel model, bool approachedFlower, bool nearFlower, bool grounded, bool still,
         float towardsCamera, float dt)
     {
@@ -16,7 +18,10 @@ internal sealed class SkytrailCatReactions
             happyRequested = true;
             if (reaction == Reaction.Happy) time = 0;
         }
-        if (!nearFlower || (reaction == Reaction.Happy && time >= MochiModel.HappyDuration)) happyRequested = false;
+        // 꽃 옆에 가만히 있으면 춤을 이어서 반복한다.
+        bool danced = reaction == Reaction.Happy && time >= MochiModel.HappyDuration;
+        if (danced && still) time -= MochiModel.HappyDuration;
+        if (!nearFlower || danced && !still) happyRequested = false;
         idleTime = still ? idleTime + dt : 0;
         var wanted = !grounded ? Reaction.None : happyRequested ? Reaction.Happy
             : idleTime >= GroomDelay ? Reaction.Groom : Reaction.None;
