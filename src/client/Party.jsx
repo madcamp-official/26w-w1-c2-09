@@ -13,6 +13,7 @@ import { GameIntro } from './GameIntro.jsx';
 import { StandoffControls, StandoffEffects, StandoffGauge, standoffHint } from './StandoffPanel.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
 import { PartyChaseArena } from './MochiChase.jsx';
+import { PartyRaceArena } from './PartyRace.jsx';
 import { inviteCode, partyRequest, rememberRoom, savedRoom, watchRoom } from './partyClient.js';
 import handAsset from '../assets/hand-back.webp';
 
@@ -180,7 +181,7 @@ function PartyWaiting({ room, me, canAct, command, onHelp }) {
           </select>
         </label>
       )}
-      {mine?.role === 'sitter' && room.mode !== CHASE_VERSUS && (
+      {mine?.role === 'sitter' && room.mode !== CHASE_VERSUS && !rules.race && (
         <fieldset className="party-palette" disabled={!canAct}>
           <legend>손 색</legend>
           {HAND_COLORS.map(({ name }, index) => (
@@ -274,7 +275,7 @@ function CoopStatus({ room, self }) {
   );
 }
 
-export function PartyArena({ room, me, sendInput, command, connected }) {
+function PettingArena({ room, me, sendInput, command, connected }) {
   const [held, setHeld] = useState(null);
   const [catClickMode, setCatClickMode] = useState(false);
   const arena = useRef(null);
@@ -479,6 +480,13 @@ export function PartyArena({ room, me, sendInput, command, connected }) {
   );
 }
 
+// 모드에 맞는 경기 화면을 고른다. 마을 대결방에서도 쓴다.
+export function PartyArena(props) {
+  const { mode } = props.room;
+  const Arena = mode === CHASE_VERSUS ? PartyChaseArena : findPartyMode(mode).race ? PartyRaceArena : PettingArena;
+  return <Arena {...props} />;
+}
+
 function ChaseResult({ room, me, command, connected, leave }) {
   const { heat, rounds, complete, winnerId, replayReady, replayCount } = room.chaseMatch;
   const { reason, winner } = room.result;
@@ -553,8 +561,8 @@ function PartyResult({ room, me, command, connected, leave, onRank }) {
       {room.rankingSave === 'saving' && <p role="status" className="party-setup">랭킹 기록을 저장하고 있어요…</p>}
       {room.rankingSave === 'failed' && <p role="alert" className="form-error">랭킹 기록을 저장하지 못했어요.</p>}
       <div className="party-result-actions">
-        <button className="button" disabled={room.rankingSave === 'saving'} onClick={() =>
-          onRank(room.mode, room.players.find(({ id }) => id === me)?.role === 'cat' ? 'cat' : 'sitter')}>랭킹 보기</button>
+        {findPartyMode(room.mode).ranked !== false && <button className="button" disabled={room.rankingSave === 'saving'} onClick={() =>
+          onRank(room.mode, room.players.find(({ id }) => id === me)?.role === 'cat' ? 'cat' : 'sitter')}>랭킹 보기</button>}
         {room.hostId === me && nextHeat && <button className="button button-primary" disabled={!connected}
           onClick={() => command('next')}><RotateCcw size={16} /> 역할 교대하기</button>}
         {room.hostId === me && !nextHeat && <button className="button button-primary" disabled={!connected}
@@ -654,10 +662,8 @@ export function Party({
           {room && <RoomPauseNotice room={room} me={session.playerId} connected={connected} onResume={() => setRoomPaused(false)} />}
           {room?.phase === 'waiting' && <PartyWaiting room={room} me={session.playerId} canAct={connected} command={command} onHelp={() => setGuideOpen(true)} />}
           {room && room.phase !== 'waiting' && room.phase !== 'finished' && (
-            room.mode === CHASE_VERSUS
-              ? <PartyChaseArena key={room.roundId} room={room} me={session.playerId}
-                sendInput={sendInput} command={command} connected={connected} />
-              : <PartyArena room={room} me={session.playerId} sendInput={sendInput} command={command} connected={connected} />
+            <PartyArena key={room.mode === CHASE_VERSUS || room.race ? room.roundId : undefined} room={room} me={session.playerId}
+              sendInput={sendInput} command={command} connected={connected} />
           )}
           {room?.phase === 'finished' && <PartyResult onRank={onRank} room={room} me={session.playerId} command={command}
             connected={connected} leave={leave} />}

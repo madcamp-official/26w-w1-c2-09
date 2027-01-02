@@ -30,6 +30,11 @@ export const PARTY_MODES = [
     min: 2, max: 2, seconds: 40, hasCatPlayer: true, targetPetMs: 20_000 },
   { id: CHASE_VERSUS, name: '모찌 술래잡기', cat: 'mochi', detail: '고양이와 집사를 한 번씩 맡고, 누가 모찌를 더 빨리 잡는지 겨뤄요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, ranked: false },
+  // race는 각자 화면에서 할 혼자 하기 모드다.
+  { id: 'treat-versus', name: '츄르 먹기 대결', cat: 'gray', detail: '똑같이 떨어지는 간식을 각자 받아요. 30초 동안 점수가 더 높으면 이겨요.',
+    min: 2, max: 2, seconds: 30, race: 'treat-timed', ranked: false },
+  { id: 'water-versus', name: '물 피하기 대결', cat: 'siamese', detail: '각자 물방울을 피해요. 30초 동안 덜 젖은 사람이 이겨요.',
+    min: 2, max: 2, seconds: 30, race: 'water-timed', ranked: false },
 ];
 
 // 쓰담쓰담 마을 대결방에서만 하는 모드. 함께하기 목록과 랭킹에는 나오지 않는다.

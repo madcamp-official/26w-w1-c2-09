@@ -73,6 +73,7 @@
     let villageDrag = null;
     if (embedded) {
       window.addEventListener('keydown', (event) => {
+        if (skytrail && event.code === 'KeyT' && !event.repeat) window.parent.postMessage({ type: 'park-talk-open' }, location.origin);
         if (event.code !== 'Escape') return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -121,7 +122,7 @@
     }
     if (skytrail) window.addEventListener('message', (event) => {
       if (event.origin !== location.origin || event.source !== window.parent || !controlsReady) return;
-      const { type, token, score } = event.data ?? {};
+      const { type, token, score, bonus = 0 } = event.data ?? {};
       if (type === 'park-profile') {
         instance.SendMessage(receiver, 'LoadParkProfile', JSON.stringify(event.data));
         return;
@@ -142,6 +143,10 @@
         instance.SendMessage(receiver, 'ShowParkGreetingMessage', event.data.message);
         return;
       }
+      if (type === 'park-say' && typeof event.data.text === 'string') {
+        instance.SendMessage(receiver, 'ShowOwnTalk', event.data.text);
+        return;
+      }
       if (type === 'park-reserve' && event.data.wager) {
         instance.SendMessage(receiver, 'ReserveParkWager', JSON.stringify(event.data.wager));
         return;
@@ -160,8 +165,9 @@
         return;
       }
       if (!Number.isSafeInteger(token) || token <= 0) return;
-      if (type === 'skytrail-result' && Number.isSafeInteger(score) && score >= 0) {
-        instance.SendMessage(receiver, 'ResolveWebQuest', JSON.stringify({ token, score }));
+      if (type === 'skytrail-result' && Number.isSafeInteger(score) && score >= 0
+        && Number.isSafeInteger(bonus) && bonus >= 0) {
+        instance.SendMessage(receiver, 'ResolveWebQuest', JSON.stringify({ token, score, bonus }));
       } else if (type === 'skytrail-resume') {
         instance.SendMessage(receiver, 'ResumeWebQuest', String(token));
         canvas.focus({ preventScroll: true });

@@ -44,7 +44,7 @@ function drawDrops(context, image, game) {
   }
 }
 
-export function WaterDodge({ character, background, mode, onFinish, children, paused = false }) {
+export function WaterDodge({ character, background, mode, onFinish, onScore, children, paused = false }) {
   const clock = useGameClock(paused);
   const [game] = useState(() => new WaterGame(mode));
   const [status, setStatus] = useState({
@@ -61,6 +61,8 @@ export function WaterDodge({ character, background, mode, onFinish, children, pa
   const padElement = useRef(null);
   const finish = useRef(onFinish);
   finish.current = onFinish;
+  const report = useRef(onScore);
+  report.current = onScore;
 
   useLayoutEffect(() => {
     if (!paused) {
@@ -81,6 +83,7 @@ export function WaterDodge({ character, background, mode, onFinish, children, pa
     let animationFrame;
     let finishTimer;
     let last = clock.now();
+    let reported = 0;
     image.decode().catch(() => {}).then(() => { if (active) game.start(); });
 
     function draw() {
@@ -120,6 +123,7 @@ export function WaterDodge({ character, background, mode, onFinish, children, pa
         hit: game.shaking || game.result?.reason === 'water', soaked: game.soak > 0, over: Boolean(game.result),
       };
       setStatus((previous) => Object.keys(latest).every((key) => previous[key] === latest[key]) ? previous : latest);
+      if (game.score !== reported) report.current?.(reported = game.score);
       if (game.result?.reason === 'water') finishTimer = setTimeout(() => finish.current(game.result), SPLASH_MS);
       else if (game.result) finish.current(game.result);
       else animationFrame = requestAnimationFrame(draw);

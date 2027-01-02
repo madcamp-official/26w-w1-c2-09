@@ -94,11 +94,23 @@ export function useSkytrailPark(account, position, onSnapshot, onAccessLost) {
     count, connected, games,
     game: (action, fields) => parkRequest('games', { action, ...fields }, token.current),
     greet: (target, kind) => parkRequest('greet', { target, kind }, token.current),
+    say: (kind) => parkRequest('say', { kind }, token.current),
     attack: (target, damage) => parkRequest('attack', { target, damage }, token.current),
   };
 }
 
-const roomNames = { duel: '1:1 쓰담 대결', standoff: '1:1 역할 교대전', shared: '한 손 두 집사' };
+const roomNames = {
+  duel: '1:1 쓰담 대결', 'treat-versus': '츄르 먹기 대결', 'water-versus': '물 피하기 대결', 'chase-versus': '모찌 술래잡기',
+  standoff: '1:1 역할 교대전', shared: '한 손 두 집사',
+};
+const roomRules = {
+  duel: '상대가 들킨 뒤 상대 점수를 넘거나, 두 집사가 모두 들키면 점수로 승부해요.',
+  'treat-versus': '30초 동안 간식을 더 많이 받아 점수가 높은 집사가 이겨요.',
+  'water-versus': '30초 동안 물에 덜 젖어 점수가 높은 집사가 이겨요.',
+  'chase-versus': '고양이와 집사를 번갈아 맡아 모찌를 더 빨리 잡은 집사가 이겨요.',
+  standoff: '고양이와 집사를 번갈아 맡아 더 오래 쓰다듬은 집사가 이겨요.',
+  shared: '팀 목표 180점',
+};
 
 export function SkytrailGameMenu({ park, coins, health, onReserve, onAccepted, onClose, canResume, onResumeMatch }) {
   const [mode, setMode] = useState('duel');
@@ -267,9 +279,7 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused, 
       <header className="skytrail-quest-header">
         <div>
           <h2 id="park-room-title">{roomNames[session.mode]}</h2>
-          <p>{session.mode === 'shared' ? '팀 목표 180점'
-            : session.mode === 'standoff' ? '고양이와 집사를 번갈아 맡아 더 오래 쓰다듬은 집사가 이겨요.'
-            : '상대가 들킨 뒤 상대 점수를 넘거나, 두 집사가 모두 들키면 점수로 승부해요.'}
+          <p>{roomRules[session.mode]}
             {room?.wager && ` · 각자 코인 ${room.wager.amount}개 걸기`}</p>
         </div>
         <div className="skytrail-quest-tools">

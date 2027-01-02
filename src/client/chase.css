@@ -193,6 +193,9 @@
 .game-display--expanded .skytrail-quest-header p { margin: 0; overflow: hidden; font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
 .game-display--expanded .skytrail-quest-header .button { min-height: 36px; padding-block: 4px; }
 .game-display--expanded .skytrail-quest > .arcade-board { flex: 1; }
+.game-display--expanded .skytrail-quest .party-board { grid-template-rows: minmax(0, 1fr); }
+.game-display--expanded .skytrail-quest .party-board > .mochi-chase { height: 100%; min-height: 0; }
+.game-display--expanded .skytrail-quest .party-board .chase-frame { flex: 1; min-height: 330px; }
 
 @media (any-pointer: coarse) {
   .game-display--expanded .chase-frame { min-height: 330px; }
@@ -261,3 +264,15 @@ form.skytrail-wager {
 .skytrail-wager input { width: 6rem; }
 .skytrail-wager label { display: flex; align-items: center; gap: .45rem; }
 .skytrail-wager select { max-width: 100%; padding: .35rem; border-radius: .45rem; }
+
+/* 퀘스트를 깬 뒤 코인을 받을지 더 도전할지 고르는 화면 */
+.quest-choice {
+  flex: 1; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px 16px;
+  color: #3f2b1f; text-align: center;
+}
+.quest-choice strong { font: clamp(30px, 7vw, 46px)/1.2 Jua, 'Apple SD Gothic Neo', sans-serif; }
+.quest-choice p { margin: 0; font-size: 17px; line-height: 1.6; }
+.quest-choice-pot { padding: 8px 18px; border-radius: 999px; background: #f6e2b6; }
+.quest-choice-pot b { font-size: 24px; color: #a9462c; }
+.quest-choice-buttons { display: grid; gap: 10px; width: min(100%, 320px); margin-top: 8px; }
+.quest-choice-buttons .button { min-height: 48px; justify-content: center; font-size: 17px; }

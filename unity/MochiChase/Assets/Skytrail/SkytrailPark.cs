@@ -12,6 +12,7 @@ public sealed partial class SkytrailGame
         public string id, name;
         public float x, y, z, yaw;
         public int coat, breed;
+        public string say, sayId;
     }
 
     [Serializable]
@@ -47,7 +48,7 @@ public sealed partial class SkytrailGame
         internal ParkPlayer data;
         internal float stride;
         internal float greetingUntil;
-        internal string greeting;
+        internal string greeting, heardId;
     }
 
     private readonly Dictionary<string, Guest> guests = new();
@@ -59,6 +60,8 @@ public sealed partial class SkytrailGame
     private const int WeaponDamage = 20;
     private const float AttackCooldown = .65f;
     private const float PositionInterval = .1f;
+    private string ownTalk;
+    private float ownTalkUntil;
     private bool parkPaused;
     private bool reportedQuestActive;
     private float nextParkPosition, nextAttack;
@@ -163,7 +166,8 @@ public sealed partial class SkytrailGame
             bool attack = greeting.kind == "attack";
             string label = attack ? (greeting.received ? "냥펀치!" : $"-{greeting.damage}")
                 : greeting.kind == "heart" ? "♥" : "안녕!";
-            if (guests.TryGetValue(greeting.cat, out var guest))
+            if (!attack && !greeting.received) ShowOwnTalk(label);
+            else if (guests.TryGetValue(greeting.cat, out var guest))
             {
                 guest.greeting = label;
                 guest.greetingUntil = Time.unscaledTime + (attack ? 1.2f : 2.8f);
@@ -174,6 +178,22 @@ public sealed partial class SkytrailGame
             else if (Health > 0 && !ParkQuestActive && greeting.damage is > 0 and <= WeaponDamage)
                 HitHazard(greeting.damage, $"{greeting.name} 님의 냥펀치");
         }
+    }
+
+    [Preserve]
+    public void ShowOwnTalk(string text)
+    {
+        ownTalk = text;
+        ownTalkUntil = Time.unscaledTime + 3.4f;
+    }
+
+    private void HearGuest(Guest guest)
+    {
+        if (string.IsNullOrEmpty(guest.data.sayId) || guest.heardId == guest.data.sayId) return;
+        guest.heardId = guest.data.sayId;
+        guest.greeting = guest.data.say;
+        guest.greetingUntil = Time.unscaledTime + 3.4f;
+        Announce($"{guest.data.name}  ·  {guest.data.say}", 3);
     }
 
     [Preserve]
@@ -227,6 +247,7 @@ public sealed partial class SkytrailGame
                 guest.model = new MochiModel(guest.cat, breed, detailed: true);
             }
             guest.data = player;
+            HearGuest(guest);
         }
 
         departedGuests.Clear();
@@ -241,12 +262,17 @@ public sealed partial class SkytrailGame
 
     internal void DrawParkNames(Font font)
     {
-        if (parkPaused || !view || guests.Count == 0) return;
+        if (parkPaused || !view) return;
         parkNameStyle ??= new GUIStyle(GUI.skin.label)
         {
             font = font, fontSize = 13, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold,
             normal = { textColor = new Color32(63, 39, 30, 255) }
         };
+        if (Time.unscaledTime < ownTalkUntil)
+        {
+            var mine = view.WorldToScreenPoint(CatPosition + Vector3.up * .93f);
+            if (mine.z > .2f) DrawTalk(ownTalk, mine.x, Screen.height - mine.y + 4);
+        }
         foreach (var guest in guests.Values)
         {
             var point = view.WorldToScreenPoint(guest.cat.position + Vector3.up * .93f);
@@ -260,18 +286,30 @@ public sealed partial class SkytrailGame
             GUI.DrawTexture(new Rect(point.x - width / 2, title.y, width, title.height), Texture2D.whiteTexture);
             GUI.color = color;
             GUI.Label(title, contents, parkNameStyle);
-            if (Time.unscaledTime < guest.greetingUntil)
-            {
-                var greeting = new Rect(point.x - 32, title.y - 25, 64, 22);
-                GUI.color = new Color32(255, 214, 176, 242);
-                GUI.DrawTexture(greeting, Texture2D.whiteTexture);
-                GUI.color = color;
-                GUI.Label(greeting, guest.greeting, parkNameStyle);
-            }
+            if (Time.unscaledTime < guest.greetingUntil) DrawTalk(guest.greeting, point.x, title.y - 3);
         }
     }
 
-    private GUIStyle parkNameStyle;
+    // 말풍선. bottom은 꼬리 끝의 높이다.
+    private void DrawTalk(string text, float centre, float bottom)
+    {
+        // 휴대폰처럼 화소가 촘촘한 화면에서도 읽히도록 화면의 짧은 변에 맞춰 키운다.
+        int size = Mathf.RoundToInt(Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * .035f, 15, 54));
+        talkStyle ??= new GUIStyle(parkNameStyle);
+        talkStyle.fontSize = size;
+        float width = talkStyle.CalcSize(new GUIContent(text)).x + size * 1.3f;
+        int tail = size / 3;
+        var bubble = new Rect(centre - width / 2, bottom - tail - size * 1.8f, width, size * 1.8f);
+        var color = GUI.color;
+        GUI.color = new Color32(255, 250, 238, 250);
+        GUI.DrawTexture(bubble, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, GUI.color, 0, size * .55f);
+        for (int row = 0; row < tail; row++)
+            GUI.DrawTexture(new Rect(centre - tail + row, bubble.yMax + row, (tail - row) * 2, 1), Texture2D.whiteTexture);
+        GUI.color = color;
+        GUI.Label(bubble, text, talkStyle);
+    }
+
+    private GUIStyle parkNameStyle, talkStyle;
 
     [Preserve]
     public void SetParkPaused(string value)

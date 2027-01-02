@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Minimize } from 'lucide-react';
 import { ChuruCatch } from './ChuruCatch.jsx';
 import { LiveGame } from './Playfield.jsx';
@@ -5,6 +6,7 @@ import { WaterDodge } from './WaterDodge.jsx';
 import { findBackground } from './backgrounds.js';
 import { findCharacter } from './characters.js';
 import { findSoloMode } from '../game/modes.js';
+import { LAST_QUEST_LEVEL, QUEST_LEVEL_SECONDS, levelCoins, questLevel } from '../game/questLevels.js';
 
 const variants = {
   treat: { game: ChuruCatch, mode: { ...findSoloMode('treat-timed'), fallScale: 0.65 } },
@@ -22,26 +24,69 @@ export function validSkytrailQuest(quest) {
     && Number.isInteger(quest.reward) && quest.reward >= 0;
 }
 
-// 결과 화면 없이 게임이 끝나면 바로 마을로 돌아가고, 결과는 마을 화면 가운데에 띄운다.
+// 퀘스트를 깨면 코인을 받고 끝낼지, 더 어려운 레벨에 도전할지 고른다.
+// 도전하다 실패하면 모은 코인은 사라지고 처음 보상만 받는다. 마지막 결과는 마을 화면 가운데에 띄운다.
 export function SkytrailQuest({ quest, onFinish, onReturn, onPause, paused }) {
   const { game: Game, mode } = variants[quest.mode];
+  const [level, setLevel] = useState(1);
+  const [stage, setStage] = useState('playing');
+  const [coins, setCoins] = useState(0);
+  const [score, setScore] = useState(0);
+  const { goal, mode: rules } = questLevel(quest, level);
+  const { speedUp = 1, ...options } = rules;
+
+  function finishLevel({ score: points }) {
+    if (level === 1) setScore(points);
+    if (points >= goal) {
+      setCoins(coins + levelCoins(quest, level));
+      setStage('cleared');
+    } else if (level === 1) onFinish(points, 0);
+    else setStage('failed');
+  }
+
+  const keep = () => onFinish(score, coins - quest.reward);
+  const giveUp = () => onFinish(score, 0);
+  const next = level < LAST_QUEST_LEVEL && { ...questLevel(quest, level + 1), coins: levelCoins(quest, level + 1) };
   return (
     <section className="skytrail-quest" aria-labelledby="skytrail-quest-title">
       <header className="skytrail-quest-header">
         <div>
-          <h2 id="skytrail-quest-title">{quest.title}</h2>
-          <p>목표 {quest.goal}점{quest.blessed && ' · 츄르 응원권 적용'}
-            {quest.reward > 0 && ` · 완료 보상 간식 코인 ${quest.reward}개`}</p>
+          <h2 id="skytrail-quest-title">{level === 1 ? quest.title : `레벨 ${level} · 목표 ${goal}점`}</h2>
+          <p>{level === 1 ? `목표 ${goal}점` : `${quest.title} · ${QUEST_LEVEL_SECONDS}초`}{quest.blessed && ' · 츄르 응원권 적용'}
+            {` · 성공하면 간식 코인 ${levelCoins(quest, level)}개`}{level > 1 && ` · 모은 코인 ${coins}개`}</p>
         </div>
         <div className="skytrail-quest-tools">
-          <button type="button" className="button" onClick={onReturn}>퀘스트 중단</button>
+          {stage === 'playing' && <button type="button" className="button"
+            onClick={level === 1 ? onReturn : () => setStage('failed')}>{level === 1 ? '퀘스트 중단' : '도전 포기'}</button>}
           <PauseButton onPause={onPause} />
         </div>
       </header>
-      <div className="arcade-board arcade-board--game">
-        <Game mode={{ ...mode, seconds: undefined, targetScore: quest.goal }} character={findCharacter(mode.cat)}
-          background={findBackground(quest.background)} paused={paused} onFinish={({ score: points }) => onFinish(points)} />
-      </div>
+      {stage === 'playing' ? (
+        <div className="arcade-board arcade-board--game">
+          <Game key={level} mode={{ ...mode, ...options, fallScale: (mode.fallScale ?? 1) * speedUp }}
+            character={findCharacter(mode.cat)} background={findBackground(quest.background)} paused={paused} onFinish={finishLevel} />
+        </div>
+      ) : stage === 'cleared' ? (
+        <div className="quest-choice">
+          <strong role="status">{next ? `레벨 ${level} 성공!` : '마지막 레벨까지 성공!'}</strong>
+          <p className="quest-choice-pot">모은 간식 코인 <b>{coins}개</b></p>
+          {next && <p>다음 레벨 목표는 {QUEST_LEVEL_SECONDS}초 안에 <b>{next.goal}점</b>이에요.<br />
+            {coins > quest.reward ? `실패하면 ${quest.reward}개만 받아요.` : `실패해도 ${quest.reward}개는 받아요.`}</p>}
+          <div className="quest-choice-buttons">
+            {next && <button type="button" className="intro-start" autoFocus
+              onClick={() => { setLevel(level + 1); setStage('playing'); }}>계속하기 (코인 +{next.coins})</button>}
+            <button type="button" className={next ? 'button' : 'intro-start'} onClick={keep}>코인 {coins}개 받고 끝내기</button>
+          </div>
+        </div>
+      ) : (
+        <div className="quest-choice">
+          <strong role="status">레벨 {level} 실패</strong>
+          <p>{coins > quest.reward ? `모은 코인 ${coins}개 중 ` : ''}처음 보상 <b>{quest.reward}개</b>만 받아요.</p>
+          <div className="quest-choice-buttons">
+            <button type="button" className="intro-start" autoFocus onClick={giveUp}>마을로 돌아가기</button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

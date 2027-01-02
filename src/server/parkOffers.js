@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 const PROPOSAL_MS = 20 * 60_000;
 const RESERVATION_MS = 35_000;
-const modes = new Set(['shared', 'duel', 'standoff']);
+const modes = new Set(['shared', 'duel', 'standoff', 'treat-versus', 'water-versus', 'chase-versus']);
 
 export function createParkOffers(accounts, makeRoom, roomSession, cancelRoom) {
   const offers = new Map();

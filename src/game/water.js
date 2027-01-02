@@ -42,10 +42,11 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // 좌표는 모두 경기장 안의 픽셀이다.
 export class WaterGame {
-  constructor({ seconds, targetScore, random = Math.random } = {}) {
+  constructor({ seconds, targetScore, startStage = 1, random = Math.random } = {}) {
     this.random = random;
     this.seconds = seconds;
     this.targetScore = targetScore;
+    this.startStage = startStage;
     // 물에 젖지 않고 지낸 시간이 점수가 된다.
     this.dry = 0;
     this.soak = 0;
@@ -62,7 +63,7 @@ export class WaterGame {
   }
 
   get score() { return waterScore(this.dry); }
-  get stage() { return waterStage(this.elapsed, this.targetScore ? Infinity : this.seconds); }
+  get stage() { return this.startStage - 1 + waterStage(this.elapsed, this.targetScore ? Infinity : this.seconds); }
   get shaking() { return this.soak > WATER_SOAK_MS - SHAKE_MS; }
   get secondsLeft() { return this.seconds ? Math.ceil(this.seconds - this.elapsed / 1_000) : null; }
 

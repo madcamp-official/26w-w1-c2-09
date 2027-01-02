@@ -20,7 +20,7 @@ public sealed partial class SkytrailGame
     [Serializable]
     private sealed class QuestReply
     {
-        public int token, score;
+        public int token, score, bonus;
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -278,7 +278,7 @@ public sealed partial class SkytrailGame
         QuestReply result = JsonUtility.FromJson<QuestReply>(value);
         if (result == null || result.token != runningToken || result.score is < 0 or > 10000) return;
         resultRecorded = true;
-        FinishQuest(runningRegion, result.score, runningGoal);
+        FinishQuest(runningRegion, result.score, runningGoal, result.bonus);
     }
 
     [Preserve]
@@ -290,9 +290,9 @@ public sealed partial class SkytrailGame
         if (!resultRecorded) Announce("퀘스트를 중단했어요");
     }
 
-    private void FinishQuest(int region, int score, int goal)
+    private void FinishQuest(int region, int score, int goal, int bonus = 0)
     {
-        int payment = Wallet.Record(region, score, goal);
+        int payment = Wallet.Record(region, score, goal, bonus);
         if (payment > 0)
         {
             world.ShowCleared(Wallet);

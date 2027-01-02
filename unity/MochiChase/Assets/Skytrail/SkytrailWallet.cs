@@ -121,13 +121,16 @@ internal sealed class SkytrailWallet
 
     internal const int QuestReward = 1;
 
-    internal int Record(int region, int score, int goal)
+    // 이어서 도전한 레벨 2~5를 모두 깨면 2 + 3 + 4 + 5개를 더 받는다.
+    internal const int MaxQuestBonus = 14;
+
+    internal int Record(int region, int score, int goal, int bonus = 0)
     {
         best[region] = Mathf.Max(best[region], score);
         int payment = 0;
         if (score >= goal)
         {
-            payment = QuestReward;
+            payment = QuestReward + Mathf.Clamp(bonus, 0, MaxQuestBonus);
             cleared |= 1 << region;
             leaves += payment;
         }

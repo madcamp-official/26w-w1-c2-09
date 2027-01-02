@@ -1,0 +1,13 @@
+.skytrail-talk {
+  position: absolute; z-index: 3; top: 50px; left: 8px;
+  display: grid; grid-template-columns: repeat(3, auto); gap: 6px;
+  max-width: calc(100% - 16px); padding: 10px;
+  border-radius: 12px; background: #182e2cf2;
+}
+.skytrail-talk button {
+  display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 12px;
+  border: 0; border-radius: 8px; background: #faf2db; color: #3f271e; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap;
+}
+.skytrail-talk button:hover, .skytrail-talk button:focus-visible { background: #ffd6b0; }
+.skytrail-talk kbd { color: #8a6a52; font: inherit; font-size: 12px; }
+@media (pointer: coarse) { .skytrail-talk kbd { display: none; } .skytrail-talk button { justify-content: center; } }

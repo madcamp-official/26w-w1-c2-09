@@ -1,9 +1,11 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { CircleHelp, LayoutGrid, Map, Minimize, Swords, Trophy } from 'lucide-react';
+import { CircleHelp, LayoutGrid, Map, MessageCircle, Minimize, Swords, Trophy } from 'lucide-react';
 import { SOLO_MODES } from '../game/modes.js';
 import { Dialog } from './ui.jsx';
 import { PauseButton, SkytrailQuest, validSkytrailQuest } from './SkytrailQuest.jsx';
 import { SkytrailGameMenu, SkytrailParkRoom, useSkytrailPark } from './SkytrailPark.jsx';
+import { PARK_TALK } from '../game/parkTalk.js';
+import { SkytrailTalk } from './SkytrailTalk.jsx';
 import { SkytrailHall } from './SkytrailHall.jsx';
 import { createSkytrailProgress } from './skytrailProgress.js';
 import './chase.css';
@@ -37,6 +39,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
   const returningFromPark = useRef(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [talkOpen, setTalkOpen] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [progress] = useState(() => parkAccount && createSkytrailProgress(parkAccount, (message, expired) => {
     if (expired) onParkAccessLost(message);
@@ -110,6 +113,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 인사해 주세요.' });
       });
     }
+    if (event.data?.type === 'park-talk-open' && villageReady && !gamesOpen && !hallOpen && !catalogOpen && !paused) setTalkOpen(true);
     if (event.data?.type === 'park-attack' && parkReady) {
       park.attack(event.data.target, event.data.damage).catch((error) => {
         sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 공격해 주세요.' });
@@ -182,11 +186,24 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     if (parkReady && (open || (!preparingMatch.current && !enteredMatch.current))) sendQuestMessage('park-pause', { paused: open });
   }
 
-  function finishQuest(token, score) {
+  function closeTalk() {
+    setTalkOpen(false);
+    unityFrame.current?.focus({ preventScroll: true });
+  }
+
+  function say(kind) {
+    closeTalk();
+    park.say(kind).then(() => sendQuestMessage('park-say', { text: PARK_TALK[kind] }), (error) => {
+      sendQuestMessage('park-greeting-message', { message: error.message || '연결을 확인한 뒤 다시 말해 주세요.' });
+    });
+  }
+
+  function finishQuest(token, score, bonus) {
     const run = questRun.current;
     if (!run || run.token !== token || run.score !== null || !Number.isSafeInteger(score) || score < 0) return;
     run.score = score;
-    sendQuestMessage('skytrail-result', { token, score });
+    run.bonus = bonus;
+    sendQuestMessage('skytrail-result', { token, score, bonus });
     resumeAdventure();
   }
 
@@ -202,7 +219,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
     if (quest || !run) return;
     returningQuest.current = null;
     // 다시 보이는 시점에 결과를 재전송한다. Unity는 같은 퀘스트 결과를 한 번만 기록한다.
-    if (run.score !== null) sendQuestMessage('skytrail-result', { token: run.token, score: run.score });
+    if (run.score !== null) sendQuestMessage('skytrail-result', { token: run.token, score: run.score, bonus: run.bonus });
     sendQuestMessage('skytrail-resume', { token: run.token });
   }, [quest]);
 
@@ -264,6 +281,8 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           <h1 id="chase-title" className="sr-only">{mode.name}</h1>
           <VillageIcon icon={Trophy} label="명예의 전당" disabled={!villageReady} onClick={() => toggleHall(true)} />
           <VillageIcon icon={Swords} label="대결방" disabled={!villageReady} onClick={() => toggleGames(true)} />
+          <VillageIcon icon={MessageCircle} label="말하기" disabled={!villageReady || !park.connected}
+            onClick={() => talkOpen ? closeTalk() : setTalkOpen(true)} showLabel />
           <VillageIcon icon={CircleHelp} label="게임 방법" onClick={onHelp} showLabel />
           <VillageIcon icon={LayoutGrid} label="게임 목록" onClick={() => toggleCatalog(true)} />
           <span className="skytrail-toolbar-status">
@@ -279,11 +298,12 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           <button type="button" className="button" onClick={() => onLobby()}>게임 목록</button>
         </div>
       </header>}
+      {talkOpen && villageReady && !paused && <SkytrailTalk onSay={say} onClose={closeTalk} />}
       {saveError && <p role="alert">{saveError}</p>}
       {status === 'ready' ? (
         <>
           <p id="chase-controls" className={skytrail ? 'sr-only' : undefined} hidden={Boolean(quest || parkRoom)}>
-            <span className="chase-keyboard-hint">{skytrail ? '바닥 클릭 / 방향키 / WASD 이동 · Space 점프 · M 지도 · E 상점 · Enter 퀘스트 · I 가방 · F 인사 · G 하트' : '방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점'}</span>
+            <span className="chase-keyboard-hint">{skytrail ? '바닥 클릭 / 방향키 / WASD 이동 · Space 점프 · M 지도 · E 상점 · Enter 퀘스트 · I 가방 · F 인사 · G 하트 · T 말하기' : '방향키로 이동 · Shift로 달리기 · Space로 점프 · 모찌에게 닿으면 10점'}</span>
             <span className="chase-touch-hint">{skytrail ? '조이스틱으로 이동 · 화면을 밀어 시점 조절 · 지도와 현장 버튼으로 탐험' : '조이스틱으로 이동 · 점프 버튼으로 점프 · 모찌에게 닿으면 10점'}</span>
           </p>
           {villageReady && park.games.mine?.status === 'matched' && (
@@ -296,7 +316,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
               title={mode.name} aria-describedby="chase-controls" />
           </div>
           {quest && <SkytrailQuest key={quest.token} quest={quest} paused={paused} onPause={onPause}
-            onFinish={(score) => finishQuest(quest.token, score)} onReturn={resumeAdventure} />}
+            onFinish={(score, bonus) => finishQuest(quest.token, score, bonus)} onReturn={resumeAdventure} />}
           {parkRoom && <SkytrailParkRoom session={parkRoom} Arena={partyArena} paused={paused}
             tools={<PauseButton onPause={onPause} />}
             onOutcome={(outcome) => {
