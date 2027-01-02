@@ -308,8 +308,8 @@ public sealed partial class SkytrailGame
         if (payment > 0) Announce($"퀘스트 완료  ·  간식 코인 +{payment}", 4);
         else
         {
-            ChangeHealth(-1);
-            Announce($"목표 미달  ·  {score} / {goal}점  ·  하트 -1", 3);
+            ChangeHealth(-QuestDamage);
+            Announce($"목표 미달 · {score} / {goal}점 · 체력 -{QuestDamage}", 3);
         }
     }
 

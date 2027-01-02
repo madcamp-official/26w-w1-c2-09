@@ -11,31 +11,16 @@ internal sealed partial class SkytrailHud : MonoBehaviour
 
     private SkytrailGame game;
     private Font font;
-    private Texture2D heart;
     private GUIStyle text, centered, action;
 
     internal void Initialize(SkytrailGame controller)
     {
         game = controller;
         font = Resources.Load<Font>("NanumGothic-Regular");
-        heart = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "구름길 하트" };
-        var pixels = new Color32[64 * 64];
-        for (int y = 0; y < 64; y++)
-        for (int x = 0; x < 64; x++)
-        {
-            float u = (x + .5f - 32) / 26.6f;
-            float v = (y + .5f - 32) / 26.6f + .15f;
-            float circle = u * u + v * v - 1;
-            float edge = circle * circle * circle - u * u * v * v * v;
-            pixels[y * 64 + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(.5f - edge * 23)));
-        }
-        heart.SetPixels32(pixels);
-        heart.Apply(false, true);
     }
 
     private void OnDestroy()
     {
-        if (heart) Destroy(heart);
         if (atlasPaths) Destroy(atlasPaths);
         if (valleyPaths) Destroy(valleyPaths);
     }
@@ -80,14 +65,15 @@ internal sealed partial class SkytrailHud : MonoBehaviour
     {
         var life = new Rect(20, 20, 181, 69);
         Panel(life);
-        Label(new Rect(33, 27, 100, 17), "모찌의 체력", 13, Mist, true);
-        for (int i = 0; i < SkytrailGame.MaxHearts; i++)
-        {
-            var bounds = new Rect(31 + i * 38, 47, 32, 31);
-            DrawTexture(bounds, heart, i < game.Health ? new Color32(251, 113, 113, 255) : new Color32(104, 92, 91, 255));
-            if (i < game.Health)
-                DrawTexture(new Rect(bounds.x + 6, bounds.y + 6, 8, 7), heart, new Color32(255, 202, 182, 255));
-        }
+        Label(new Rect(33, 27, 83, 17), "체력", 13, Mist, true);
+        Label(new Rect(104, 27, 86, 17), $"{game.Health:0.#} / {SkytrailGame.MaxHealth}", 14, Paper, true, true);
+        var healthBar = new Rect(32, 48, 157, 13);
+        Fill(healthBar, Line);
+        if (game.Health > 0)
+            Fill(new Rect(healthBar.x, healthBar.y, healthBar.width * (game.Health / SkytrailGame.MaxHealth), healthBar.height),
+                game.Health <= 30 ? Amber : Jade);
+        if (game.Health > 0 && game.RecoveryRemaining > 0)
+            Label(new Rect(32, 64, 157, 16), $"회복까지 {Mathf.CeilToInt(game.RecoveryRemaining)}초", 12, Mist);
 
         if (game.RangeActive) return;
 
@@ -154,10 +140,10 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         float width = panel.width - 56;
         bool cleared = game.Cleared;
         Label(new Rect(x, panel.y + 23, width, 22), cleared ? "모든 도전과제 완료" : "모찌의 체력", 15, cleared ? Jade : Amber, true);
-        Label(new Rect(x, panel.y + 53, width, 52), cleared ? "모찌의 구름길 완주!" : "하트가 모두 닳았어요", 29, Paper, true);
+        Label(new Rect(x, panel.y + 53, width, 52), cleared ? "모찌의 구름길 완주!" : "체력이 모두 떨어졌어요", 29, Paper, true);
         string summary = cleared
             ? $"완주  {Clock(game.ElapsedSeconds)}     최고 기록  {Clock(game.BestSeconds)}"
-            : $"부활하면 간식 코인 {game.ReviveCost}개가 줄고 하트 3개가 차요.";
+            : $"부활하면 간식 코인 {game.ReviveCost}개가 줄고 체력이 100으로 회복돼요.";
         Label(new Rect(x, panel.y + 115, width, 38), summary, 16, Mist);
         if (cleared) Label(new Rect(x, panel.y + 151, width, 23),
             $"간식 코인 +{game.SummitPayment}{(game.HiddenShard ? "  ·  숨은 츄르 발견" : "")}", 14, Jade, true);

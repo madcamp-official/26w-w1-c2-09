@@ -3,6 +3,7 @@ import { CatalogArtwork } from './CatalogArtwork.jsx';
 import { GameCatalog } from './GameCatalog.jsx';
 import { GameIntro } from './GameIntro.jsx';
 import { GamePreferences } from './GamePreferences.jsx';
+import { characters } from './characters.js';
 
 const PETTING_MODES = modesInGroup('petting');
 const PETTING = {
@@ -12,7 +13,9 @@ const PETTING = {
   detail: `들키지 않게 고양이를 쓰다듬어요. ${PETTING_MODES.map(({ tab }) => tab).join(', ')} 모드가 있어요.`,
 };
 // 묶인 모드는 첫 모드만 카드로 보여준다.
-const OTHER_GAMES = SOLO_MODES.filter(({ id, group }) => group !== 'petting' && (!group || modesInGroup(group)[0].id === id));
+const VILLAGE = SOLO_MODES.find(({ id }) => id === 'skytrail');
+const OTHER_GAMES = SOLO_MODES.filter(({ id, group }) => id !== VILLAGE.id && group !== 'petting'
+  && (!group || modesInGroup(group)[0].id === id));
 
 // 모드가 둘뿐이면 그림이 같아서 이름만 보여준다.
 function ModePicker({ mode, onChange, disabled }) {
@@ -34,12 +37,12 @@ function ModePicker({ mode, onChange, disabled }) {
 
 export function StartScreen({
   nickname, onNicknameChange, backgroundId, onBackgroundChange,
-  parkPin, onParkPinChange,
+  parkPin, onParkPinChange, parkCat, onParkCatChange,
   mode, onOpen, onModeChange, onBack, onStart, onHelp, busy, error, children,
 }) {
   if (!mode) {
     return (
-      <GameCatalog title="혼자 하기" id="solo-catalog" modes={OTHER_GAMES} featured={PETTING} onSelect={onOpen}
+      <GameCatalog title="혼자 하기" id="solo-catalog" modes={[PETTING, ...OTHER_GAMES]} featured={VILLAGE} onSelect={onOpen}
         action={<button type="button" className="button catalog-secondary" onClick={onHelp}>
           게임 방법
         </button>} />
@@ -48,12 +51,23 @@ export function StartScreen({
 
   const park = mode.id === 'skytrail';
   return (
-    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name} background={mode.id === 'skytrail' ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
+    <GameIntro mode={mode} title={mode.group ? modesInGroup(mode.group)[0].name : mode.name}
+      cat={park ? parkCat : undefined} background={park ? 'woods' : mode.direct ? undefined : backgroundId} onBack={onBack} busy={busy}
       setup={<form className="intro-setup lobby-form" onSubmit={(event) => {
         event.preventDefault();
         onStart(event.nativeEvent.submitter?.value === 'register' ? 'register' : 'login');
       }}>
         {mode.group && <ModePicker mode={mode} onChange={onModeChange} disabled={busy} />}
+        {park && <fieldset className="mode-picker park-cat-picker" disabled={busy}>
+          <legend>고양이 선택</legend>
+          {characters.map(({ id, breed, idle }) => (
+            <label key={id} className="mode-option">
+              <input type="radio" name="park-cat" value={id} checked={id === parkCat} onChange={() => onParkCatChange(id)} />
+              <span className="mode-option-art"><img src={idle} alt="" draggable="false" /></span>
+              <span>{breed}</span>
+            </label>
+          ))}
+        </fieldset>}
         {(!mode.direct || park) && <>
           <div className="catalog-field">
             <label htmlFor="player-nickname">닉네임</label>

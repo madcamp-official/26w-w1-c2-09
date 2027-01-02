@@ -43,7 +43,7 @@ export function SkytrailQuest({ quest, score, onFinish, onReturn, paused }) {
         </div>
       ) : (
         <div className="skytrail-quest-result" role="status">
-          <strong>{passed ? '퀘스트 완료' : '목표 미달 · 하트 −1'}</strong>
+          <strong>{passed ? '퀘스트 완료' : '목표 미달 · 체력 −30'}</strong>
           <p>{score}점 / 목표 {quest.goal}점</p>
           {passed && quest.reward > 0 && <p>간식 코인 {quest.reward}개를 얻었어요.</p>}
         </div>

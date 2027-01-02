@@ -18,7 +18,7 @@ function VillageIcon({ icon: Icon, label, onClick, disabled }) {
   );
 }
 
-export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onParkAccessLost, paused, onPause }) {
+export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, onHelp, onParkAccessLost, paused, onPause }) {
   const skytrail = mode.id === 'skytrail';
   const [status, setStatus] = useState('loading');
   const questRun = useRef(null);
@@ -58,7 +58,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
       sendQuestMessage('park-match-prepare', { id: match.id });
     }
   }, onParkAccessLost);
-  const [hearts, setHearts] = useState(3);
+  const [health, setHealth] = useState(100);
   const [coins, setCoins] = useState(0);
 
   function sendQuestMessage(type, fields) {
@@ -79,7 +79,8 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
   const receiveQuest = useEffectEvent((event) => {
     if (event.origin !== window.location.origin || event.source !== unityFrame.current?.contentWindow) return;
     if (event.data?.type === 'park-ready' && progress) {
-      sendQuestMessage('park-profile', { id: parkAccount.id, hasWallet: Boolean(progress.restored), wallet: progress.restored });
+      sendQuestMessage('park-profile', { id: parkAccount.id, breed: parkBreed,
+        hasWallet: Boolean(progress.restored), wallet: progress.restored });
     }
     if (event.data?.type === 'park-progress' && progress && event.data.wallet) {
       progress.save(event.data.wallet);
@@ -88,7 +89,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
     if (event.data?.type === 'park-position') {
       position.current = { ...event.data.position,
         inQuest: event.data.position.inQuest !== false || Boolean(questRun.current || returningQuest.current) };
-      setHearts(event.data.position.hearts);
+      setHealth(event.data.position.health ?? (event.data.position.hearts > 0 ? 100 : 0));
       setCoins(event.data.position.coins ?? 0);
     }
     if (event.data?.type === 'park-wager-ack' && wagerAck.current?.id === event.data.id) {
@@ -233,7 +234,7 @@ export function MochiChase({ mode, parkAccount, partyArena, onLobby, onHelp, onP
   return (
     <section className={`mochi-chase${skytrail ? ' mochi-chase--village' : ''}`} aria-labelledby="chase-title">
       {hallOpen && <SkytrailHall token={parkAccount.token} onClose={() => toggleHall(false)} />}
-      {gamesOpen && <SkytrailGameMenu park={park} coins={coins} hearts={hearts} onReserve={reserveWager}
+      {gamesOpen && <SkytrailGameMenu park={park} coins={coins} health={health} onReserve={reserveWager}
         onAccepted={() => toggleGames(false)} onClose={() => toggleGames(false)}
         canResume={dismissedMatch.current === park.games.mine?.id} onResumeMatch={() => {
           dismissedMatch.current = null;

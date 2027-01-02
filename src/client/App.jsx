@@ -9,13 +9,18 @@ import { findBackground, loadBackground, saveBackground } from './backgrounds.js
 import { StartScreen } from './StartScreen.jsx';
 import { Party, PartyArena } from './Party.jsx';
 import { inviteCode } from './partyClient.js';
-import { findCharacter } from './characters.js';
+import { characters, findCharacter } from './characters.js';
 import { PARTY_MODES, RANKED_PARTY_MODES, RANKED_SOLO_MODES, findPartyMode, findSoloMode } from '../game/modes.js';
 import { findRankingMode, rankingUnit } from '../game/rankings.js';
 import { GameGuide, ModeGuide } from './GameGuide.jsx';
 import { PersonalBest, RankingPreview, Rankings, ResultCard } from './ui.jsx';
 
 const emptyRanking = { list: [], loading: true, error: '' };
+const parkCatKey = 'sseudam.park.cat';
+
+function loadParkCat() {
+  try { return findCharacter(localStorage.getItem(parkCatKey)).id; } catch { return 'mochi'; }
+}
 
 async function request(path, options = {}) {
   let response;
@@ -45,6 +50,7 @@ export function App() {
   const [checking, setChecking] = useState(true);
   const [nickname, setNickname] = useState('');
   const [parkPin, setParkPin] = useState('');
+  const [parkCat, setParkCat] = useState(loadParkCat);
   const [parkAccount, setParkAccount] = useState(null);
   const [nicknameProfile, setNicknameProfile] = useState(null);
   const [ranking, setRanking] = useState(emptyRanking);
@@ -282,6 +288,11 @@ export function App() {
     saveBackground(id);
   }
 
+  function changeParkCat(id) {
+    setParkCat(id);
+    try { localStorage.setItem(parkCatKey, id); } catch { /* The active selection still applies. */ }
+  }
+
   const Game = { treat: ChuruCatch, water: WaterDodge }[run?.mode.group] ?? LiveGame;
   const showingStart = playing && !run;
   const introMode = introId && findSoloMode(introId);
@@ -315,6 +326,7 @@ export function App() {
         ) : unityMode ? (
           <GameDisplay display={display} controls={screen !== 'skytrail'}>
             <MochiChase mode={findSoloMode(screen)} parkAccount={parkAccount} partyArena={PartyArena}
+              parkBreed={characters.findIndex(({ id }) => id === parkCat)}
               paused={display.paused} onPause={display.pause} onLobby={(id) => id ? openIntro(id) : returnToLobby()}
               onParkAccessLost={(message) => { returnToLobby('skytrail'); setStartError(message); }}
               onHelp={() => setGuide({ modeId: screen })} />
@@ -324,6 +336,7 @@ export function App() {
             mode={introMode} onOpen={openIntro} onModeChange={changeMode} onBack={() => returnToLobby()}
             nickname={nickname} onNicknameChange={(value) => { setNickname(value); setStartError(''); }}
             parkPin={parkPin} onParkPinChange={(value) => { setParkPin(value); setStartError(''); }}
+            parkCat={parkCat} onParkCatChange={changeParkCat}
             onStart={showGuideBeforeStart}
             onHelp={() => setGuide({ section: 'solo' })} busy={starting || checking} error={startError}>
             {introMode && !introMode.direct && <>

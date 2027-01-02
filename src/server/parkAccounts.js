@@ -6,8 +6,14 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const cooldown = 5 * 60_000;
 const integer = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 
+function validHealth(wallet) {
+  if (wallet.version === 2) return integer(wallet.hearts, 3);
+  return wallet.version === 3 && Number.isFinite(wallet.health) && integer(wallet.health * 2, 200)
+    && Number.isFinite(wallet.recoveryDelay) && wallet.recoveryDelay >= 0 && wallet.recoveryDelay <= 10;
+}
+
 function validProgress(wallet) {
-  if (!wallet || wallet.version !== 2 || !integer(wallet.hearts, 3)
+  if (!wallet || !validHealth(wallet)
     || !integer(wallet.leaves, 1_000_000) || !integer(wallet.arrows, 1_000_000)
     || !integer(wallet.clothes, 3) || ![0, 1, 2].includes(wallet.equipped)
     || !integer(wallet.discovered, 255) || !integer(wallet.cleared, 255)
