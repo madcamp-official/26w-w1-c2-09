@@ -1,0 +1,17 @@
+{
+  "name": "쓰담쓰담 마을",
+  "short_name": "쓰담쓰담",
+  "description": "고양이 마을을 돌아다니며 미니게임 퀘스트를 하는 쓰담쓰담",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#fff4e4",
+  "theme_color": "#1f3a3d",
+  "icons": [
+    { "src": "/icons/mochi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/mochi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

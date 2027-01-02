@@ -248,7 +248,7 @@ export function App() {
       setScreen('skytrail');
       window.scrollTo({ top: 0 });
     } catch (error) {
-      void fullscreen.then(exitGameFullscreen);
+      void fullscreen.then(() => exitGameFullscreen());
       setStartError(error.message);
     } finally {
       startingRef.current = false;
@@ -273,7 +273,7 @@ export function App() {
       setRun({ key: ++runCounter.current, gameId: game.gameId, ticket: game.ticket, nickname: name, best: game.bestScore, ...settings });
       setScreen('play');
     } catch (error) {
-      if (!run) void fullscreen.then(exitGameFullscreen);
+      if (!run) void fullscreen.then(() => exitGameFullscreen());
       setStartError(error.message);
     } finally {
       startingRef.current = false;

@@ -6,6 +6,7 @@ export function requestGameFullscreen() {
   return document.documentElement.requestFullscreen?.().catch(() => {}) ?? Promise.resolve();
 }
 
+// 전체화면은 게임 화면에서만 쓴다. 시작 화면이 전체화면이면 사파리가 입력 칸에서 '전체화면 종료' 경고를 띄운다.
 export function exitGameFullscreen() {
   if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
 }
