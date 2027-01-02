@@ -37,7 +37,7 @@ export function PersonalBest({ nickname, best, mode }) {
     <section className="side-card personal">
       <div className="personal-copy">
         <div className="card-label"><Trophy size={15} /> 내 최고 기록</div>
-        <div className="personal-score">{best == null ? '—' : <>{formatRankScore(best, mode)}<span>{rankingUnit(mode)}</span></>}</div>
+        <div className="personal-score">{best == null ? '—' : <>{formatRankScore(best)}<span>{rankingUnit()}</span></>}</div>
         <div className="personal-caption">{nickname}님의 기록</div>
       </div>
       <MochiPortrait className="personal-mochi" />
@@ -68,7 +68,7 @@ export function Rankings({ list, loading, error, onRetry, limit, nickname, mode,
               <span className="rank-name">{item.nickname}{mine && <span className="rank-me">나</span>}</span>
               <time className="rank-time" dateTime={item.endedAt}>{formatPlayedAt(item.endedAt)}</time>
             </span>
-            <strong>{formatRankScore(item.score, mode)}<span>{rankingUnit(mode, division)}</span></strong>
+            <strong>{formatRankScore(item.score)}<span>{rankingUnit(division)}</span></strong>
           </li>
         );
       })}
@@ -104,7 +104,7 @@ export function ResultCard({ record, onRetry, onRank, onLobby, onSave, busy, sta
         <dl className="result-scores">
           <div><dt>이번 점수</dt><dd>{format(record.score)}<span>점</span></dd></div>
           <div><dt>내 최고 기록</dt>
-            <dd>{record.best == null ? '—' : <>{formatRankScore(record.best, record.mode.id)}<span>{rankingUnit(record.mode.id)}</span></>}</dd></div>
+            <dd>{record.best == null ? '—' : <>{formatRankScore(record.best)}<span>{rankingUnit()}</span></>}</dd></div>
           {water && timeUp && <div><dt>맞은 횟수</dt><dd>{record.hits}<span>번</span></dd></div>}
           {water && !timeUp && <div><dt>버틴 시간</dt><dd>{record.seconds.toFixed(1)}<span>초</span></dd></div>}
           {churu && <div><dt>잡은 간식</dt><dd>{record.treats}<span>개</span></dd></div>}

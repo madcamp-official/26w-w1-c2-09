@@ -126,11 +126,11 @@
   font-weight: 700;
 }
 
-@media (max-width: 380px) {
-  .skytrail-toolbar { gap: .25rem; padding-inline: .375rem; }
-  .skytrail-toolbar .game-display-icon:not(.skytrail-labeled-icon) { width: 38px; }
+/* 좁은 화면에서는 이름을 아이콘 아래에 작게 둔다. */
+@media (max-width: 760px) {
+  .skytrail-toolbar { gap: .2rem; padding-inline: .3rem; }
+  .skytrail-toolbar .skytrail-labeled-icon { flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; padding-inline: 2px; font-size: 10px; line-height: 1.2; letter-spacing: -.04em; }
   .skytrail-toolbar-status { display: none; }
-  .skytrail-toolbar-status + .game-display-icon { margin-inline-start: auto; }
 }
 
 .skytrail-catalog {

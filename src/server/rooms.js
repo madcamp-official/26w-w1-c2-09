@@ -4,10 +4,8 @@ import { applyRoundInput, clearRoundInput, createRound, moveCat, roundPhase, ste
 import {
   applyChaseInput, chaseMatchWinner, chasePhase, chaseRoundResult, chaseSnapshot, createChaseRound, readyChasePlayer, stepChaseRound,
 } from '../game/partyChase.js';
-import { teamScore } from '../game/partyCoop.js';
 import { applyRaceScore, createRaceRound, leaveRace, racePhase, stepRace } from '../game/partyRace.js';
 import { canEscape, rescueState } from '../game/partyRescue.js';
-import { standoffState, standoffWarning, playStandoffSkill } from '../game/partyStandoff.js';
 import { installPark } from './park.js';
 import { createParkOffers } from './parkOffers.js';
 
@@ -36,22 +34,6 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     return { code: room.code, playerId: player.id, token: player.token };
   }
 
-  function standoffMatch(room) {
-    if (!room.round?.rules.targetPetMs) return null;
-    const first = room.firstHeat;
-    const last = room.round.result;
-    let winners = null;
-    if (first && last) {
-      if (first.winners[0] === last.winners[0]) winners = first.winners;
-      // 1승 1패면 더 오래 쓰다듬은 집사가, 둘 다 다 채웠으면 더 빨리 채운 집사가 이긴다.
-      else {
-        const lead = first.petMs - last.petMs || last.tookMs - first.tookMs;
-        winners = lead === 0 ? [first.sitter, last.sitter] : [lead > 0 ? first.sitter : last.sitter];
-      }
-    }
-    return { heat: first ? 2 : 1, first, winners };
-  }
-
   function chaseMatchState(room, viewer) {
     const first = room.firstHeat;
     const last = room.round.result && chaseRoundResult(room.round);
@@ -74,13 +56,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       const winner = room.firstHeat && last.winnerId ? chaseMatchWinner(room.firstHeat, last) : null;
       return winner ? [winner] : [];
     }
-    return standoffMatch(room)?.winners ?? room.round.result.winners;
-  }
-
-  function coopState(round, now) {
-    if (!round?.coop) return null;
-    const { aim, pressAt, touching, lives } = round.coop;
-    return { aim, pressed: pressAt !== null && now - pressAt < 950, touching, lives, score: teamScore(round) };
+    return room.round.result.winners;
   }
 
   function roundTime(room, wallTime) {
@@ -97,8 +73,6 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
   function roomState(room, wallTime, viewer) {
     const now = roundTime(room, wallTime);
     const round = room.round;
-    const catViewer = round?.players.some(({ role, id }) => role === 'cat' && id === viewer.id);
-    const hideHands = catViewer && round.rules.targetPetMs;
     const chase = room.mode === CHASE_VERSUS;
     const phase = round ? (chase ? chasePhase : raceMode(room) ? racePhase : roundPhase)(round, now) : 'waiting';
     const rules = findPartyMode(room.mode);
@@ -116,26 +90,23 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
         chaseMatch: chaseMatchState(room, viewer),
       } : {}),
       ...(round?.rules.race ? { race: { seed: round.seed } } : {}),
-      match: standoffMatch(room), petGoal: round?.petGoal ?? null,
-      standoff: standoffState(round, now), rescue: rescueState(round?.rescue, now),
+      petGoal: round?.petGoal ?? null, rescue: rescueState(round?.rescue, now),
       ...(room.wager ? { wager: { id: room.wager.id, amount: room.wager.amount } } : {}),
       ...(room.park && round ? {
         elapsedMs: Math.max(0, (round.result?.endedAt ?? now) - round.startedAt),
-        teamGoal: round.rules.teamGoal ?? null, parkOutcome: round.parkOutcomes?.get(viewer.id) ?? null,
+        parkOutcome: round.parkOutcomes?.get(viewer.id) ?? null,
       } : {}),
-      coop: coopState(round, now),
       players: Array.from(room.players.values(), (member) => {
         const player = round?.players.find(({ id }) => id === member.id);
         const hand = player?.hand;
         return {
           id: member.id, name: member.name, color: member.color, connected: Boolean(member.stream),
-          role: player?.role ?? (rules.hasCatPlayer && member.id === room.hostId ? 'cat'
-            : room.mode === 'shared' ? (member.id === room.hostId ? 'guide' : 'press') : 'sitter'),
+          role: player?.role ?? (rules.hasCatPlayer && member.id === room.hostId ? 'cat' : 'sitter'),
           score: Math.floor((player?.score ?? 0) + 0.00001),
           done: player?.done ?? false, survived: player?.survived ?? true, stopped: player?.stopped ?? '',
-          touching: !hideHands && (player?.touching ?? false),
-          petMs: !player ? 0 : Math.floor(hideHands && standoffWarning(round, now) ? round.standoff.shownPetMs : player.totalHeldMs),
-          hand: !hideHands && hand?.down && now - hand.at < 950 && phase !== 'finished'
+          touching: player?.touching ?? false,
+          petMs: Math.floor(player?.totalHeldMs ?? 0),
+          hand: hand?.down && now - hand.at < 950 && phase !== 'finished'
             ? { x: hand.x, y: hand.y } : null,
         };
       }),
@@ -174,17 +145,12 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     room.pausedBy = null;
     room.pausedMs = 0;
     room.pauseVersion = 0;
-    const players = members.map(({ id }, index) => ({
-      id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
-    }));
+    const players = members.map(({ id }) => ({ id, role: id === catId ? 'cat' : 'sitter' }));
     const rules = findPartyMode(room.mode);
     room.round = room.mode === CHASE_VERSUS ? createChaseRound(rules, players, now)
       : rules.race ? createRaceRound(rules, players, now, randomInt(2 ** 32))
         : createRound(room.mode, players, now);
-    if (room.park && room.mode !== CHASE_VERSUS && !rules.race) {
-      room.round.deadline = Infinity;
-      if (room.mode === 'shared') room.round.rules = { ...room.round.rules, teamGoal: 180 };
-    }
+    if (room.park && room.mode !== CHASE_VERSUS && !rules.race) room.round.deadline = Infinity;
     if (room.mode === CHASE_VERSUS) room.chaseReplay = new Set();
     room.round.rankingId = randomUUID();
     for (const member of members) member.seq = -1;
@@ -195,11 +161,6 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     const participant = (id) => room.players.get(id)?.name;
     if (result.reason === 'left' || result.reason === 'cat-left' || players.some(({ stopped }) => stopped === 'left')) {
       return [];
-    }
-    if (rules.targetPetMs) {
-      if (!room.firstHeat || ['left', 'cat-left'].includes(room.firstHeat.reason)) return [];
-      return [room.firstHeat, result].map(({ sitter, petMs }) =>
-        ({ key: sitter, division: 'all', name: participant(sitter), score: petMs }));
     }
     return players.map(({ id, role, score }) => ({
       key: id, division: rules.hasCatPlayer ? role : 'all',
@@ -249,7 +210,6 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   function settleParkQuest(room, now) {
     const round = room.round;
-    const { reason } = round.result;
     const winners = matchWinners(room);
     const members = round.players.filter(({ id, stopped }) => {
       const member = room.players.get(id);
@@ -258,18 +218,14 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     if (room.wager) {
       room.wager.verdicts = round.players.map(({ id }) => ({
         hold: room.players.get(id).parkHold,
-        verdict: members.length < 2 ? 'refund' : room.mode === 'shared' ? (reason === 'target' ? 'won' : 'lost')
-          : winners.length !== 1 ? 'refund' : winners.includes(id) ? 'pot' : 'lost',
+        verdict: members.length < 2 ? 'refund' : winners.length !== 1 ? 'refund' : winners.includes(id) ? 'pot' : 'lost',
       }));
       publishWager(room, now);
     }
     round.parkOutcomes = new Map();
     for (const { id } of members) {
       let outcome = 'draw';
-      if (room.mode === 'shared') {
-        if (members.length === 2 && reason === 'target') outcome = 'shared-won';
-        else if (members.length === 2) outcome = 'failed';
-      } else if (members.length === 2 && winners.length === 1) {
+      if (members.length === 2 && winners.length === 1) {
         outcome = winners.includes(id) ? 'won' : 'failed';
       }
       round.parkOutcomes.set(id, { id: round.rankingId, outcome, staked: Boolean(room.wager) });
@@ -323,11 +279,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     else if (race) stepRace(room.round, now);
     else stepRound(room.round, now);
     if (room.round.result) {
-      if (room.park && room.round.rules.targetPetMs && !room.firstHeat
-          && room.round.players.every(({ stopped }) => stopped !== 'left')) {
-        room.firstHeat = room.round.result;
-        beginRound(room, [...room.players.values()], room.firstHeat.sitter, wallTime);
-      } else if (room.park && chase && !room.firstHeat && room.round.result.winner) {
+      if (room.park && chase && !room.firstHeat && room.round.result.winner) {
         room.firstHeat = chaseRoundResult(room.round);
         beginRound(room, [...room.players.values()], room.firstHeat.sitterId, wallTime);
       } else if (room.park) settleParkQuest(room, wallTime);
@@ -553,23 +505,12 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
           beginRound(room, members, result.catId, now);
         }
       }
-    } else if (action === 'next' && host && room.round?.result && room.round.rules.targetPetMs && !room.firstHeat) {
-      const connected = Array.from(room.players.values()).filter((member) => member.stream && !member.left);
-      if (connected.length !== 2) return fail(res, 409, '두 명이 모두 접속해야 역할을 교대할 수 있어요.');
-      room.firstHeat = room.round.result;
-      beginRound(room, connected, room.firstHeat.sitter, now);
     } else if (action === 'rematch' && !room.park && host && room.round?.result) {
       room.round = null;
       room.firstHeat = null;
       for (const member of room.players.values()) {
         if (member.left || !member.stream) dropWaitingPlayer(room, member);
       }
-    } else if (['warn', 'turn', 'dash', 'treat'].includes(action) && room.round?.standoff && roundId === room.roundId && player.stream) {
-      tickRoom(room, now);
-      const state = room.round.players.find(({ id }) => id === player.id);
-      if (!state || !playStandoffSkill(room.round, state, action, roundTime(room, now))) return fail(res, 409, '지금은 쓸 수 없어요.');
-      // 돌아보기는 누른 순간의 손 위치로 바로 판정한다.
-      if (action === 'turn') tickRoom(room, now);
     } else if (action === 'warn' && room.mode !== CHASE_VERSUS && roundId === room.roundId
         && room.round?.players.some(({ id, role }) => role === 'cat' && id === player.id)) {
       tickRoom(room, now);

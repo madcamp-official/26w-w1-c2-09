@@ -21,12 +21,13 @@ function loadSound() {
 
 const buildRoot = `${import.meta.env.BASE_URL}mochi-chase/`;
 
-function VillageIcon({ icon: Icon, label, onClick, disabled, showLabel = false }) {
+// 아이콘만으로는 뜻을 알기 어려워 이름을 함께 보여주고, 마우스를 올리면 하는 일을 설명한다.
+function VillageIcon({ icon: Icon, label, caption = label, detail = label, onClick, disabled }) {
   return (
-    <button type="button" className={`game-display-icon${showLabel ? ' skytrail-labeled-icon' : ''}`}
-      aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="game-display-icon skytrail-labeled-icon"
+      aria-label={label} title={detail} disabled={disabled} onClick={onClick}>
       <Icon size={18} aria-hidden="true" />
-      {showLabel && label}
+      <span>{caption}</span>
     </button>
   );
 }
@@ -371,18 +372,18 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
       {skytrail ? (
         <nav className="skytrail-toolbar" aria-label="모찌나가요 마을 메뉴" hidden={covered}>
           <h1 id="chase-title" className="sr-only">{mode.name}</h1>
-          <VillageIcon icon={Trophy} label="명예의 전당" disabled={!villageReady} onClick={() => toggleHall(true)} />
-          <VillageIcon icon={Swords} label="대결방" disabled={!villageReady} onClick={() => toggleGames(true)} />
-          <VillageIcon icon={MessageCircle} label="말하기" disabled={!villageReady || !park.connected}
-            onClick={() => talkOpen ? closeTalk() : setTalkOpen(true)} showLabel />
-          <VillageIcon icon={CircleHelp} label="게임 방법" onClick={onHelp} showLabel />
-          <VillageIcon icon={LayoutGrid} label="게임 목록" onClick={() => toggleCatalog(true)} />
+          <VillageIcon icon={Trophy} label="명예의 전당" detail="마을 퀘스트를 모두 끝낸 고양이들을 봐요" disabled={!villageReady} onClick={() => toggleHall(true)} />
+          <VillageIcon icon={Swords} label="대결방" detail="다른 고양이와 대결할 게임을 골라요" disabled={!villageReady} onClick={() => toggleGames(true)} />
+          <VillageIcon icon={MessageCircle} label="말하기" detail="다른 고양이에게 말을 걸어요 (T)" disabled={!villageReady || !park.connected}
+            onClick={() => talkOpen ? closeTalk() : setTalkOpen(true)} />
+          <VillageIcon icon={CircleHelp} label="게임 방법" detail="조작법과 마을에서 할 일을 봐요" onClick={onHelp} />
+          <VillageIcon icon={LayoutGrid} label="게임 목록" detail="마을에 들르지 않고 미니게임을 바로 골라요" onClick={() => toggleCatalog(true)} />
           <span className="skytrail-toolbar-status">
             {parkReady && (park.connected ? `마을 고양이 ${park.count}마리` : '마을 연결 중')}
           </span>
-          <VillageIcon icon={soundOn ? Volume2 : VolumeX} label={soundOn ? '소리 끄기' : '소리 켜기'} onClick={toggleSound} />
-          <VillageIcon icon={Minimize} label="일시정지 및 화면 축소 (Esc)" onClick={onPause} />
-          <VillageIcon icon={Map} label="지도" disabled={!villageReady} onClick={() => sendQuestMessage('skytrail-map')} />
+          <VillageIcon icon={soundOn ? Volume2 : VolumeX} label={soundOn ? '소리 끄기' : '소리 켜기'} caption="소리" onClick={toggleSound} />
+          <VillageIcon icon={Minimize} label="일시정지 및 화면 축소 (Esc)" caption="일시정지" onClick={onPause} />
+          <VillageIcon icon={Map} label="지도" detail="지도를 열어 가 본 곳으로 이동해요 (M)" disabled={!villageReady} onClick={() => sendQuestMessage('skytrail-map')} />
         </nav>
       ) : <header className="chase-heading">
         <h1 id="chase-title">{mode.name}</h1>

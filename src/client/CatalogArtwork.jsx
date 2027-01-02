@@ -135,16 +135,6 @@ const covers = {
       prop('bandage', 24, 66, 35, { angle: 8 }),
     ],
   },
-  standoff: {
-    color: '#b9ace2',
-    accent: '#e5c581',
-    scene: arena,
-    sprites: [
-      sprite(siamese.turn, 26, 58, 45),
-      sprite(mochi.idle, 77, 52, 60, { flip: true }),
-      prop('repeat', 52, 25, 29, { angle: -11 }),
-    ],
-  },
 };
 
 export function CatalogArtwork({ modeId }) {

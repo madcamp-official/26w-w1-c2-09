@@ -199,9 +199,6 @@
 .party-coop > div { display: flex; justify-content: space-between; gap: 8px; }
 .party-coop progress { width: 100%; height: 11px; accent-color: #658447; }
 .party-coop p { margin: 0; }
-.shared-press { min-height: 48px; touch-action: none; user-select: none; }
-.shared-press[aria-pressed="true"] { transform: translateY(2px); box-shadow: none; }
-.party-hand--shared { z-index: 3; }
 .rescue-strip { min-height: 62px; align-content: start; }
 .party-round { scroll-margin-top: 8px; }
 .rescue-mark {

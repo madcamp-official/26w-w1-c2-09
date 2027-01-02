@@ -109,12 +109,10 @@ const roomRules = {
   'treat-versus': '30초 동안 간식을 더 많이 받아 점수가 높은 집사가 이겨요.',
   'water-versus': '30초 동안 물에 덜 젖어 점수가 높은 집사가 이겨요.',
   'chase-versus': '고양이와 집사를 번갈아 맡아 모찌를 더 빨리 잡은 집사가 이겨요.',
-  standoff: '고양이와 집사를 번갈아 맡아 더 오래 쓰다듬은 집사가 이겨요.',
-  shared: '둘이 한 팀! 팀 목표 180점',
   ...Object.fromEntries(DUEL_GAMES.map((game) => [`${game.id}-versus`, `${game.detail} ${game.seconds}초 뒤 점수가 높으면 이겨요.`])),
 };
 const roomIcons = {
-  duel: '🐾', 'treat-versus': '🐟', 'water-versus': '💧', 'chase-versus': '🏃', standoff: '💢', shared: '🤝',
+  duel: '🐾', 'treat-versus': '🐟', 'water-versus': '💧', 'chase-versus': '🏃',
   ...Object.fromEntries(DUEL_GAMES.map((game) => [`${game.id}-versus`, game.icon])),
 };
 

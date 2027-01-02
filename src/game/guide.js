@@ -1,13 +1,12 @@
 import { SICK_MS, TREATS } from './churu.js';
 import { WATER_SOAK_MS, WATER_STAGE_MS, WATER_TIMED_STAGE_MS, WATER_ZIGZAG_STAGE } from './water.js';
 import { MAX_NEAR_MISS_BONUS } from './engine.js';
-import { STANDOFF } from './partyStandoff.js';
 import { CHASE_VERSUS, findPartyMode, findSoloMode } from './modes.js';
 import { ARCADE_GAMES, arcadeModeId } from '../minigames/index.js';
 
 const { timed, hearts } = Object.fromEntries(['timed', 'hearts'].map((id) => [id, findSoloMode(id)]));
-const { duel, hunt, rescue, standoff, shared } = Object.fromEntries(
-  ['duel', 'hunt', 'rescue', 'standoff', 'shared'].map((id) => [id, findPartyMode(id)]),
+const { duel, hunt, rescue } = Object.fromEntries(
+  ['duel', 'hunt', 'rescue'].map((id) => [id, findPartyMode(id)]),
 );
 
 // 게임 방법 창에 모드별로 보여줄 내용. 모드를 추가하면 여기에도 같은 id로 적는다. 미니게임은 각 게임 파일의 guide에 적는다.
@@ -252,19 +251,6 @@ export const MODE_GUIDE = {
       ['둘이 하면', `집사는 ${hunt.duoPetMs / 1_000}초를 꼭 쓰다듬어야 이겨요. 버티기만 하면 고양이 승리!`],
     ],
   },
-  shared: {
-    line: '손은 하나, 집사는 둘! 호흡을 맞춰 쓰다듬기',
-    score: [
-      { art: 'trophy', big: `${shared.teamGoal}점`, text: '함께 모으면 성공' },
-      { art: 'clock', big: `${shared.seconds}초`, text: '안에 끝내기' },
-    ],
-    keys: [PET_KEY],
-    how: [
-      ['한 명은 움직이기', '고양이를 따라 손을 옮겨요.'],
-      ['한 명은 누르기', '손이 고양이 위에 있을 때 꾹! 💢가 뜨면 얼른 떼세요.'],
-    ],
-    end: [['둘이 함께 승리!', `${shared.seconds}초 안에 ${shared.teamGoal}점을 모으면 성공이에요.`]],
-  },
   rescue: {
     line: '친구가 들켰다! 발자국을 눌러 구해주세요',
     score: [
@@ -281,25 +267,6 @@ export const MODE_GUIDE = {
     end: [
       ['집사가 여럿이면', `한 명이라도 ${rescue.seconds}초를 버티면 집사 승리!`],
       ['둘이 하면', `집사는 ${rescue.duoPetMs / 1_000}초를 꼭 쓰다듬어야 이겨요.`],
-    ],
-  },
-  standoff: {
-    line: '속이는 고양이, 버티는 집사. 눈치 싸움 두 판!',
-    score: [
-      { art: 'hand', big: `${standoff.targetPetMs / 1_000}초`, text: '쓰다듬으면 집사 승리' },
-      { art: '💢', big: `×${STANDOFF.riskRate}`, text: '💢에도 버티면 시간' },
-      { art: 'heart', big: '-1', text: `들키면 목숨과 ${STANDOFF.penaltyMs / 1_000}초`, bad: true },
-    ],
-    keys: [...CAT_KEYS, { act: '집사 츄르', keyboard: ['Space'], touch: ['츄르 버튼'] }],
-    how: [
-      ['고양이라면', `💢를 띄우고 돌아볼 순간을 직접 골라요. 안 돌아보면 속임수! 우다다로 ${STANDOFF.dashes}번 도망갈 수도 있어요.`],
-      ['집사라면', `💢에도 버티면 시간이 ${STANDOFF.riskRate}배로 차요. 위험하면 츄르 한 번! ${STANDOFF.treatMs / 1_000}초 동안 고양이가 꼼짝 못 해요.`],
-      ['역할 바꾸기', '한 판씩 번갈아 고양이와 집사를 맡아요.'],
-    ],
-    end: [
-      ['집사 승리', `${standoff.seconds}초 안에 ${standoff.targetPetMs / 1_000}초를 쓰다듬으면 이겨요.`],
-      ['고양이 승리', `시간을 다 쓰거나 집사 목숨 ${STANDOFF.lives}개를 모두 없애면 이겨요.`],
-      ['1승 1패라면', '더 오래 쓰다듬은 집사가 이겨요. 둘 다 다 채웠으면 더 빨리 채운 쪽!'],
     ],
   },
 };
@@ -349,7 +316,7 @@ export const MODE_SUMMARY = {
   skytrail: [
     '블록 마을에서 원하는 퀘스트 수락',
     '간식 코인으로 옷, 장난감, 과일 모자 교환',
-    '대결방에서 다른 집사와 협업 또는 대결하기',
+    '대결방에서 다른 고양이와 대결하기',
   ],
   chase: [
     {
@@ -387,14 +354,9 @@ export const MODE_SUMMARY = {
     '길게 눌러 구해요',
     '구출은 팀에 두 번뿐',
   ],
-  standoff: [
-    `집사는 ${standoff.targetPetMs / 1_000}초 쓰다듬기`,
-    '고양이는 💢로 속이기',
-    '역할 바꿔 두 판!',
-  ],
 };
 
 export const BONUS_NOTE = {
   solo: `아슬아슬 보너스: 1초를 채우고 돌아보기 직전 0.3초 안에 손을 떼면 최대 ${MAX_NEAR_MISS_BONUS}점을 더 받아요.`,
-  party: '1초 이상 쓰다듬고 돌아보기 직전 0.3초 안에 손을 떼면 25점을 더 받아요. 1:1 역할 교대전은 제외돼요.',
+  party: '1초 이상 쓰다듬고 돌아보기 직전 0.3초 안에 손을 떼면 25점을 더 받아요.',
 };

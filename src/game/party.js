@@ -1,8 +1,6 @@
 import { findPartyMode } from './modes.js';
 import { canEscape, makeRescue, stepRescue } from './partyRescue.js';
-import { STANDOFF, makeStandoff, standoffWarning, stepStandoff } from './partyStandoff.js';
 import { CatRest, Stroll } from './walk.js';
-import { makeShared, setSharedInput, stepShared, teamScore } from './partyCoop.js';
 
 export const COUNTDOWN_MS = 3_000;
 export const CAT_WARNING_MS = 850;
@@ -29,10 +27,8 @@ export function createRound(mode, players, now) {
   return {
     rules, players: participants,
     // 집사가 이 시간만큼 쓰다듬으면 바로 이긴다. 집사가 혼자면 손을 떼고 버티기만 해서는 이길 수 없게 한다.
-    petGoal: rules.targetPetMs ?? (alone ? rules.duoPetMs : null) ?? null,
+    petGoal: (alone ? rules.duoPetMs : null) ?? null,
     rescue: mode === 'rescue' ? makeRescue(alone) : null,
-    coop: mode === 'shared' ? makeShared() : null,
-    standoff: mode === 'standoff' ? makeStandoff(startedAt) : null,
     startedAt, deadline: startedAt + rules.seconds * 1_000,
     lastTick: startedAt, cat: { x: 0.5, y: 0.62, direction: 1, walking: false, pose: 'sit' },
     stroll: rules.hasCatPlayer ? null : new Stroll(startedAt), rest: rules.hasCatPlayer ? new CatRest(startedAt) : null,
@@ -43,8 +39,7 @@ export function createRound(mode, players, now) {
 }
 
 export function moveCat(round, x, y, now, allowManual = false) {
-  if ((!round.rules.hasCatPlayer && !allowManual) || round.result || now < round.startedAt
-    || now < (round.standoff?.treatUntil ?? 0)) return;
+  if ((!round.rules.hasCatPlayer && !allowManual) || round.result || now < round.startedAt) return;
   if (!round.rules.hasCatPlayer) {
     round.manualCat = true;
     round.rest ??= new CatRest(now);
@@ -53,7 +48,7 @@ export function moveCat(round, x, y, now, allowManual = false) {
 }
 
 export function warnCat(round, now) {
-  if (!round.rules.hasCatPlayer || round.standoff || round.result || now < round.startedAt || now < round.cooldownUntil) return false;
+  if (!round.rules.hasCatPlayer || round.result || now < round.startedAt || now < round.cooldownUntil) return false;
   round.turnAt = now + CAT_WARNING_MS;
   round.cooldownUntil = round.turnAt + CAT_COOLDOWN_MS;
   return true;
@@ -76,27 +71,12 @@ export function stopPlayer(round, player, now, reason) {
 export function clearRoundInput(round, player) {
   player.hand = null;
   player.touching = false;
-  if (round.coop) {
-    round.coop.pressAt = null;
-    round.coop.waitForRelease = false;
-    round.coop.touching = false;
-  }
 }
 
 export function applyRoundInput(round, player, point, down, now) {
   if (player.role === 'cat') {
     if (down) moveCat(round, point.x, point.y, now);
-  } else if (round.coop) {
-    setSharedInput(round, player, point, down, now);
   } else player.hand = { ...point, at: now, down };
-}
-
-function finishTeam(round, now, reason) {
-  round.result = {
-    reason, endedAt: now, score: teamScore(round),
-    winners: reason === 'target' ? round.players.filter(({ survived }) => survived).map(({ id }) => id) : [],
-    survivors: [], last: [],
-  };
 }
 
 function finish(round, now, reason) {
@@ -138,8 +118,7 @@ function updateCat(round, at, elapsed) {
     const dx = round.destination.x - cat.x;
     const dy = round.destination.y - cat.y;
     const distance = Math.hypot(dx, dy);
-    const speed = at < (round.standoff?.dashUntil ?? 0) ? STANDOFF.dashSpeed : 1;
-    const progress = distance > 0 ? Math.min(1, elapsed * 0.0003 * speed / distance) : 0;
+    const progress = distance > 0 ? Math.min(1, elapsed * 0.0003 / distance) : 0;
     cat.x += dx * progress;
     cat.y += dy * progress;
   }
@@ -158,7 +137,7 @@ export function roundPhase(round, now) {
   if (round.result) return 'finished';
   if (now < round.startedAt) return 'countdown';
   if (now < round.lookingUntil) return 'looking';
-  if (standoffWarning(round, now) || (round.turnAt !== null && now >= round.turnAt - CAT_WARNING_MS)) return 'warning';
+  if (round.turnAt !== null && now >= round.turnAt - CAT_WARNING_MS) return 'warning';
   return 'petting';
 }
 
@@ -175,18 +154,10 @@ export function stepRound(round, now) {
   const onCat = (hand) => Boolean(freshHand(hand) && touchingCat(hand, round.cat));
   const riskScoring = round.turnAt !== null && at >= round.turnAt - CAT_WARNING_MS;
   const rate = riskScoring ? 20 : 10;
-  if (round.coop) stepShared(round, at, elapsed, onCat, turning, rate);
 
   for (const player of sitters) {
     if (!player.survived) continue;
     player.touching = onCat(player.hand);
-    if (round.standoff) {
-      const before = round.standoff.lives;
-      const out = stepStandoff(round, player, at, elapsed, turning, round.petGoal);
-      if (catPlayer) catPlayer.score += before - round.standoff.lives;
-      if (out) stopPlayer(round, player, at, 'caught');
-      continue;
-    }
     if (player.touching && at >= round.lookingUntil) {
       player.score += elapsed * rate / 1_000;
       player.heldMs += elapsed;
@@ -212,14 +183,6 @@ export function stepRound(round, now) {
       ? round.turnAt + CAT_TURN_INTERVALS[round.turns % CAT_TURN_INTERVALS.length] : null;
   }
   round.lastTick = at;
-
-  if (round.coop) {
-    if (teamScore(round) >= round.rules.teamGoal) finishTeam(round, at, 'target');
-    else if (round.coop.lives === 0) finishTeam(round, at, 'caught');
-    else if (round.players.some(({ survived }) => !survived)) finishTeam(round, at, 'left');
-    else if (now >= round.deadline) finishTeam(round, at, 'time');
-    return;
-  }
 
   if (round.rescue) stepRescue(round, at, elapsed, freshHand);
 

@@ -34,7 +34,6 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private SkytrailFlowers flowers;
     private readonly SkytrailCatReactions catReactions = new();
     private Camera view;
-    private Transform shadow;
     private Vector3 velocity;
     private Vector3 spawn;
     private Vector2 stick;
@@ -144,8 +143,6 @@ public sealed partial class SkytrailGame : MonoBehaviour
         mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
         flowers = new SkytrailFlowers(transform, cat, world.FlowerBeds);
-        shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
-            new Vector3(.6f, .015f, .88f), 0x526957);
 
         view = ChaseRoom.Group(transform, "구름길 카메라", Vector3.zero).gameObject.AddComponent<Camera>();
         view.clearFlags = CameraClearFlags.SolidColor;
@@ -742,6 +739,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private void HitHazard(int damage, string message)
     {
         ChangeHealth(-damage);
+        mochi.GetAngry();
         if (Health > 0) Announce($"{message} · 체력 -{damage}");
     }
 
@@ -899,14 +897,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
             }
         }
         UpdateCamera(dt);
-        if (Physics.Raycast(motor.transform.position + Vector3.up * .3f, Vector3.down, out var floor,
-                2.2f, ChaseRoom.ObstacleMask))
-        {
-            shadow.gameObject.SetActive(true);
-            shadow.position = floor.point + Vector3.up * .016f;
-            shadow.rotation = Quaternion.Euler(0, motor.transform.eulerAngles.y, 0);
-        }
-        else shadow.gameObject.SetActive(false);
+        SkytrailCatShadow.Draw(motor.transform, mochi.Body, view);
+        DrawGuestShadows();
     }
 
     private void UpdateCamera(float dt)

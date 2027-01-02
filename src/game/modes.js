@@ -30,8 +30,6 @@ export const PARTY_MODES = [
     min: 2, max: 8, seconds: 45, hasCatPlayer: true, duoPetMs: 20_000 },
   { id: 'rescue', name: '집사 구출대', cat: 'gray', detail: '들킨 친구를 발자국을 길게 눌러 구하세요. 팀은 두 번 구출할 수 있어요.',
     min: 2, max: 8, seconds: 45, hasCatPlayer: true, duoPetMs: 20_000 },
-  { id: 'standoff', name: '1:1 역할 교대전', cat: 'siamese', detail: '고양이는 💢로 속이고, 집사는 들킬 위험을 안고 쓰다듬어요. 역할을 바꿔 두 판 겨뤄요.',
-    min: 2, max: 2, seconds: 40, hasCatPlayer: true, targetPetMs: 20_000 },
   { id: CHASE_VERSUS, name: '모찌 술래잡기', cat: 'mochi', detail: '고양이와 집사를 한 번씩 맡고, 누가 모찌를 더 빨리 잡는지 겨뤄요.',
     min: 2, max: 2, seconds: 60, hasCatPlayer: true, ranked: false },
   // race는 각자 화면에서 할 혼자 하기 모드다.
@@ -43,8 +41,6 @@ export const PARTY_MODES = [
 
 // 모찌나가요 마을 대결방에서만 하는 모드. 함께하기 목록과 랭킹에는 나오지 않는다.
 const PARK_MODES = [
-  { id: 'shared', name: '한 손 두 집사', cat: 'gray', detail: '한 사람은 손을 움직이고 다른 사람은 눌러요. 함께 120점을 모으세요.',
-    min: 2, max: 2, seconds: 40, teamGoal: 120, parkOnly: true },
   ...DUEL_GAMES.map((game) => ({ id: `${game.id}-versus`, name: `${game.name} 대결`, cat: game.cat, detail: game.detail,
     min: 2, max: 2, seconds: game.seconds, race: arcadeModeId(game), ranked: false, parkOnly: true })),
 ];
@@ -52,9 +48,8 @@ const PARK_MODES = [
 // 마을에서 신청할 수 있는 게임. 고르는 화면에 나오는 순서다.
 export const PARK_GAMES = [
   ...['duel', 'treat-versus', 'water-versus'].map((id) => PARTY_MODES.find((mode) => mode.id === id)),
-  ...PARK_MODES.filter(({ race }) => race),
-  ...[CHASE_VERSUS, 'standoff'].map((id) => PARTY_MODES.find((mode) => mode.id === id)),
-  ...PARK_MODES.filter(({ race }) => !race),
+  ...PARK_MODES,
+  PARTY_MODES.find((mode) => mode.id === CHASE_VERSUS),
 ];
 
 export const RANKED_PARTY_MODES = PARTY_MODES.filter(({ ranked }) => ranked !== false);

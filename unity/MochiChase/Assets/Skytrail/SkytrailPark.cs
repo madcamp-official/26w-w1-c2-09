@@ -271,7 +271,9 @@ public sealed partial class SkytrailGame
             {
                 guest.greeting = label;
                 guest.greetingUntil = Time.unscaledTime + (attack ? 1.2f : 2.8f);
+                if (attack && !greeting.received) guest.model.GetAngry();
             }
+            if (greeting.kind == "heart" && greeting.received) mochi.Smile();
             if (!attack)
                 Announce(greeting.received ? $"{greeting.name} 님이 보냈어요  {label}" : $"{greeting.name} 님에게 보냈어요  {label}", 3);
             else if (!greeting.received) Announce($"{greeting.name} 님에게 냥펀치 · -{greeting.damage}");
@@ -340,6 +342,13 @@ public sealed partial class SkytrailGame
             guest.model.PoseHappy(guest.danceTime, Mathf.DeltaAngle(guest.cat.eulerAngles.y,
                 Mathf.Atan2(towardsView.x, towardsView.z) * Mathf.Rad2Deg), Mathf.SmoothStep(0, 1, guest.danceBlend));
         }
+    }
+
+    private void DrawGuestShadows()
+    {
+        foreach (var guest in guests.Values)
+            if ((guest.cat.position - view.transform.position).sqrMagnitude < 24f * 24f)
+                SkytrailCatShadow.Draw(guest.cat, guest.model.Body, view);
     }
 
     [Preserve]

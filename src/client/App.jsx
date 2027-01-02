@@ -109,7 +109,7 @@ export function App() {
 
   const visibleMode = screen === 'ranking' ? rankingMode : (run?.mode.id ?? modeId);
   const modeInfo = findRankingMode(visibleMode);
-  const roleBoard = modeInfo?.hasCatPlayer && !modeInfo.targetPetMs;
+  const roleBoard = modeInfo?.hasCatPlayer;
   const division = roleBoard ? rankingDivision : 'all';
   const visibleBoard = `${visibleMode}:${division}`;
   const currentBoard = useRef(visibleBoard);
@@ -413,8 +413,7 @@ export function App() {
             <div className="ranking-page-head">
               <div>
                 <h1><Trophy size={38} /> 미니게임 랭킹</h1>
-                <p>{modeInfo.id === 'standoff' ? '두 라운드를 완료한 집사가 쓰다듬은 시간 상위 20개를 보여줘요.'
-                  : '선택한 미니게임의 상위 기록 20개를 보여줘요.'}</p>
+                <p>선택한 미니게임의 상위 기록 20개를 보여줘요.</p>
               </div>
               <button className="button button-primary" onClick={challengeRanking} disabled={starting || checking}>
                 <PawPrint size={18} /> 랭킹 도전
