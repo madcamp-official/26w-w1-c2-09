@@ -53,15 +53,18 @@ function Rules({ rules, className }) {
 }
 
 // 고른 게임 하나의 방법만 보여주는 팝업. onStart를 주면 시작 버튼이 게임으로 이어진다.
-export function ModeGuide({ modeId, onClose, onStart }) {
+export function ModeGuide({ modeId, onClose, onStart, inVillage = false }) {
   const confirm = useRef(null);
   const mode = findPartyMode(modeId) ?? findSoloMode(modeId);
   const basics = WITHOUT_BASICS.includes(mode.id) ? [] : GUIDE_BASICS;
   // 닉네임에서 엔터로 넘어온 뒤 한 번 더 누르면 바로 시작되게 한다.
-  useEffect(() => { confirm.current.focus(); }, []);
+  useEffect(() => {
+    if (!inVillage) confirm.current.focus();
+  }, [inVillage]);
   return (
-    <Dialog title={`${mode.name} 방법`} kind="dialog-mode" onClose={onClose}>
-      <span className="mode-guide-cover"><CatalogArtwork modeId={mode.id} /></span>
+    <Dialog title={`${mode.name} ${inVillage ? '게임 방법' : '방법'}`}
+      kind={inVillage ? 'dialog-mode dialog-village-guide' : 'dialog-mode'} onClose={onClose}>
+      {!inVillage && <span className="mode-guide-cover"><CatalogArtwork modeId={mode.id} /></span>}
       {basics.length > 0 && <Rules className="mode-guide-basics" rules={basics} />}
       <Rules className="mode-guide-rules" rules={MODE_GUIDE[mode.id] ?? [mode.detail]} />
       <p className="dialog-description">{rulesForDevice([{

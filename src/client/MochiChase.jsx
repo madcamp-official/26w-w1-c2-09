@@ -10,10 +10,12 @@ import './chase.css';
 
 const buildRoot = `${import.meta.env.BASE_URL}mochi-chase/`;
 
-function VillageIcon({ icon: Icon, label, onClick, disabled }) {
+function VillageIcon({ icon: Icon, label, onClick, disabled, showLabel = false }) {
   return (
-    <button type="button" className="game-display-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`game-display-icon${showLabel ? ' skytrail-labeled-icon' : ''}`}
+      aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <Icon size={18} aria-hidden="true" />
+      {showLabel && label}
     </button>
   );
 }
@@ -258,7 +260,7 @@ export function MochiChase({ mode, parkAccount, parkBreed, partyArena, onLobby, 
           <h1 id="chase-title" className="sr-only">{mode.name}</h1>
           <VillageIcon icon={Trophy} label="명예의 전당" disabled={!villageReady} onClick={() => toggleHall(true)} />
           <VillageIcon icon={Swords} label="대결방" disabled={!villageReady} onClick={() => toggleGames(true)} />
-          <VillageIcon icon={CircleHelp} label="게임 방법" onClick={onHelp} />
+          <VillageIcon icon={CircleHelp} label="게임 방법" onClick={onHelp} showLabel />
           <VillageIcon icon={LayoutGrid} label="게임 목록" onClick={() => toggleCatalog(true)} />
           <span className="skytrail-toolbar-status">
             {parkReady && (park.connected ? `마을 집사 ${park.count}명` : '마을 연결 중')}

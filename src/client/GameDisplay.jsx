@@ -64,7 +64,7 @@ export function useGameDisplay(active, onPause, onResume) {
   return { root, paused, pause, resume };
 }
 
-export function GameDisplay({ display, controls = true, children }) {
+export function GameDisplay({ display, controls = true, pausedActions, dialog, children }) {
   return (
     <div ref={display.root} className={`game-display${display.paused ? ' game-display--paused' : ' game-display--expanded'}`}>
       {display.paused ? (
@@ -73,6 +73,7 @@ export function GameDisplay({ display, controls = true, children }) {
           <button type="button" className="button button-primary" onClick={display.resume} autoFocus>
             <Maximize size={16} aria-hidden="true" /> 계속하기
           </button>
+          {pausedActions}
         </div>
       ) : controls && (
         <div className="game-display-tools">
@@ -83,6 +84,7 @@ export function GameDisplay({ display, controls = true, children }) {
         </div>
       )}
       <div className="game-display-content" inert={display.paused}>{children}</div>
+      {dialog}
     </div>
   );
 }
