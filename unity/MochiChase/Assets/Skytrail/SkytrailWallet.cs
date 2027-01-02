@@ -36,6 +36,9 @@ internal sealed class SkytrailWallet
     public int arrows;
     public int clothes;
     public int equipped;
+    // 가진 과일 모자(비트)와 지금 머리에 얹은 과일(0이면 없음). SkytrailHats 참고
+    public int hats;
+    public int hat;
     public bool bow;
     public bool blessing;
     public bool blessingActive;

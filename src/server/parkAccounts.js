@@ -20,6 +20,7 @@ function validProgress(wallet) {
   if (!wallet || !validHealth(wallet)
     || !integer(wallet.leaves, 1_000_000) || !integer(wallet.arrows, 1_000_000)
     || !integer(wallet.clothes, 3) || ![0, 1, 2].includes(wallet.equipped)
+    || wallet.hats !== undefined && !integer(wallet.hats, 15) || wallet.hat !== undefined && !integer(wallet.hat, 4)
     || !integer(wallet.discovered, REGION_MASK) || !integer(wallet.cleared, REGION_MASK)
     || !integer(wallet.shelter, PARK_REGIONS - 1) || wallet.shelter === 6 || !integer(wallet.bestSeconds, 1_000_000)
     || wallet.wheelMeters !== undefined && !(Number.isFinite(wallet.wheelMeters) && wallet.wheelMeters >= 0 && wallet.wheelMeters < 400)

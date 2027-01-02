@@ -346,6 +346,9 @@ internal sealed partial class SkytrailHud
             game.TouchControls ? "퀘스트 수락" : "퀘스트 수락  [Enter]", true)) game.BeginQuest();
     }
 
+    // 상점과 가방은 '장비'와 '과일 모자' 탭으로 나눠 보여 준다.
+    private bool fruitPage;
+
     private void DrawItems(Rect area, bool shop)
     {
         float x = area.x + 22;
@@ -353,14 +356,21 @@ internal sealed partial class SkytrailHud
         Label(new Rect(x, area.y + 13, area.width - 120, 35), shop ? "모찌네 가게" : "모찌의 가방", 24, Paper, true);
         Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개  ·  장난감 다트 {game.Wallet.arrows}개",
             16, Amber, true);
-        for (int i = 0; i < (shop ? 5 : ItemNames.Length); i++)
+        float tab = (right - x - 8) / 2;
+        if (Button(new Rect(x, area.y + 80, tab, 26), "장비", !fruitPage)) fruitPage = false;
+        if (Button(new Rect(x + tab + 8, area.y + 80, tab, 26), "과일 모자", fruitPage)) fruitPage = true;
+        int first = fruitPage ? SkytrailGame.FirstHatItem : 0;
+        int count = fruitPage ? SkytrailHats.Count : ItemNames.Length;
+        for (int n = 0; n < count; n++)
         {
-            float y = area.y + 85 + i * (shop ? 57 : 48);
+            int i = first + n;
+            bool fruit = i >= SkytrailGame.FirstHatItem;
+            float y = area.y + 114 + n * (shop ? 52 : 48);
             Fill(new Rect(x, y, right - x, 1), Line);
-            Label(new Rect(x + 5, y + 6, right - x - 130, 22), ItemNames[i], 16, Paper, true);
+            Label(new Rect(x + 5, y + 5, right - x - 130, 22), fruit ? SkytrailHats.Names[n] : ItemNames[i], 16, Paper, true);
             // 상점은 좁게 열리므로 설명을 가격 버튼 아래 줄에 넓게 쓴다.
-            Label(new Rect(x + 5, y + 29, right - x - (shop ? 10 : 128), 18), ItemDetails[i], 13, Mist);
-            var actionBounds = shop ? new Rect(right - 108, y + 4, 108, 24) : new Rect(right - 108, y + 13, 108, 30);
+            Label(new Rect(x + 5, y + 27, right - x - (shop ? 10 : 128), 18), fruit ? SkytrailHats.Details[n] : ItemDetails[i], 13, Mist);
+            var actionBounds = shop ? new Rect(right - 108, y + 4, 108, 24) : new Rect(right - 108, y + 11, 108, 30);
             if (shop)
             {
                 bool sale = i == 3 || !game.HasItem(i);
@@ -371,14 +381,14 @@ internal sealed partial class SkytrailHud
                 }
                 else Label(actionBounds, sale ? $"{game.ItemPrice(i)} 간식 코인" : "보유 중", 13, Mist, true, true);
             }
-            else if (game.HasItem(i) && i is 0 or 1 or 4 or 5)
+            else if (game.HasItem(i) && (fruit || i is 0 or 1 or 4))
             {
-                bool equipped = i == 4 ? game.Wallet.blessingActive : game.Wallet.equipped == i + 1;
-                if (Button(actionBounds, equipped ? (i == 4 ? "응원 끄기" : "벗기") : (i == 4 ? "응원 켜기" : "장착"), !equipped))
-                    game.Equip(i);
+                bool equipped = fruit ? game.Wallet.hat == n + 1 : i == 4 ? game.Wallet.blessingActive : game.Wallet.equipped == i + 1;
+                string action = fruit ? (equipped ? "내리기" : "머리에 얹기") : i == 4 ? (equipped ? "응원 끄기" : "응원 켜기") : equipped ? "벗기" : "장착";
+                if (Button(actionBounds, action, !equipped)) game.Equip(i);
             }
             else
-                Label(actionBounds, game.HasItem(i) ? (i == 2 ? "장착 중" : $"{game.Wallet.arrows}개") : (i == 5 ? "협업 전용" : "미보유"), 13, Mist, true, true);
+                Label(actionBounds, game.HasItem(i) ? (i == 2 ? "장착 중" : $"{game.Wallet.arrows}개") : "미보유", 13, Mist, true, true);
         }
     }
 }

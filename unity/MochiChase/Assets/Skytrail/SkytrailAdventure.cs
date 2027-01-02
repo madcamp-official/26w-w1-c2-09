@@ -6,7 +6,9 @@ using UnityEngine.Scripting;
 public sealed partial class SkytrailGame
 {
     internal enum AdventurePanel { None, Map, Quest, Shop, Bag }
-    private static readonly int[] Prices = { 2, 3, 4, 1, 3 };
+    // 0~4는 장비, 5~8은 과일 모자(SkytrailHats)다.
+    private static readonly int[] Prices = { 2, 3, 4, 1, 3, 2, 2, 2, 2 };
+    internal const int FirstHatItem = 5;
 
     [Serializable]
     private sealed class QuestMessage
@@ -28,7 +30,8 @@ public sealed partial class SkytrailGame
 #endif
 
     private SkytrailWorld world;
-    private Transform scarf, cape, dartGlove;
+    private Transform scarf, cape, dartGlove, hatModel;
+    private int hatShown;
     private int nearby = -1;
     private int selectedRegion;
     private int currentRegion;
@@ -80,6 +83,11 @@ public sealed partial class SkytrailGame
         scarf.gameObject.SetActive(Wallet.equipped == 1);
         cape.gameObject.SetActive(Wallet.equipped == 2);
         dartGlove.gameObject.SetActive(Wallet.bow);
+        // 고양이 모델을 새로 만들면 예전 과일도 함께 사라지므로 그때도 다시 얹는다.
+        if (hatShown == Wallet.hat && (hatModel || Wallet.hat == 0)) return;
+        if (hatModel) Destroy(hatModel.gameObject);
+        hatModel = SkytrailHats.Build(mochi.HeadJoint, Wallet.hat);
+        hatShown = Wallet.hat;
     }
 
     private void ResetAdventureRun()
@@ -94,7 +102,7 @@ public sealed partial class SkytrailGame
     // 상점은 왼쪽에 붙어 열리므로 연 채로 걸어 다닐 수 있다.
     private bool AdventureBlocksInput => Panel is not (AdventurePanel.None or AdventurePanel.Shop) || runningToken != 0 || parkPaused || browserPaused;
     internal bool ShopOpen => Panel == AdventurePanel.Shop;
-    internal static Rect ShopDock(float width) => new(16, 96, Mathf.Min(360, width * .45f), 378);
+    internal static Rect ShopDock(float width) => new(16, 96, Mathf.Min(360, width * .45f), 384);
 
     private void ReadAdventureInput()
     {
@@ -223,6 +231,7 @@ public sealed partial class SkytrailGame
         2 => Wallet.bow,
         3 => Wallet.arrows > 0,
         4 => Wallet.blessing,
+        >= FirstHatItem and < FirstHatItem + SkytrailHats.Count => (Wallet.hats & (1 << (item - FirstHatItem))) != 0,
         _ => false
     };
 
@@ -243,6 +252,11 @@ public sealed partial class SkytrailGame
             case 2: Wallet.bow = true; break;
             case 3: Wallet.arrows += 5; break;
             case 4: Wallet.blessing = Wallet.blessingActive = true; break;
+            default:
+                // 과일 모자는 사자마자 머리에 얹는다.
+                Wallet.hats |= 1 << (item - FirstHatItem);
+                Wallet.hat = item - FirstHatItem + 1;
+                break;
         }
         Wallet.Save();
         RefreshEquipment();
@@ -253,6 +267,11 @@ public sealed partial class SkytrailGame
         if (Panel != AdventurePanel.Bag || !HasItem(item)) return;
         if (item is 0 or 1) Wallet.equipped = Wallet.equipped == item + 1 ? 0 : item + 1;
         else if (item == 4) Wallet.blessingActive = !Wallet.blessingActive;
+        else if (item >= FirstHatItem)
+        {
+            int kind = item - FirstHatItem + 1;
+            Wallet.hat = Wallet.hat == kind ? 0 : kind;
+        }
         else return;
         Wallet.Save();
         RefreshEquipment();
