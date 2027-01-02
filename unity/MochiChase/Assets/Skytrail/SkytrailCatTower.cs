@@ -23,10 +23,10 @@ internal sealed class SkytrailCatTower
     private int litBulb = -1;
     internal float Pace => speed / MaxSpinSpeed;
 
-    internal SkytrailCatTower(Transform parent)
+    internal SkytrailCatTower(Transform parent, Vector3 position, string name)
     {
         const uint Wood = 0xC98F5Eu;
-        var tower = Group(parent, "광장 캣타워", new Vector3(4.15f, 0, 1.30f));
+        var tower = Group(parent, name, position);
         foot = tower.position;
         Box(tower, "캣타워 받침", new Vector3(0, .085f, 0), new Vector3(1.93f, .17f, 1.73f), Wood, true);
         BlockRound(Part(tower, "스크래처 기둥", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.43f, .57f, .43f), 0xE3C48Eu));

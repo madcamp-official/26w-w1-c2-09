@@ -15,11 +15,10 @@ internal sealed class SkytrailCatWheel
     internal readonly Vector3 ViewFocus;
     internal float Pace => speed / MaxSpeed;
 
-    internal SkytrailCatWheel(Transform parent)
+    internal SkytrailCatWheel(Transform parent, Vector3 basePosition, string name)
     {
-        var basePosition = new Vector3(-4.2f, 0, 2.60f);
         centre = basePosition;
-        var stand = Group(parent, "광장 캣휠", basePosition);
+        var stand = Group(parent, name, basePosition);
         Entrance = basePosition + Vector3.back * 1.37f;
         RunningPosition = basePosition + new Vector3(-.12f, AxleHeight - RunningRadius + .01f, 0);
         ViewFocus = basePosition + Vector3.up * 1.36f;

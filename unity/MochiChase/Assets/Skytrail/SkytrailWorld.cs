@@ -28,6 +28,8 @@ internal sealed class SkytrailWorld
     internal const int SummitId = 6;
     internal const int PeakId = 7;
     internal static readonly Vector3 ClimbEntrance = new(.98f, 0, 2.55f);
+    // 구름길 첫 발판 앞 입장 게이트. 이 근처에 오면 구름길 도전이 저절로 시작된다.
+    internal static readonly Vector3 ClimbStart = new(0, 0, 3.57f);
     // 예전 모찌네 가게 가판대 자리. 지금은 모찌 술래잡기 안내소다.
     internal static readonly Vector3 Shop = new(-2.6f, 0, -.75f);
     internal static readonly Region[] Regions = {
@@ -96,8 +98,20 @@ internal sealed class SkytrailWorld
     };
     internal readonly Transform[] Markers = new Transform[Regions.Length];
     internal readonly Transform[] ClearFlags = new Transform[Regions.Length];
-    internal readonly SkytrailCatTower CatTower;
-    internal readonly SkytrailCatWheel CatWheel;
+    // 광장 가운데 하나와, 광장에서 약 40m 떨어진 서쪽·동쪽·남쪽 꼭짓점에 하나씩 놓는다.
+    private static readonly (Vector3 at, string name)[] TowerSpots =
+    {
+        (new Vector3(4.15f, 0, 1.30f), "광장 캣타워"), (new Vector3(-42, 0, 4), "서쪽 캣타워"),
+        (new Vector3(34, 0, 4), "동쪽 캣타워"), (new Vector3(-4, 0, -40), "남쪽 캣타워"),
+    };
+    private static readonly (Vector3 at, string name)[] WheelSpots =
+    {
+        (new Vector3(-4.2f, 0, 2.60f), "광장 캣휠"), (new Vector3(-34, 0, 4), "서쪽 캣휠"),
+        (new Vector3(42, 0, 4), "동쪽 캣휠"), (new Vector3(4, 0, -40), "남쪽 캣휠"),
+    };
+    internal readonly SkytrailCatTower[] CatTowers;
+    internal readonly SkytrailCatWheel[] CatWheels;
+    internal readonly Vector2[] FlowerBeds;
     internal readonly List<Bounds> Thorns = new();
     internal Transform ClimbGate { get; private set; }
     internal readonly Transform[] Targets = new Transform[3];
@@ -108,8 +122,9 @@ internal sealed class SkytrailWorld
     {
         root = Group(parent, "쓰담쓰담 마을", Vector3.zero);
         SkytrailTerrain.Build(root, KeepClear);
-        CatTower = new SkytrailCatTower(root);
-        CatWheel = new SkytrailCatWheel(root);
+        CatTowers = System.Array.ConvertAll(TowerSpots, spot => new SkytrailCatTower(root, spot.at, spot.name));
+        CatWheels = System.Array.ConvertAll(WheelSpots, spot => new SkytrailCatWheel(root, spot.at, spot.name));
+        FlowerBeds = PlantFlowerBeds();
         for (int i = 1; i < Regions.Length; i++)
             if (i != SummitId && i != PeakId && i != ChaseId) MakeRegion(i);
         MakePeak();
@@ -123,7 +138,7 @@ internal sealed class SkytrailWorld
         Block(Box(entrance, "접수대", new Vector3(.67f, .4f, .13f), new Vector3(.6f, .80f, .42f), 0xA66F54u));
         Block(Box(entrance, "고양이 깃발", new Vector3(.67f, .91f, .13f), new Vector3(.78f, .27f, .48f), 0xFFD487u));
         ClearFlags[SummitId] = MakeClearFlag(entrance, new Vector3(-.05f, 0, .13f));
-        ClimbGate = Group(root, "구름길 입장 게이트", new Vector3(0, 0, 3.57f));
+        ClimbGate = Group(root, "구름길 입장 게이트", ClimbStart);
         for (int i = -2; i <= 2; i++)
             Box(ClimbGate, "입장 차단 블록", new Vector3(i * .72f, .95f, 0),
                 new Vector3(.68f, 1.90f, .16f), i % 2 == 0 ? 0xD99B65u : 0xEBC48Bu, true);
@@ -254,10 +269,33 @@ internal sealed class SkytrailWorld
         }
     }
 
+    // 꽃밭은 마을 전체 평지에 9m 격자로 흩어 심는다. 길·안내소·놀이기구·물은 피하고, 칸마다 조금씩 비껴 심는다.
+    private static Vector2[] PlantFlowerBeds()
+    {
+        var beds = new System.Collections.Generic.List<Vector2>();
+        for (int gz = -50; gz <= 44; gz += 9)
+        for (int gx = -84; gx <= 84; gx += 9)
+        {
+            int hash = Mathf.Abs(gx * 73 + gz * 151) % 97;
+            if (hash % 3 == 0) continue;
+            var spot = new Vector2(gx + (hash % 7 - 3) * .6f, gz + (hash % 5 - 2) * .7f);
+            bool flat = true;
+            for (int dx = -1; dx <= 1 && flat; dx++)
+            for (int dz = -1; dz <= 1 && flat; dz++)
+                flat = Mathf.Abs(SkytrailTerrain.Height(spot.x + dx * 1.2f, spot.y + dz * 1.2f)) < .01f;
+            if (flat && !KeepClear(new Vector3(spot.x, 0, spot.y))) beds.Add(spot);
+        }
+        return beds.ToArray();
+    }
+
     // 안내소 마당과 길 위에는 나무나 바위 같은 장식을 두지 않는다.
     private static bool KeepClear(Vector3 point)
     {
         var flat = new Vector2(point.x, point.z);
+        foreach (var (at, _) in TowerSpots)
+            if (Vector2.Distance(flat, new Vector2(at.x, at.z)) < 5) return true;
+        foreach (var (at, _) in WheelSpots)
+            if (Vector2.Distance(flat, new Vector2(at.x, at.z)) < 5) return true;
         foreach (var region in Regions)
             if (Vector2.Distance(flat, new Vector2(region.Centre.x, region.Centre.z)) < 7) return true;
         if (Vector2.Distance(flat, new Vector2(Shop.x, Shop.z)) < 6 || flat.magnitude < 9) return true;

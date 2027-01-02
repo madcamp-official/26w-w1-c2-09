@@ -87,14 +87,20 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal int PuzzleProgress => puzzleProgress;
     internal bool HiddenShard { get; private set; }
     internal bool NearPuzzle { get; private set; }
-    internal bool OnCatTower => motor.isGrounded && world.CatTower.IsOnTop(CatPosition);
+    // 고양이가 올라탄 캣타워. 없으면 null이다.
+    private SkytrailCatTower TowerUnder => System.Array.Find(world.CatTowers, tower => tower.IsOnTop(CatPosition));
+    internal bool OnCatTower => motor.isGrounded && TowerUnder != null;
     internal bool RidingCatWheel { get; private set; }
+    // 가까이 있는 캣휠과 지금 타고 있는 캣휠
+    private SkytrailCatWheel WheelNearby => System.Array.Find(world.CatWheels, wheel => wheel.IsNear(CatPosition));
+    private SkytrailCatWheel ridingWheel;
+    private SkytrailCatTower spinTower;
     private const float TowerSpinDelay = .45f;
     private float towerRest;
     private bool spinningOnTower;
-    internal bool NearCatTower => !summitActive && world.CatTower.IsNear(CatPosition);
+    internal bool NearCatTower => !summitActive && System.Array.Exists(world.CatTowers, tower => tower.IsNear(CatPosition));
     // 옆 안내소와 둘 다 가까우면 퀘스트 안내를 먼저 보여 준다.
-    internal bool NearCatWheel => !summitActive && nearby == -1 && world.CatWheel.IsNear(CatPosition);
+    internal bool NearCatWheel => !summitActive && nearby == -1 && WheelNearby != null;
 
     internal static bool TryOpenFromWeb()
     {
@@ -137,7 +143,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         motor.minMoveDistance = 0;
         mochi = new MochiModel(cat, detailed: true);
         BuildAdventure(cat);
-        flowers = new SkytrailFlowers(transform, cat);
+        flowers = new SkytrailFlowers(transform, cat, world.FlowerBeds);
         shadow = ChaseRoom.Part(transform, "모찌 그림자", PrimitiveType.Sphere, Vector3.zero,
             new Vector3(.6f, .015f, .88f), 0x526957);
 
@@ -329,26 +335,44 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float x = Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow);
         float z = Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow);
         bool wheelSprint = RidingCatWheel && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || touchSprint);
-        float wheelMeters = world.CatWheel.Advance(RidingCatWheel ? Mathf.Clamp01(z + stick.y) : 0, wheelSprint, dt);
+        float wheelMeters = 0;
+        foreach (var wheel in world.CatWheels)
+        {
+            bool mine = RidingCatWheel && wheel == ridingWheel;
+            float meters = wheel.Advance(mine ? Mathf.Clamp01(z + stick.y) : 0, mine && wheelSprint, dt);
+            if (mine) wheelMeters = meters;
+        }
         if (RidingCatWheel)
         {
             RunCatWheel(wheelMeters);
             if (Input.GetKeyDown(KeyCode.Space) || touchJump) ToggleCatWheel();
             else
             {
-                float pace = world.CatWheel.Pace;
+                float pace = ridingWheel.Pace;
                 stride += 19f * pace * dt;
                 mochi.Pose(stride, 29f * Mathf.Min(pace, 1) * Mathf.Sin(stride), false, 0);
             }
             return;
         }
-        bool onTower = OnCatTower;
+        var under = motor.isGrounded ? TowerUnder : null;
+        bool onTower = under != null;
         bool pushTower = onTower && (z > 0 || stick.y > .55f);
         bool leavingTower = !pushTower && (x != 0 || z < 0 || stick.sqrMagnitude > .04f || clickDestination != null);
         towerRest = onTower && !leavingTower ? towerRest + dt : 0;
         bool turnTower = pushTower || towerRest > TowerSpinDelay;
-        var carriedByTower = world.CatTower.Advance(CatPosition, onTower, turnTower, dt, out float towerAngle);
-        spinningOnTower = onTower && !leavingTower && world.CatTower.Pace > .15f;
+        // 모든 캣타워를 돌려야 내려온 뒤에도 천천히 멈춘다. 고양이를 싣고 도는 것은 올라탄 캣타워뿐이다.
+        var carriedByTower = Vector3.zero;
+        float towerAngle = 0;
+        foreach (var tower in world.CatTowers)
+        {
+            bool mine = tower == under;
+            var motion = tower.Advance(CatPosition, mine, mine && turnTower, dt, out float angle);
+            if (!mine) continue;
+            carriedByTower = motion;
+            towerAngle = angle;
+        }
+        if (under != null) spinTower = under;
+        spinningOnTower = onTower && !leavingTower && under.Pace > .15f;
         if (onTower && !leavingTower && towerAngle > 0) motor.transform.Rotate(0, towerAngle, 0, Space.World);
         if (turnTower)
         {
@@ -416,8 +440,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private void ToggleCatWheel()
     {
         if (RidingCatWheel) Wallet.Save();
+        if (!RidingCatWheel) ridingWheel = WheelNearby ?? ridingWheel ?? world.CatWheels[0];
         RidingCatWheel = !RidingCatWheel;
-        var wheel = world.CatWheel;
+        var wheel = ridingWheel;
         motor.enabled = false;
         motor.transform.SetPositionAndRotation(RidingCatWheel ? wheel.RunningPosition : wheel.Entrance + Vector3.up * .04f,
             Quaternion.Euler(0, RidingCatWheel ? 270 : 180, 0));
@@ -501,7 +526,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float faceCamera = Mathf.DeltaAngle(motor.transform.eulerAngles.y, Mathf.Atan2(towardsCamera.x, towardsCamera.z) * Mathf.Rad2Deg);
         bool still = motor.isGrounded && !OnCatTower && direction.sqrMagnitude <= .015f && horizontal.sqrMagnitude <= .032f;
         catReactions.Advance(mochi, approachedFlower, flowers.Nearby, motor.isGrounded, still, faceCamera, dt);
-        if (spinningOnTower) mochi.PoseLoaf(Mathf.InverseLerp(.15f, .5f, world.CatTower.Pace));
+        if (spinningOnTower) mochi.PoseLoaf(Mathf.InverseLerp(.15f, .5f, spinTower.Pace));
         AnimateRelics(dt);
         CheckRoute(dt);
     }
@@ -894,7 +919,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
 
         if (RidingCatWheel)
         {
-            var focus = world.CatWheel.ViewFocus;
+            var focus = ridingWheel.ViewFocus;
             view.transform.position = focus + Quaternion.Euler(pitch, yaw, 0) * (Vector3.back * 4.5f);
             view.transform.LookAt(focus);
             return;

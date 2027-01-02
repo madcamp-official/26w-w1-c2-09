@@ -141,6 +141,31 @@ public sealed partial class SkytrailGame
         }
 
         if (!summitActive && Within(position, SkytrailWorld.ClimbEntrance, 1.48f)) nearby = SkytrailWorld.SummitId;
+        AutoStartClimb(position);
+    }
+
+    // 구름길은 첫 발판 앞에 오면 따로 수락하지 않아도 시작한다. 그 자리를 벗어났다가 다시 와야 또 시작한다.
+    private bool climbArmed = true;
+    private void AutoStartClimb(Vector3 position)
+    {
+        bool atStart = !summitActive && Within(position, SkytrailWorld.ClimbStart, 2f);
+        if (!atStart)
+        {
+            climbArmed = true;
+            return;
+        }
+        if (!climbArmed || Health == 0 || Cleared || JournalOpen || AdventureBlocksInput || runningToken != 0 || rangeActive) return;
+        climbArmed = false;
+        int wait = Wallet.RetryWait(SkytrailWorld.SummitId);
+        if (wait > 0)
+        {
+            Announce($"모찌의 구름길은 {RetryClock(wait)} 뒤에 다시 도전할 수 있어요", 3);
+            return;
+        }
+        CloseAdventurePanel();
+        StartSummit();
+        Celebrate("가장 높은 곳으로 올라가세요!");
+        Announce("모찌의 구름길 시작 · 가장 높은 곳으로 올라가세요!", 4);
     }
 
     private static bool Within(Vector3 position, Vector3 target, float radius) =>

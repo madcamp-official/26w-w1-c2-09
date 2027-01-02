@@ -88,7 +88,7 @@ internal sealed partial class SkytrailHud : MonoBehaviour
         Label(new Rect(task.x + 14, 47, 192, 25), game.SummitActive ? current
             : game.Wallet.RetryWait(SkytrailWorld.SummitId) > 0
                 ? $"완주 · {SkytrailGame.RetryClock(game.Wallet.RetryWait(SkytrailWorld.SummitId))} 뒤 다시"
-                : "입구에서 퀘스트 수락", 17, Paper, true);
+                : "첫 발판 앞에 가면 시작", 17, Paper, true);
         if (game.SummitActive && !game.Cleared && game.Health > 0 && game.Panel == SkytrailGame.AdventurePanel.None)
         {
             if (Button(new Rect(task.x + 14, 77, 192, 29), game.TouchControls ? "퀘스트 일지" : "퀘스트 일지  [Q]", false))
