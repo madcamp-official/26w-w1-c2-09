@@ -48,10 +48,10 @@
 .mode-option input:checked ~ span:last-child { color: #f2e3c6; font-weight: 900; }
 .mode-option input:focus-visible ~ .mode-option-art { outline: 3px solid #f2e3c6; outline-offset: 4px; }
 
-.park-cat-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.park-cat-picker .mode-option > span:last-child { display: block; font-size: 13.5px; line-height: 1.25; white-space: normal; word-break: keep-all; }
 .park-cat-picker legend { position: static; width: auto; height: auto; clip-path: none; margin-bottom: 8px; font-weight: 700; }
-.park-cat-picker .mode-option-art { background: #291b1299; }
-.park-cat-picker img { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
+.park-cat-picker .mode-option-art { margin-bottom: 3px; background: #291b1299; aspect-ratio: 1.55; }
+.park-cat-picker img { width: 100%; height: 100%; padding: 0; object-fit: contain; }
 
 /* 두 모드는 나란한 버튼으로 고른다. */
 .mode-picker--pair { grid-template-columns: 1fr 1fr; }

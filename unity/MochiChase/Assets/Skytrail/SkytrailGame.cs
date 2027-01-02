@@ -149,7 +149,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (saved == null || !saved.RestoreRegionRecords()) return;
         saved.RestoreHealth();
         if (saved.equipped == 6) saved.equipped = 0;
-        if (profile.breed is 1 or 2)
+        if (profile.breed > 0)
         {
             mochi.Remove();
             mochi = new MochiModel(motor.transform, profile.breed, detailed: true);

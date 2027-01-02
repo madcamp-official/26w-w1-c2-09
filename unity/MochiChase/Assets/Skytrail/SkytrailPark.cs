@@ -234,7 +234,7 @@ public sealed partial class SkytrailGame
         foreach (var player in snapshot.players)
         {
             if (string.IsNullOrEmpty(player.id) || !presentGuests.Add(player.id)) continue;
-            int breed = player.breed is 1 or 2 ? player.breed : 0;
+            int breed = player.breed > 0 && player.breed < SkytrailCatArt.BreedCount ? player.breed : 0;
             if (!guests.TryGetValue(player.id, out var guest))
             {
                 var cat = ChaseRoom.Group(transform, "마을에 온 고양이", new Vector3(player.x, player.y, player.z));

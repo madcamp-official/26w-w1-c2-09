@@ -66,12 +66,12 @@ internal sealed partial class MochiModel
 
     internal MochiModel(Transform parent, int breed = 0, bool detailed = false)
     {
-        Breed = breed is 1 or 2 ? breed : 0;
+        Breed = breed > 0 && breed < SkytrailCatArt.BreedCount ? breed : 0;
         body = Group(parent, "Mochi model", Vector3.zero);
         if (detailed)
         {
             eyes = new Transform[2];
-            tail = SkytrailCatArt.Build(body, legs, Breed, eyes, out head, out tongue);
+            tail = SkytrailCatArt.Build(body, legs, Breed, eyes, out head, out tongue, out legLength);
             tongueSize = tongue.localScale;
             standingLegs = System.Array.ConvertAll(legs, leg => leg.localPosition);
         }
