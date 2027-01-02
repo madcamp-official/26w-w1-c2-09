@@ -25,14 +25,18 @@ import grayFloorTail from '../assets/poses/gray-floor-tail.webp';
 import grayRump from '../assets/poses/gray-rump.webp';
 import grayRumpTail from '../assets/poses/gray-rump-tail.webp';
 
+// face는 눈과 코의 중심이다. 쓰다듬을 때 이 자리에는 털을 세우지 않는다. 뒷모습에는 없다.
 export const characters = [
   { id: 'mochi', name: '모찌', breed: '치즈태비', idle, petting, warning, turn, walk: [walk1, walk2, walk3, walk4],
+    face: { walk: [[0.84, 0.455], [0.84, 0.455], [0.84, 0.45], [0.84, 0.455]], loaf: [0.845, 0.555], lie: [0.84, 0.71] },
     rest: { loaf: mochiLoaf, lie: mochiLie, floorTail: mochiFloorTail, rump: mochiRump, rumpTail: mochiRumpTail } },
   // 샴은 자세 그림 대신 idle과 turn 그림을 직접 움직인다. SiameseRig.jsx 참고
   { id: 'siamese', name: '샴', breed: '샴고양이', idle: siameseIdle, turn: siameseTurn, rig: true,
-    walk: [siameseWalk1, siameseWalk2, siameseWalk1, siameseWalk2] },
+    walk: [siameseWalk1, siameseWalk2, siameseWalk1, siameseWalk2],
+    face: { walk: [[0.88, 0.415], [0.885, 0.445], [0.88, 0.415], [0.885, 0.445]] } },
   { id: 'gray', name: '회색 고양이', breed: '러시안 블루', idle: grayIdle, petting: grayIdle, warning: grayTurn, turn: grayTurn,
     walk: [grayWalk1, grayWalk2, grayWalk1, grayWalk2],
+    face: { walk: [[0.9, 0.385], [0.89, 0.4], [0.9, 0.385], [0.89, 0.4]], loaf: [0.9, 0.51], lie: [0.905, 0.645] },
     rest: { loaf: grayLoaf, lie: grayLie, floorTail: grayFloorTail, rump: grayRump, rumpTail: grayRumpTail } },
 ];
 
