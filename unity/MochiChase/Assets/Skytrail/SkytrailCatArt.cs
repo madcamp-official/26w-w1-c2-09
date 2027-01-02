@@ -49,6 +49,8 @@ internal static class SkytrailCatArt
             Ear = new(.190f, .165f), EarSpread = .168f, EyeSize = 1.2f, LegLength = .05f, LegWidth = 1.1f },
     };
 
+    internal static bool LongHaired(int breed) => Looks[breed].LongHair;
+
     private static Mesh round, detail, pointedEar, foldedEar, curledTail, shaggy, plume, smile;
     private static readonly Mesh[] eyeShapes = new Mesh[12];
     private static Material fur;
@@ -60,7 +62,7 @@ internal static class SkytrailCatArt
         if (!detail) detail = Surface("Cat details", 18, 14, SpherePoint);
         if (!pointedEar) pointedEar = Surface("Cat ears", 40, 24, EarPoint);
         if (!foldedEar) foldedEar = Surface("Folded cat ears", 40, 24, FoldedEarPoint);
-        if (!curledTail) curledTail = Surface("Cat tail", 22, 60, TailPoint);
+        if (!curledTail) curledTail = TailMesh("Cat tail", 22, 60, TailPoint);
         if (!smile) smile = Surface("Cat smiling eye", 10, 24, SmilePoint);
         if (!fur) fur = new Material(Resources.Load<Shader>("SkytrailFur"));
 
@@ -110,7 +112,7 @@ internal static class SkytrailCatArt
     private static void AddLongHair(Transform upper, Transform face, Look look)
     {
         if (!shaggy) shaggy = Surface("Long cat fur", 72, 26, ShaggyPoint);
-        if (!plume) plume = Surface("Plumed cat tail", 48, 60, PlumePoint);
+        if (!plume) plume = TailMesh("Plumed cat tail", 48, 60, PlumePoint);
         Piece(upper, "목 갈기", shaggy, new Vector3(0, .405f, .262f), new Vector3(look.Head.x * 1.06f, .47f, .40f), look.Chin);
         Piece(upper, "배 털", shaggy, new Vector3(0, .262f, -.045f), new Vector3(look.Body.x * .98f, .34f, look.Body.z * .88f), look.Coat);
         for (int side = -1; side <= 1; side += 2)
@@ -328,13 +330,38 @@ internal static class SkytrailCatArt
     // 꼬리 중심선. 엉덩이에서 눕듯이 나와 위로 서고 끝에서 다시 뒤로 풀리는 S자다.
     private static Vector3 TailSurface(float angle, float length, float radius)
     {
+        var up = Vector3.Cross(Vector3.right, TailHeading(length));
+        return TailCentre(length) + radius * (Mathf.Cos(angle) * Vector3.right + Mathf.Sin(angle) * up);
+    }
+
+    private const float TailReach = .82f;
+
+    private static Vector3 TailCentre(float length)
+    {
         const int Steps = 48;
-        const float Reach = .82f;
         var centre = Vector3.zero;
         for (int step = 0; step < Steps; step++)
-            centre += TailHeading(length * (step + .5f) / Steps) * (Reach * length / Steps);
-        var up = Vector3.Cross(Vector3.right, TailHeading(length));
-        return centre + radius * (Mathf.Cos(angle) * Vector3.right + Mathf.Sin(angle) * up);
+            centre += TailHeading(length * (step + .5f) / Steps) * (TailReach * length / Steps);
+        return centre;
+    }
+
+    // 셰이더(SkytrailTail.cginc)가 꼬리를 휘게 할 수 있게 꼭짓점마다 중심선의 자리와 방향을 함께 담는다.
+    private static Mesh TailMesh(string name, int slices, int rings, Func<float, float, Vector3> point)
+    {
+        var mesh = Surface(name, slices, rings, point);
+        var spine = new Vector4[(rings + 1) * slices];
+        for (int row = 0; row <= rings; row++)
+        {
+            float length = (float)row / rings;
+            var centre = TailCentre(length);
+            var heading = TailHeading(length) * TailReach;
+            for (int slice = 0; slice < slices; slice++)
+                spine[row * slices + slice] = new Vector4(centre.y, centre.z, heading.y, heading.z);
+        }
+        mesh.SetUVs(1, spine);
+        // 꼬리가 휘어도 화면 가장자리에서 갑자기 사라지지 않게 넉넉히 잡는다.
+        mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + new Vector3(1, .5f, .3f));
+        return mesh;
     }
 
     private static Vector3 TailHeading(float length)

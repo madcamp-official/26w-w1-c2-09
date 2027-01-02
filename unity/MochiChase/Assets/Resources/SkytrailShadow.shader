@@ -3,7 +3,8 @@ Shader "Sseudam/SkytrailShadow"
 {
     Properties
     {
-        _Bend ("Tail bend in radians", Float) = 0
+        _Bend ("Tail bend in radians", Vector) = (0, 0, 0, 0)
+        _Wave ("Tail wave size and phase", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -20,14 +21,13 @@ Shader "Sseudam/SkytrailShadow"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-
-            float _Bend;
+            #include "SkytrailTail.cginc"
 
             // 꼬리는 고양이 셰이더(SkytrailFur)와 똑같이 휜다.
-            float4 vert(float4 position : POSITION, float2 uv : TEXCOORD0) : SV_POSITION
+            float4 vert(float4 position : POSITION, float2 uv : TEXCOORD0, float4 spine : TEXCOORD1) : SV_POSITION
             {
-                float turn = _Bend * uv.y * (.35 + .65 * uv.y), s = sin(turn), c = cos(turn);
-                position.xz = float2(c * position.x + s * position.z, c * position.z - s * position.x);
+                float3 normal = 0;
+                BendTail(position.xyz, normal, uv.y, spine);
                 return UnityObjectToClipPos(position);
             }
 

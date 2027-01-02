@@ -59,11 +59,14 @@ internal sealed class SitterModel
 internal sealed partial class MochiModel
 {
     private readonly Transform body;
-    private static readonly int TailBendId = Shader.PropertyToID("_Bend");
+    private static readonly int TailBendId = Shader.PropertyToID("_Bend"), TailWaveId = Shader.PropertyToID("_Wave");
     private readonly Transform tail;
     private readonly Renderer tailFur;
     private readonly MaterialPropertyBlock tailLook = new();
-    private float tailBend;
+    // 좌우(x)와 위아래(y)를 함께 담는다. 각도는 도 단위다.
+    private Vector2 tailBend, tailWave, tailLag, tailSpeed;
+    private float tailTime, tailPace, tailYaw, tailHeight;
+    private bool tailPlaced;
     private readonly Transform[] legs = new Transform[4];
     internal Transform Marker { get; }
     internal Transform Body => body;
@@ -138,13 +141,49 @@ internal sealed partial class MochiModel
         return joint;
     }
 
-    private void BendTail(float degrees, float weight = 1)
+    // 꼬리를 정해진 모양으로 휜다. 위아래 출렁임은 그만큼 줄여 앉거나 춤출 때 바닥을 뚫지 않게 한다.
+    private void BendTail(float degrees, float weight)
     {
         if (!tailFur) return;
-        tailBend = Mathf.Lerp(tailBend, degrees, weight);
+        tailBend = Vector2.Lerp(tailBend, new Vector2(degrees, 0), weight);
+        tailWave = Vector2.Lerp(tailWave, new Vector2(tailWave.x * .5f, 0), weight);
+        ShowTail();
+    }
+
+    private void ShowTail()
+    {
         tailFur.GetPropertyBlock(tailLook);
-        tailLook.SetFloat(TailBendId, tailBend * Mathf.Deg2Rad);
+        tailLook.SetVector(TailBendId, tailBend * Mathf.Deg2Rad);
+        tailLook.SetVector(TailWaveId, new Vector4(tailWave.x * Mathf.Deg2Rad, tailWave.y * Mathf.Deg2Rad, tailTime - .5f, tailTime * .5f));
         tailFur.SetPropertyBlock(tailLook);
+    }
+
+    // 가만히 있으면 느긋하게, 걸으면 잦고 작게 물결친다. 몸을 돌리거나 뛰면 끝이 늦게 따라오다 출렁이며 돌아온다.
+    private void SwayTail(float stride, bool pleased)
+    {
+        float dt = Mathf.Min(Time.deltaTime, .034f);
+        var at = body.parent;
+        float yaw = at.eulerAngles.y, height = at.position.y;
+        if (dt > 0)
+        {
+            tailPace = Mathf.Max(Mathf.Abs(stride) / 29, Mathf.MoveTowards(tailPace, 0, dt * 1.6f));
+            tailTime += dt * (pleased ? 6.5f : Mathf.Lerp(1.9f, 5.2f, tailPace));
+            var pull = tailPlaced
+                ? new Vector2(Mathf.Clamp(Mathf.DeltaAngle(tailYaw, yaw) / dt * -.16f, -48, 48),
+                    Mathf.Clamp((height - tailHeight) / dt * -7, -30, 30))
+                : Vector2.zero;
+            tailSpeed += (70 * (pull - tailLag) - 9 * tailSpeed) * dt;
+            tailLag += tailSpeed * dt;
+        }
+        tailYaw = yaw;
+        tailHeight = height;
+        tailPlaced = true;
+        tail.localRotation = Quaternion.Euler(0, Mathf.Sin(tailTime) * (pleased ? 18 : 9), 0);
+        // 굵은 꼬리는 많이 휘면 안쪽이 접혀 보여 덜 휜다.
+        float supple = SkytrailCatArt.LongHaired(Breed) ? .62f : 1;
+        tailBend = tailLag * supple;
+        tailWave = (pleased ? new Vector2(34, 9) : Vector2.Lerp(new Vector2(25, 10), new Vector2(21, 7), tailPace)) * supple;
+        ShowTail();
     }
 
     internal void Remove()
@@ -157,10 +196,9 @@ internal sealed partial class MochiModel
     {
         for (int i = 0; i < legs.Length; i++)
             legs[i].localRotation = Quaternion.Euler(i == 0 || i == 3 ? stride : -stride, 0, 0);
-        tail.localRotation = Quaternion.Euler(resting ? -10 : 0,
+        if (tailFur) SwayTail(stride, pleased);
+        else tail.localRotation = Quaternion.Euler(resting ? -10 : 0,
             Mathf.Sin(phase * (pleased ? 1.7f : .47f)) * (pleased ? 26 : 13), 0);
-        // 끝은 뿌리보다 한 박자 늦게 따라온다.
-        BendTail(Mathf.Sin(phase * (pleased ? 1.7f : .47f) - 1.1f) * (pleased ? 52 : 38));
         body.localPosition = Vector3.up * (height + (resting ? -.02f : Mathf.Abs(stride) * .0012f));
         body.localScale = resting ? new Vector3(1, .89f + Mathf.Sin(phase) * .035f, 1) : Vector3.one;
         if (head) ResetExpressivePose();
