@@ -195,7 +195,6 @@ internal sealed class SkytrailRoute
                 Box(platform, "출발길 디딤돌", new Vector3(0, .005f, -.8f + i * .78f),
                     new Vector3(1.1f, .023f, .58f), i % 2 == 0 ? 0xC0B897u : LightStone);
             BlockTree(platform, new Vector3(-2.65f, 0, 1.55f), 1.1f);
-            BlockTree(platform, new Vector3(2.85f, 0, -.5f), .8f);
             for (int side = -1; side <= 1; side += 2)
             {
                 Block(Box(platform, "입구 기둥", new Vector3(side * 2.45f, .78f, 2.6f), new Vector3(.56f, 1.56f, .52f), Stone));

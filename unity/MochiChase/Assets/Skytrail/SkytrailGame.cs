@@ -90,6 +90,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float TowerSpinDelay = .45f;
     private float towerRest;
     private bool spinningOnTower;
+    internal bool NearCatTower => !summitActive && world.CatTower.IsNear(CatPosition);
     internal bool NearCatWheel => !summitActive && world.CatWheel.IsNearEntrance(CatPosition);
 
     internal static bool TryOpenFromWeb()
