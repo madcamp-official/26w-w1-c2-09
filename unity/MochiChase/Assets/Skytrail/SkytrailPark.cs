@@ -448,7 +448,7 @@ public sealed partial class SkytrailGame
     public void SetParkPaused(string value)
     {
         parkPaused = value == "1";
-        stick = steeringInput = Vector2.zero;
+        stick = Vector2.zero;
         touchJump = false;
         cameraDrag = false;
         JournalOpen = false;

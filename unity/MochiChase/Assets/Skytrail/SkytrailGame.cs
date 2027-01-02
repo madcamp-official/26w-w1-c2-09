@@ -19,12 +19,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private const float Gravity = 23f;
     private const float JumpSpeed = 8.9f;
     private const float Speed = 5.55f;
-    private const float KeyboardTurnSpeed = 280f;
+    // 시점이 따라 돌지 않으므로 고양이가 뒤로 돌아설 때도 빨리 돌게 한다.
+    private const float KeyboardTurnSpeed = 540f;
     // 빙판과 점프 버섯을 처음 만났을 때만 안내한다.
     private bool slidHint, bouncedHint;
-    // 방향키로 방향을 바꾸면 시점이 새 방향으로 이 시간 동안 천천히 돈다.
-    private const float CameraTurnSeconds = .5f;
-    private const float CameraFollowSeconds = .5f;
     internal const float WheelRewardMeters = 400;
     private SkytrailRoute route;
     private static readonly Vector3 HeadCentre = new(0, .5f, .46f);
@@ -44,18 +42,14 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private Vector3? clickDestination;
     private float yaw, pitch, cameraDistance;
     private bool browserPaused;
-    private float cameraYawVelocity, manualViewUntil, steeringYaw;
-    private Vector2 steeringInput;
     private float clickStuck;
-    private float cameraTurnFrom, cameraTurnGoal, cameraTurnStart;
-    private bool cameraTurning;
     private float nextRetryCheck;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
     private float recoveryTick, recoverySaveTime, submergedSeconds;
     private bool thornContact;
     private float elapsed;
     private bool touchJump;
-    private bool cameraDrag, backpedaling;
+    private bool cameraDrag;
     private Vector3 lastPointer;
     private int checkpoint;
     private int puzzleProgress;
@@ -381,22 +375,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
             z = Mathf.Min(z, 0);
             clickDestination = null;
         }
-        backpedaling = z < 0;
+        // 시점은 드래그할 때만 돈다. 방향키는 지금 화면 기준으로 움직이고, 고양이는 가는 쪽으로 몸을 돌린다.
         var moveStick = turnTower ? new Vector2(stick.x, Mathf.Min(stick.y, 0)) : stick;
-        var direction = backpedaling ? Vector2.down : Vector2.ClampMagnitude(new Vector2(x, z) + moveStick, 1);
-        if (direction.sqrMagnitude > .015f)
-        {
-            clickDestination = null;
-            if (backpedaling)
-            {
-                steeringInput = Vector2.zero;
-                cameraYawVelocity = 0;
-            }
-            else direction = SteerFromCamera(direction, x != 0 || z != 0);
-        }
+        var direction = Vector2.ClampMagnitude(new Vector2(x, z) + moveStick, 1);
+        if (direction.sqrMagnitude > .015f) clickDestination = null;
         else
         {
-            steeringInput = Vector2.zero;
             if (!TouchControls)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -450,9 +434,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
             Quaternion.Euler(0, RidingCatWheel ? 270 : 180, 0));
         motor.enabled = true;
         velocity = Vector3.zero;
-        stick = steeringInput = Vector2.zero;
+        stick = Vector2.zero;
         clickDestination = null;
-        touchJump = backpedaling = false;
+        touchJump = false;
         airTime = jumpBuffer = 0;
         flowers.Clear();
         catReactions.Reset();
@@ -465,31 +449,12 @@ public sealed partial class SkytrailGame : MonoBehaviour
         UpdateCamera(0);
     }
 
-    private Vector2 SteerFromCamera(Vector2 direction, bool keyboard)
-    {
-        // Keep held movement on its original heading as the follow camera turns behind the cat.
-        var unit = direction.normalized;
-        if (Vector2.Dot(unit, steeringInput) < .94f)
-        {
-            steeringInput = unit;
-            steeringYaw = yaw;
-            cameraTurning = keyboard;
-            cameraTurnFrom = yaw;
-            cameraTurnGoal = yaw + Mathf.Atan2(unit.x, unit.y) * Mathf.Rad2Deg;
-            cameraTurnStart = Time.unscaledTime;
-        }
-        var local = Quaternion.Euler(0, Mathf.DeltaAngle(yaw, steeringYaw), 0)
-            * new Vector3(direction.x, 0, direction.y);
-        return new Vector2(local.x, local.z);
-    }
-
     private void Advance(Vector2 direction, Vector3 platformMotion, bool jump, bool sprint, float dt, float turnSpeed)
     {
         airTime = motor.isGrounded ? .10f : Mathf.Max(0, airTime - dt);
         jumpBuffer = jump ? .13f : Mathf.Max(0, jumpBuffer - dt);
         var heading = Quaternion.Euler(0, yaw, 0) * new Vector3(direction.x, 0, direction.y);
         var horizontal = new Vector3(velocity.x, 0, velocity.z);
-        if (backpedaling) horizontal = heading * Mathf.Max(0, Vector3.Dot(horizontal, heading));
         // 눈밭 빙판 위에서는 잘 미끄러진다.
         bool icy = motor.isGrounded && SkytrailIce.On(CatPosition);
         if (icy && !slidHint)
@@ -528,7 +493,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         var contact = motor.Move(velocity * dt + platformMotion);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
-        if (!backpedaling && heading.sqrMagnitude > .015f)
+        if (heading.sqrMagnitude > .015f)
             motor.transform.rotation = Quaternion.RotateTowards(motor.transform.rotation,
                 Quaternion.LookRotation(heading), turnSpeed * dt);
         KeepOffGuests(start + platformMotion, facing, heading.sqrMagnitude > .015f, dt);
@@ -539,7 +504,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
         clickStuck = stuck ? clickStuck + dt : 0;
         if (clickStuck > .3f) clickDestination = null;
 
-        stride += (backpedaling ? -dt : dt) * (horizontal.magnitude * 3.25f + 2);
+        stride += dt * (horizontal.magnitude * 3.25f + 2);
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
         bool approachedFlower = flowers.Advance(CatPosition, view, dt);
         if (approachedFlower) Announce("꽃향기가 좋아요 ♥");
@@ -853,11 +818,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
         submergedSeconds = 0;
         thornContact = false;
         clickDestination = null;
-        touchJump = cameraDrag = backpedaling = false;
+        touchJump = cameraDrag = false;
         lastPlate = -1;
         NearPuzzle = false;
-        yaw = steeringYaw = cameraYawVelocity = manualViewUntil = 0;
-        steeringInput = Vector2.zero;
+        yaw = 0;
         pitch = 29;
         cameraDistance = 4.15f;
         UpdateCamera(0);
@@ -905,22 +869,6 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (view == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         FadeCelebration(dt);
-        if (!rangeActive && !RidingCatWheel && !AdventureBlocksInput && !JournalOpen && !Cleared && Health > 0
-            && !cameraDrag && !backpedaling && !spinningOnTower && Time.unscaledTime >= manualViewUntil && dt > 0)
-        {
-            if (cameraTurning && steeringInput != Vector2.zero)
-            {
-                float t = Mathf.Clamp01((Time.unscaledTime - cameraTurnStart) / CameraTurnSeconds);
-                yaw = Mathf.Repeat(Mathf.LerpAngle(cameraTurnFrom, cameraTurnGoal, t * t * (3 - 2 * t)), 360f);
-                cameraYawVelocity = 0;
-            }
-            else
-            {
-                cameraTurning = false;
-                yaw = Mathf.Repeat(Mathf.SmoothDampAngle(yaw, motor.transform.eulerAngles.y,
-                    ref cameraYawVelocity, CameraFollowSeconds, 520f, dt), 360f);
-            }
-        }
         UpdateCamera(dt);
         SkytrailCatShadow.Draw(motor.transform, mochi.Body, view);
         DrawGuestShadows();
@@ -960,10 +908,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
             AimDart(x, y);
             return;
         }
-        yaw = steeringYaw = Mathf.Repeat(yaw + x, 360);
-        cameraYawVelocity = 0;
-        cameraTurning = false;
-        manualViewUntil = Time.unscaledTime + 1.2f;
+        yaw = Mathf.Repeat(yaw + x, 360);
         pitch = Mathf.Clamp(pitch - y, 7, 62);
     }
 
@@ -985,10 +930,10 @@ public sealed partial class SkytrailGame : MonoBehaviour
     [Preserve]
     public void PauseFromBrowser()
     {
-        stick = steeringInput = Vector2.zero;
+        stick = Vector2.zero;
         jumpBuffer = 0;
         clickDestination = null;
-        touchJump = cameraDrag = backpedaling = false;
+        touchJump = cameraDrag = false;
     }
 
     [Preserve]
