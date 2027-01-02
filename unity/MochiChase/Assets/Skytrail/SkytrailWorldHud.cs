@@ -73,10 +73,11 @@ internal sealed partial class SkytrailHud
             string name = SkytrailWorld.Regions[game.Nearby].Quest;
             string key = game.TouchControls ? "" : "  [Enter]";
             var prompt = new Rect((width - 264) / 2, height - 116, 264, 34);
-            if (game.Wallet.Cleared(game.Nearby))
+            int wait = game.Wallet.RetryWait(game.Nearby);
+            if (wait > 0)
             {
                 Fill(prompt, Ink);
-                Label(prompt, $"완료한 퀘스트  ·  {name}", 15, Jade, true, true);
+                Label(prompt, $"완료  ·  {SkytrailGame.RetryClock(wait)} 뒤 다시 도전", 15, Jade, true, true);
             }
             else if (Button(prompt, name + key, true)) game.Interact();
         }
@@ -126,11 +127,14 @@ internal sealed partial class SkytrailHud
 
     private void DrawAdventurePanel(float width, float height)
     {
-        var screen = new Rect(0, 0, width, height);
-        Fill(screen, new Color(.035f, .08f, .09f, .72f));
-        float panelWidth = Mathf.Min(width - 38, 640);
-        float panelHeight = game.Panel == SkytrailGame.AdventurePanel.Quest ? 238 : 394;
-        var area = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
+        var area = SkytrailGame.ShopDock(width);
+        if (!game.ShopOpen)
+        {
+            Fill(new Rect(0, 0, width, height), new Color(.035f, .08f, .09f, .72f));
+            float panelWidth = Mathf.Min(width - 38, 640);
+            float panelHeight = game.Panel == SkytrailGame.AdventurePanel.Quest ? 238 : 394;
+            area = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
+        }
         Panel(area);
         switch (game.Panel)
         {
@@ -289,15 +293,16 @@ internal sealed partial class SkytrailHud
         float x = area.x + 22;
         float right = area.xMax - 22;
         Label(new Rect(x, area.y + 13, area.width - 120, 35), shop ? "모찌네 가게" : "모찌의 가방", 24, Paper, true);
-        Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개     ·     장난감 다트 {game.Wallet.arrows}개",
+        Label(new Rect(x, area.y + 52, right - x, 25), $"간식 코인 {game.Wallet.leaves}개  ·  장난감 다트 {game.Wallet.arrows}개",
             16, Amber, true);
         for (int i = 0; i < (shop ? 5 : ItemNames.Length); i++)
         {
             float y = area.y + 85 + i * (shop ? 57 : 48);
             Fill(new Rect(x, y, right - x, 1), Line);
             Label(new Rect(x + 5, y + 6, right - x - 130, 22), ItemNames[i], 16, Paper, true);
-            Label(new Rect(x + 5, y + 29, right - x - 128, 18), ItemDetails[i], 13, Mist);
-            var actionBounds = new Rect(right - 108, y + 13, 108, 30);
+            // 상점은 좁게 열리므로 설명을 가격 버튼 아래 줄에 넓게 쓴다.
+            Label(new Rect(x + 5, y + 29, right - x - (shop ? 10 : 128), 18), ItemDetails[i], 13, Mist);
+            var actionBounds = shop ? new Rect(right - 108, y + 4, 108, 24) : new Rect(right - 108, y + 13, 108, 30);
             if (shop)
             {
                 bool sale = i == 3 || !game.HasItem(i);
