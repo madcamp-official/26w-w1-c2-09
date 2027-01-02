@@ -11,6 +11,7 @@ public sealed partial class SkytrailGame : MonoBehaviour
     internal const int MaxHealth = 100;
     internal const float RecoveryDelay = 10;
     private const int WaterDamage = 20;
+    private const float WaterDamageInterval = 1;
     private const int ThornDamage = 10;
     private const int QuestDamage = 30;
     private const int FruitHealing = 30;
@@ -32,8 +33,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
     private float cameraYawVelocity, manualViewUntil, steeringYaw;
     private Vector2 steeringInput;
     private float stride, airTime, jumpBuffer, damageFlash, noticeTime;
-    private float recoveryTick, recoverySaveTime;
-    private bool waterContact, thornContact;
+    private float recoveryTick, recoverySaveTime, submergedSeconds;
+    private bool thornContact;
     private float elapsed;
     private bool touchJump;
     private bool cameraDrag, backpedaling;
@@ -365,6 +366,9 @@ public sealed partial class SkytrailGame : MonoBehaviour
         }
         vertical = Mathf.Max(-27, vertical - Gravity * dt);
         velocity = horizontal + Vector3.up * vertical;
+        var nextFeet = motor.transform.position + velocity * dt;
+        if (dt > 0 && nextFeet.y < SkytrailTerrain.SeaMaxDepth && SkytrailTerrain.TouchesWater(nextFeet, out bool swimmingAtSea) && swimmingAtSea)
+            velocity.y += (SkytrailTerrain.SeaMaxDepth - nextFeet.y) / dt;
         var contact = motor.Move(velocity * dt);
         if ((contact & CollisionFlags.Above) != 0 && velocity.y > 0) velocity.y = 0;
         if ((contact & CollisionFlags.Below) != 0) velocity.y = -2;
@@ -376,24 +380,36 @@ public sealed partial class SkytrailGame : MonoBehaviour
         float swing = Mathf.Min(29f, horizontal.magnitude * 5.4f) * Mathf.Sin(stride);
         mochi.Pose(stride, motor.isGrounded ? swing : -18, false, 0);
         AnimateRelics(dt);
-        CheckRoute();
+        CheckRoute(dt);
     }
 
-    private void CheckRoute()
+    private void CheckRoute(float dt)
     {
         var feet = motor.transform.position;
-        bool inWater = SkytrailTerrain.TouchesWater(feet, out bool atSea);
-        bool fell = feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaReturnDepth);
-        if ((inWater || fell) && !waterContact)
-            HitHazard(WaterDamage, atSea ? "바다에 빠졌어요 · 쉼터로 이동" : fell ? "추락 · 쉼터로 이동" : "물에 닿았어요");
-        waterContact = inWater;
-        if (Health == 0) return;
-        if (fell || inWater && atSea)
+        if (SkytrailTerrain.TouchesWater(feet, out bool atSea))
         {
-            EndRange();
-            Teleport();
-            return;
+            submergedSeconds += dt;
+            if (submergedSeconds >= WaterDamageInterval)
+            {
+                submergedSeconds -= WaterDamageInterval;
+                if (atSea)
+                {
+                    ReturnToShelterAfterDamage("바다에 빠졌어요 · 쉼터로 이동");
+                    return;
+                }
+                HitHazard(WaterDamage, "물에 빠졌어요");
+            }
         }
+        else
+        {
+            submergedSeconds = 0;
+            if (feet.y < (summitActive ? -5.5f : SkytrailTerrain.SeaMaxDepth))
+            {
+                ReturnToShelterAfterDamage("추락 · 쉼터로 이동");
+                return;
+            }
+        }
+        if (Health == 0) return;
 
         var centre = feet + Vector3.up * .3f;
         bool onThorns = TouchesThorns(world.Thorns, centre) || summitActive && TouchesThorns(route.Thorns, centre);
@@ -538,12 +554,20 @@ public sealed partial class SkytrailGame : MonoBehaviour
         if (Health > 0) Announce($"{message} · 체력 -{damage}");
     }
 
+    private void ReturnToShelterAfterDamage(string message)
+    {
+        HitHazard(WaterDamage, message);
+        if (Health == 0) return;
+        EndRange();
+        Teleport();
+    }
+
     private void AdvanceRecovery(float dt)
     {
         if (Health <= 0 || Health >= MaxHealth) return;
         float blocked = Mathf.Min(Wallet.recoveryDelay, dt);
         Wallet.recoveryDelay -= blocked;
-        recoveryTick += dt - blocked;
+        if (submergedSeconds <= 0) recoveryTick += dt - blocked;
         int ticks = Mathf.FloorToInt(recoveryTick);
         recoveryTick -= ticks;
         Wallet.health = Mathf.Min(Health + ticks * .5f, MaxHealth);
@@ -601,7 +625,8 @@ public sealed partial class SkytrailGame : MonoBehaviour
         velocity = Vector3.zero;
         stick = Vector2.zero;
         airTime = jumpBuffer = 0;
-        waterContact = thornContact = false;
+        submergedSeconds = 0;
+        thornContact = false;
         clickDestination = null;
         touchJump = cameraDrag = backpedaling = false;
         lastPlate = -1;
