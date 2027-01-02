@@ -159,6 +159,25 @@ public sealed partial class SkytrailGame
         return nearest;
     }
 
+    // 지도에 다른 고양이를 보여 줄지는 이 브라우저에 기억한다.
+    private const string MapCatsKey = "skytrail.map-cats";
+    private bool? mapCats;
+    internal bool ShowMapCats
+    {
+        get => mapCats ??= PlayerPrefs.GetInt(MapCatsKey, 1) == 1;
+        set
+        {
+            mapCats = value;
+            PlayerPrefs.SetInt(MapCatsKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    internal IEnumerable<(string name, Vector3 spot)> GuestSpots()
+    {
+        foreach (var guest in guests.Values) yield return (guest.data.name, guest.cat.position);
+    }
+
     internal string NearbyGuestName => NearbyGuest()?.data.name;
     // 다트 장갑을 무기로 쓰면 냥펀치 피해가 두 배가 된다.
     internal int PunchDamage => Wallet.bow ? WeaponDamage : AttackDamage;

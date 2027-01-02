@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 internal sealed partial class SkytrailHud
@@ -158,6 +159,8 @@ internal sealed partial class SkytrailHud
         Label(new Rect(x, area.y + 13, area.width - 112, 34), "쓰담쓰담 마을 지도", 23, Paper, true);
         Label(new Rect(x, area.y + 47, area.width - 40, 21),
             $"현재  {SkytrailWorld.Regions[game.CurrentRegion].Name}  ·  방문한 지역으로 바로 이동", 14, Mist);
+        if (Button(new Rect(area.xMax - 244, area.y + 15, 146, 28), game.ShowMapCats ? "다른 고양이 켜짐" : "다른 고양이 꺼짐", game.ShowMapCats))
+            game.ShowMapCats = !game.ShowMapCats;
         var drawing = new Rect(x, area.y + 81, area.width * .44f - 19, 277);
         DrawWorldMap(drawing, false);
         // 지역이 많아 두 줄로 나눠 보여 준다. 완료한 곳은 초록 칸, 안 가본 곳은 흐린 이름이다.
@@ -182,7 +185,7 @@ internal sealed partial class SkytrailHud
             else if (summit)
                 Label(new Rect(left + columnWidth - 58, rowY + 1, 58, 25), game.SummitLit ? "점화" : "등반", 12, Mist, false, true);
         }
-        Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), "◆ 내 위치     ■ 퀘스트 지역     깃발 완료", 12, Mist);
+        Label(new Rect(x, drawing.yMax + 3, drawing.width, 20), game.ShowMapCats ? "◆ 나     분홍 얼굴은 다른 고양이     ■ 퀘스트 지역" : "◆ 나     ■ 퀘스트 지역     깃발 완료", 12, Mist);
     }
 
     private void DrawWorldMap(Rect view, bool compact)
@@ -216,6 +219,7 @@ internal sealed partial class SkytrailHud
         if (!compact) Fill(new Rect(shop.x - 3, shop.y - 3, 6, 6), Amber);
         // 내 위치는 어두운 테두리의 노란 마름모로 그리고 살짝 깜빡여, 넓은 지도에서도 바로 보이게 한다.
         var player = Plot(game.CatPosition);
+        if (game.ShowMapCats) DrawMapCats(player);
         float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 5);
         int radius = compact ? 5 : 8;
         Diamond(player, radius + 2, Ink);
@@ -225,6 +229,39 @@ internal sealed partial class SkytrailHud
         var tag = new Rect(player.x - 14, player.y - radius - 22, 28, 17);
         Fill(tag, Ink);
         Label(tag, "나", 12, Amber, true, true);
+
+        void DrawMapCats(Vector2 me)
+        {
+            takenTags.Clear();
+            takenTags.Add(new Rect(me.x - 14, me.y - 30, 28, 40));
+            foreach (var (name, spot) in game.GuestSpots())
+            {
+                if (spot.z > maxZ) continue;
+                var at = Plot(spot);
+                CatFace(at, compact ? 3 : 5);
+                if (compact) continue;
+                // 모여 있으면 이름이 겹치므로 자리가 비어 있을 때만 적는다.
+                float wide = Mathf.Min(96, name.Length * 12 + 10);
+                var plate = new Rect(Mathf.Clamp(at.x - wide / 2, view.x, view.xMax - wide), at.y + 8, wide, 16);
+                if (takenTags.Exists(taken => taken.Overlaps(plate))) continue;
+                takenTags.Add(plate);
+                Fill(plate, Ink);
+                Label(plate, name, 11, MapCat, false, true);
+            }
+        }
+    }
+
+    private static readonly Color MapCat = new Color32(255, 158, 196, 255);
+    private readonly List<Rect> takenTags = new();
+
+    // 지도에 찍는 다른 고양이 얼굴. half는 얼굴 너비의 절반이다.
+    private void CatFace(Vector2 centre, int half)
+    {
+        int ear = Mathf.Max(2, half / 2 + 1);
+        Fill(new Rect(centre.x - half - 1, centre.y - half - ear, half * 2 + 2, half * 2 + ear + 1), Ink);
+        Fill(new Rect(centre.x - half, centre.y - half + 1, half * 2, half * 2 - 1), MapCat);
+        Fill(new Rect(centre.x - half, centre.y - half - ear + 1, ear, ear), MapCat);
+        Fill(new Rect(centre.x + half - ear, centre.y - half - ear + 1, ear, ear), MapCat);
     }
 
     private void Diamond(Vector2 centre, int radius, Color colour)
