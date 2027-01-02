@@ -71,7 +71,19 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     return { aim, pressed: pressAt !== null && now - pressAt < 950, touching, lives, score: teamScore(round) };
   }
 
-  function roomState(room, now, viewer) {
+  function roundTime(room, wallTime) {
+    return (room.pausedAt ?? wallTime) - (room.pausedMs ?? 0);
+  }
+
+  function resumeRoom(room, now) {
+    room.pausedMs += now - room.pausedAt;
+    room.pausedAt = null;
+    room.pausedBy = null;
+    room.pauseVersion++;
+  }
+
+  function roomState(room, wallTime, viewer) {
+    const now = roundTime(room, wallTime);
     const round = room.round;
     const catViewer = round?.players.some(({ role, id }) => role === 'cat' && id === viewer.id);
     const hideHands = catViewer && round.rules.targetPetMs;
@@ -81,6 +93,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     return {
       code: room.code, mode: room.mode, character: room.character, background: room.background,
       hostId: room.hostId, phase, roundId: room.roundId,
+      paused: room.pausedAt != null, pausedBy: room.pausedBy ?? null, pauseVersion: room.pauseVersion ?? 0,
       startedInMs: phase === 'countdown' ? Math.max(0, round.startedAt - now) : 0,
       remainingMs: round?.deadline === Infinity ? null
         : round?.deadline != null ? Math.max(0, round.deadline - Math.max(now, round.startedAt)) : 0,
@@ -144,6 +157,10 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   function beginRound(room, members, catId, now) {
     room.roundId += 1;
+    room.pausedAt = null;
+    room.pausedBy = null;
+    room.pausedMs = 0;
+    room.pauseVersion = 0;
     const players = members.map(({ id }, index) => ({
       id, role: room.mode === 'shared' ? (index === 0 ? 'guide' : 'press') : id === catId ? 'cat' : 'sitter',
     }));
@@ -244,40 +261,46 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     }
   }
 
-  function tickRoom(room, now) {
+  function tickRoom(room, wallTime) {
     if (!room.round) {
       if (room.park) {
         const members = [...room.players.values()];
         if (members.length === 2 && members.every(({ stream, left }) => stream && !left)) {
-          beginRound(room, members, findPartyMode(room.mode).hasCatPlayer ? room.hostId : null, now);
-          broadcast(room, now);
+          beginRound(room, members, findPartyMode(room.mode).hasCatPlayer ? room.hostId : null, wallTime);
+          broadcast(room, wallTime);
         }
         return;
       }
       let changed = false;
       for (const player of room.players.values()) {
-        if (!player.stream && now - player.lastSeen > DISCONNECT_MS) {
+        if (!player.stream && wallTime - player.lastSeen > DISCONNECT_MS) {
           dropWaitingPlayer(room, player);
           changed = true;
         }
       }
-      if (changed) broadcast(room, now);
+      if (changed) broadcast(room, wallTime);
       return;
     }
 
     if (room.round.result) {
-      publishWager(room, now);
+      publishWager(room, wallTime);
       const host = room.players.get(room.hostId);
-      if (host?.left || (!host?.stream && now - host?.lastSeen > DISCONNECT_MS)) electActiveHost(room);
+      if (host?.left || (!host?.stream && wallTime - host?.lastSeen > DISCONNECT_MS)) electActiveHost(room);
       return;
     }
     const chase = room.mode === CHASE_VERSUS;
-    for (const state of room.round.players) {
+    const gone = room.round.players.filter((state) => {
       const member = room.players.get(state.id);
-      if (member.left || (!member.stream && now - member.lastSeen > DISCONNECT_MS)) {
-        if (chase) state.survived = false;
-        else stopPlayer(room.round, state, now, 'left');
-      }
+      return state.stopped !== 'left' && (member.left || (!member.stream && wallTime - member.lastSeen > DISCONNECT_MS));
+    });
+    if (room.pausedAt !== null) {
+      if (!gone.length) return;
+      resumeRoom(room, wallTime);
+    }
+    const now = roundTime(room, wallTime);
+    for (const state of gone) {
+      if (chase) state.survived = false;
+      else stopPlayer(room.round, state, now, 'left');
     }
     if (chase) stepChaseRound(room.round, now);
     else stepRound(room.round, now);
@@ -285,8 +308,8 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       if (room.park && room.round.rules.targetPetMs && !room.firstHeat
           && room.round.players.every(({ stopped }) => stopped !== 'left')) {
         room.firstHeat = room.round.result;
-        beginRound(room, [...room.players.values()], room.firstHeat.sitter, now);
-      } else if (room.park) settleParkQuest(room, now);
+        beginRound(room, [...room.players.values()], room.firstHeat.sitter, wallTime);
+      } else if (room.park) settleParkQuest(room, wallTime);
       else if (!chase) persistRanking(room, room.round);
       if (room.players.get(room.hostId)?.left) electActiveHost(room);
     }
@@ -454,6 +477,22 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
       const next = room.players.get(req.body.playerId);
       if (!next?.stream) return fail(res, 409, '접속한 참가자에게 고양이 역할을 넘겨 주세요.');
       room.hostId = next.id;
+    } else if ((action === 'pause' || action === 'resume') && roundId === room.roundId
+        && player.stream && room.round && !room.round.result) {
+      if (action === 'pause' && room.pausedAt === null) {
+        tickRoom(room, now);
+        if (roundId === room.roundId && !room.round.result) {
+          room.pausedAt = now;
+          room.pausedBy = player.id;
+          room.pauseVersion++;
+          for (const state of room.round.players) {
+            if (room.mode === CHASE_VERSUS) state.chaseInput = null;
+            else clearRoundInput(room.round, state);
+          }
+        }
+      } else if (action === 'resume' && room.pausedBy === player.id) resumeRoom(room, now);
+    } else if (room.pausedAt != null && action !== 'chase-ready') {
+      return fail(res, 409, '경기를 먼저 계속해 주세요.');
     } else if (action === 'cat-move' && room.mode !== CHASE_VERSUS && roundId === room.roundId && player.stream && room.round) {
       const { x, y } = req.body;
       const actor = room.round.players.find(({ id }) => id === player.id);
@@ -462,7 +501,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
         return fail(res, 409, '지금은 고양이를 이동시킬 수 없어요.');
       }
       tickRoom(room, now);
-      moveCat(room.round, x, y, now, true);
+      moveCat(room.round, x, y, roundTime(room, now), true);
     } else if (action === 'start' && !room.park && host && !room.round) {
       const rules = findPartyMode(room.mode);
       const connected = Array.from(room.players.values()).filter((member) => member.stream);
@@ -474,7 +513,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     } else if (action === 'chase-ready' && room.mode === CHASE_VERSUS && roundId === room.roundId && player.stream
         && room.round && !room.round.result) {
       tickRoom(room, now);
-      if (!room.round.result) readyChasePlayer(room.round, player.id, now);
+      if (!room.round.result) readyChasePlayer(room.round, player.id, roundTime(room, now));
     } else if ((action === 'chase-next' || action === 'chase-replay') && room.mode === CHASE_VERSUS && player.stream) {
       if (roundId !== room.roundId) return res.status(204).end();
       if (!room.round?.result?.winner || Boolean(room.firstHeat) !== (action === 'chase-replay')) {
@@ -507,13 +546,13 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     } else if (['warn', 'turn', 'dash', 'treat'].includes(action) && room.round?.standoff && roundId === room.roundId && player.stream) {
       tickRoom(room, now);
       const state = room.round.players.find(({ id }) => id === player.id);
-      if (!state || !playStandoffSkill(room.round, state, action, now)) return fail(res, 409, '지금은 쓸 수 없어요.');
+      if (!state || !playStandoffSkill(room.round, state, action, roundTime(room, now))) return fail(res, 409, '지금은 쓸 수 없어요.');
       // 돌아보기는 누른 순간의 손 위치로 바로 판정한다.
       if (action === 'turn') tickRoom(room, now);
     } else if (action === 'warn' && room.mode !== CHASE_VERSUS && roundId === room.roundId
         && room.round?.players.some(({ id, role }) => role === 'cat' && id === player.id)) {
       tickRoom(room, now);
-      if (!warnCat(room.round, now)) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
+      if (!warnCat(room.round, roundTime(room, now))) return fail(res, 409, '지금은 이 신호를 사용할 수 없어요.');
     } else {
       return fail(res, 409, '지금은 할 수 없는 동작이에요.');
     }
@@ -523,7 +562,7 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
 
   api.post('/api/rooms/:code/input', roomAuth, (req, res) => {
     const { room, player } = res.locals;
-    const { x, y, z, seq, down, sprint, roundId } = req.body ?? {};
+    const { x, y, z, seq, down, sprint, roundId, pauseVersion = 0 } = req.body ?? {};
     const chase = room.mode === CHASE_VERSUS;
     const validPoint = chase ? Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= 1 && Math.abs(z) <= 1 && typeof sprint === 'boolean'
       : Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
@@ -533,15 +572,17 @@ export function installRooms(api, normalizeNickname, saveRanking, hall, wagers, 
     }
     const now = performance.now();
     const round = room.round;
-    if (round && !round.result && round.startedAt !== null && now >= round.startedAt
+    const at = roundTime(room, now);
+    if (round && !round.result && room.pausedAt === null && pauseVersion === room.pauseVersion
+        && round.startedAt !== null && at >= round.startedAt
         && roundId === room.roundId && seq > player.seq && player.stream) {
       tickRoom(room, now);
       if (round.result) broadcast(room, now);
       player.seq = seq;
       const state = round.players.find(({ id }) => id === player.id);
       if ((state?.survived || canEscape(round, state)) && !round.result) {
-        if (chase) applyChaseInput(state, { x, z, down, sprint }, now);
-        else applyRoundInput(round, state, { x, y }, down, now);
+        if (chase) applyChaseInput(state, { x, z, down, sprint }, at);
+        else applyRoundInput(round, state, { x, y }, down, at);
       }
     }
     res.status(204).end();

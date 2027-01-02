@@ -116,7 +116,7 @@ public sealed partial class SkytrailGame
         EndRange();
     }
 
-    private bool AdventureBlocksInput => Panel != AdventurePanel.None || runningToken != 0 || parkPaused;
+    private bool AdventureBlocksInput => Panel != AdventurePanel.None || runningToken != 0 || parkPaused || browserPaused;
 
     private void ReadAdventureInput()
     {

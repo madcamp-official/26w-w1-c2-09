@@ -19,13 +19,14 @@ internal sealed partial class SkytrailHud
             return;
         }
         if (game.Cleared || game.Health == 0 || game.JournalOpen || game.Panel != SkytrailGame.AdventurePanel.None) return;
-        var map = new Rect((width - 124) / 2, 20, 124, 108);
+        var map = new Rect(width - 144, 20, 124, 108);
         Panel(map);
         DrawWorldMap(new Rect(map.x + 8, map.y + 7, 108, 71), true);
-        if (Button(new Rect(map.x + 8, map.y + 79, 108, 22), game.TouchControls ? "지도" : "지도  [M]", false))
+        Label(new Rect(map.x, map.y + 79, map.width, 22), game.TouchControls ? "지도" : "지도  [M]", 13, Paper, true, true);
+        if (GUI.Button(map, GUIContent.none, GUIStyle.none))
             game.TogglePanel(SkytrailGame.AdventurePanel.Map);
 
-        var bag = new Rect(width - 296, 124, 276, 31);
+        var bag = new Rect(width - 296, 134, 276, 31);
         Fill(bag, Ink);
         Label(new Rect(bag.x + 11, bag.y, 95, bag.height), $"간식 코인  {game.Wallet.leaves}", 14, Amber, true);
         if (Button(new Rect(bag.xMax - 168, bag.y + 3, 78, 25), game.TouchControls ? "가방" : "가방 [I]", false))

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { partyRequest, watchRoom } from './partyClient.js';
 import { Dialog } from './ui.jsx';
+import { RoomPauseNotice, useRoomPauseCommands } from './GameDisplay.jsx';
 
 async function parkRequest(action, body, token, signal, keepalive = false) {
   const response = await fetch('/api/park/' + action, {
@@ -179,14 +180,28 @@ export function SkytrailGameMenu({ park, coins, hearts, onReserve, onAccepted, o
   );
 }
 
-export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome }) {
+export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome, paused }) {
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
   const sent = useRef(null);
   const phase = useRef(null);
+  const localPause = useRef(null);
   const deliver = useEffectEvent(onOutcome);
+  const setRoomPaused = useRoomPauseCommands(room, session.playerId, command);
+
+  const syncPause = useEffectEvent(() => {
+    if (!connected || !room || ['waiting', 'finished'].includes(room.phase)) return;
+    if (paused && localPause.current !== room.roundId) {
+      localPause.current = room.roundId;
+      setRoomPaused(true);
+    } else if (!paused && localPause.current === room.roundId) {
+      localPause.current = null;
+      setRoomPaused(false);
+    }
+  });
+  useEffect(() => { syncPause(); }, [paused, connected, room?.roundId, room?.phase]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -234,8 +249,8 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome }) {
   }
 
   function sendInput(point, down) {
-    if (connected && room) {
-      partyRequest('/input', { ...point, down, seq: ++seq.current, roundId: room.roundId }, session).catch(() => {});
+    if (connected && room && !room.paused && !paused) {
+      partyRequest('/input', { ...point, down, seq: ++seq.current, roundId: room.roundId, pauseVersion: room.pauseVersion }, session).catch(() => {});
     }
   }
 
@@ -254,6 +269,7 @@ export function SkytrailParkRoom({ session, Arena, onReturn, onOutcome }) {
       </header>
       {error && <p role="alert">{error}</p>}
       {!connected && <p role="status">방에 연결하는 중이에요.</p>}
+      {room && <RoomPauseNotice room={room} me={session.playerId} connected={connected} onResume={() => setRoomPaused(false)} />}
       {room?.phase === 'waiting' && (
         <div className="skytrail-quest-result">
           <p>참가자 {room.players.filter((player) => player.connected).length} / 2명</p>

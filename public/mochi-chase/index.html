@@ -49,7 +49,8 @@
     const loadingMessage = document.querySelector('#status');
     const loader = document.createElement('script');
     const build = 'Build/';
-    const partyMode = window.parent !== window && ['?party=cat', '?party=sitter'].includes(location.search);
+    const embedded = window.parent !== window;
+    const partyMode = embedded && ['?party=cat', '?party=sitter'].includes(location.search);
     const skytrail = location.search === '?mode=skytrail';
     const receiver = skytrail ? 'Skytrail' : 'Mochi Chase';
     if (skytrail) {
@@ -66,6 +67,28 @@
     let orbitX = 0;
     let orbitY = 0;
     let releaseTouch = () => {};
+    let sitePaused = false;
+    if (embedded) {
+      window.addEventListener('keydown', (event) => {
+        if (event.code !== 'Escape') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) window.parent.postMessage({ type: 'mini-game-escape' }, location.origin);
+      }, true);
+      window.addEventListener('message', (event) => {
+        if (event.origin !== location.origin || event.source !== window.parent) return;
+        if (event.data?.type === 'mini-game-pause' && !partyMode && typeof event.data.paused === 'boolean') {
+          const resume = sitePaused && !event.data.paused;
+          sitePaused = event.data.paused;
+          if (controlsReady) instance.SendMessage(receiver, 'SetBrowserPaused', sitePaused ? '1' : '0');
+          if (resume) canvas.focus({ preventScroll: true });
+        }
+        if (event.data?.type === 'skytrail-map' && skytrail && controlsReady) {
+          instance.SendMessage(receiver, 'ToggleMapFromBrowser');
+          canvas.focus({ preventScroll: true });
+        }
+      });
+    }
     function pause() {
       lostFocus = true;
       cancelAnimationFrame(orbitFrame);
@@ -273,6 +296,7 @@
       if (!instance || controlsReady || (skytrail && !sceneReady)) return;
       controlsReady = true;
       if (touchMode) installTouchControls();
+      if (sitePaused) instance.SendMessage(receiver, 'SetBrowserPaused', '1');
       loadingMessage.hidden = true;
       if (skytrail && window.parent !== window) window.parent.postMessage({ type: 'park-ready' }, location.origin);
       if (partyMode && sceneReady) window.parent.postMessage({ type: 'mochi-chase-ready' }, location.origin);

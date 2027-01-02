@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useGameClock } from './useGameClock.js';
 import { Fish, PawPrint } from 'lucide-react';
 import { CHURU_FLOOR, TREATS, ChuruCat, ChuruGame } from '../game/churu.js';
 import { CatRest } from '../game/walk.js';
@@ -15,7 +16,8 @@ const treatImages = [
 const STANDING_FRAME = 1;
 const directionKeys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function ChuruCatch({ character, background, mode, onFinish, children }) {
+export function ChuruCatch({ character, background, mode, onFinish, children, paused = false }) {
+  const clock = useGameClock(paused);
   const [game] = useState(() => new ChuruGame(mode));
   const [cat] = useState(() => new ChuruCat());
   const [rest] = useState(() => new CatRest(performance.now()));
@@ -46,14 +48,24 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
   }, []);
 
   useLayoutEffect(placeCat, [placeCat]);
-  useLayoutEffect(() => { scene.current.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    if (paused) {
+      grab.current = null;
+      cat.aim(cat.x, cat.y);
+    } else scene.current.focus({ preventScroll: true });
+  }, [cat, paused]);
 
   useLayoutEffect(() => {
     let animationFrame;
-    let last = performance.now();
+    let last = clock.now();
     const board = scene.current;
 
-    function draw(now) {
+    function draw() {
+      if (clock.pausedAt !== null) {
+        animationFrame = requestAnimationFrame(draw);
+        return;
+      }
+      const now = clock.now();
       const width = board.clientWidth;
       const height = board.clientHeight;
       const catWidth = sprite.current.offsetWidth;
@@ -78,7 +90,7 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
 
     animationFrame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animationFrame);
-  }, [game, cat, rest, placeCat, placeTreat]);
+  }, [game, cat, rest, placeCat, placeTreat, clock]);
 
   // 길게 누르기 같은 휴대폰 기본 동작이 드래그를 끊지 않게 한다. React의 터치 이벤트는 passive라 직접 등록한다.
   useEffect(() => {
@@ -91,10 +103,10 @@ export function ChuruCatch({ character, background, mode, onFinish, children }) 
   // 이미지를 다 받은 뒤 시작해야 느린 회선에서 첫 간식이 안 보인 채 떨어지지 않는다.
   useEffect(() => {
     let active = true;
-    const start = () => { if (active) game.start(performance.now()); };
+    const start = () => { if (active) game.start(clock.now()); };
     Promise.allSettled(treats.current.map((image) => image.decode())).then(start);
     return () => { active = false; };
-  }, [game]);
+  }, [game, clock]);
 
   function pointIn(event) {
     const { left, top, width, height } = scene.current.getBoundingClientRect();

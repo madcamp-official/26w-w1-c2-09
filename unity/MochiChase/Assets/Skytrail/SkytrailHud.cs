@@ -91,7 +91,7 @@ internal sealed partial class SkytrailHud : MonoBehaviour
 
         if (game.RangeActive) return;
 
-        var task = new Rect(width - 240, 20, 220, 98);
+        var task = new Rect(width - 366, 20, 220, 98);
         Panel(task);
         Label(new Rect(task.x + 14, 26, 190, 19), "모찌의 구름길", 14, Amber, true);
         string current = game.SummitLit ? "구름길 완주" : game.SeedCount < 6 ? $"간식 조각  {game.SeedCount}/6"
