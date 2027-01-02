@@ -5,6 +5,9 @@ internal sealed class SkytrailCatTower
 {
     private const float PlatformHeight = 1.31f;
     private const float PlatformHalfWidth = .75f;
+    private const float MaxSpinSpeed = 315f;
+    private const float SpinAcceleration = 102f;
+    private const float SpinDeceleration = MaxSpinSpeed / 3f;
     private readonly Transform platform;
     private float speed;
 
@@ -42,7 +45,7 @@ internal sealed class SkytrailCatTower
 
     internal Vector3 Advance(Vector3 feet, bool riding, bool turning, float dt, out float angle)
     {
-        speed = Mathf.MoveTowards(speed, turning ? 105f : 0, (turning ? 102f : 35f) * dt);
+        speed = Mathf.MoveTowards(speed, turning ? MaxSpinSpeed : 0, (turning ? SpinAcceleration : SpinDeceleration) * dt);
         angle = speed * dt;
         if (angle == 0) return Vector3.zero;
         platform.Rotate(0, angle, 0, Space.Self);
